@@ -287,7 +287,7 @@ func _build_chests() -> void:
 		var glow := Color(1.0, 0.8, 0.4)
 		if c.has("glow"):
 			glow = LevelData.color(c["glow"])
-		var it := _make_chest(LevelData.v3(c["pos"]), float(c["yaw"]), float(c["radius"]), glow, "Apri il forziere", open_chest.bind(id))
+		var it := _make_chest(LevelData.v3(c["pos"]), float(c["yaw"]), float(c["radius"]), glow, "Apri il forziere", open_chest.bind(id), str(c.get("style", "wood")) == "relic")
 		chest_its[id] = it
 		_chest_data[id] = c
 		if chest1_it == null:
@@ -296,7 +296,7 @@ func _build_chests() -> void:
 			chest2_it = it
 
 
-func _make_chest(pos: Vector3, yaw: float, radius: float, glow_color: Color, prompt: String, cb: Callable) -> Node3D:
+func _make_chest(pos: Vector3, yaw: float, radius: float, glow_color: Color, prompt: String, cb: Callable, relic := false) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
 	root.rotation_degrees.y = yaw
@@ -304,8 +304,9 @@ func _make_chest(pos: Vector3, yaw: float, radius: float, glow_color: Color, pro
 	var body := StaticBody3D.new()
 	body.add_child(_box_collision(Vector3(0.9, 0.5, 0.6), Vector3(0, 0.25, 0)))
 	root.add_child(body)
-	var wood := _mat(Color(0.5, 0.33, 0.2))
-	var trim := _mat(Color(0.85, 0.72, 0.4), 0.4)
+	# "relic": reliquia di metallo scuro con fasce luminose del colore del forziere (ingranaggio, nucleo); altrimenti legno e ottone.
+	var wood := _mat(Color(0.15, 0.19, 0.25)) if relic else _mat(Color(0.5, 0.33, 0.2))
+	var trim := _mat(glow_color, 2.4) if relic else _mat(Color(0.85, 0.72, 0.4), 0.4)
 	var base := BoxMesh.new()
 	base.size = Vector3(0.9, 0.5, 0.6)
 	_mesh(root, base, wood, Vector3(0, 0.25, 0))

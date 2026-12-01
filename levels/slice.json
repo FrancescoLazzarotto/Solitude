@@ -69,10 +69,10 @@
         "glow": [1.0, 0.4, 0.5], "sfx": "item_get", "bonus": { "max_hp": 1, "max_stamina": 20 },
         "toast": "Cuore di rame: salute massima +1, stamina massima +20." },
       { "id": "cog",     "pos": [7.0, 0.0, -19.0],  "yaw": 0,  "radius": 2.0, "grants": "cog",
-        "glow": [0.7, 0.9, 1.0], "sfx": "item_get",
+        "glow": [0.7, 0.9, 1.0], "style": "relic", "sfx": "item_get",
         "toast": "Hai trovato un INGRANAGGIO.\nLì vicino, una porta di pietra ha un incavo della stessa forma." },
       { "id": "core",    "pos": [2.0, 2.0, -42.6],  "yaw": 0,  "radius": 2.0, "grants": "core",
-        "glow": [0.5, 1.0, 0.9], "sfx": "item_get", "ending": true,
+        "glow": [0.5, 1.0, 0.9], "style": "relic", "sfx": "item_get", "ending": true,
         "toast": "Il NUCLEO del Cartografo.\nLa mappa non era un luogo: era una memoria.\nFine della prima parte." }
     ],
     "gates": [
