@@ -21,6 +21,9 @@ AMD Ryzen 5 3500U (4C/8T), Radeon Vega 8 (integrata), 5.9 GB RAM, ~9 GB di disco
 | Fisica | ~1.1 ms/tick |
 | Memoria statica | 61 MB |
 
+**Dopo la seconda area (M4)**, stesso percorso piu' una camminata nella sala dell'archivio (mediana di 3 giri): cortile 175-205 fps, 1% low 107-143, draw call 131-147 (erano 93: ora ci sono 10 nemici, due santuari, pagine, porte, il livello e' piu' grande); sala dell'archivio ~165-185 fps, 1% low ~115-135, 146-160 draw call (picco ~190-215). Il rumore tra giri (170-210 fps) e' piu' grande delle differenze tra varianti, quindi le draw call (deterministiche) sono la metrica affidabile.
+Ottimizzazioni fatte: i **solidi statici sono fusi in una mesh per (materiale, zona di 16 m)** (la collisione resta una scatola per solido; aspetto identico perche' i materiali sono triplanari in coordinate mondo; verificato con gli scatti) e le mesh di props e nemici hanno **`visibility_range_end` = 34 m** dalla camera. Risultato: -16 draw call circa (147 -> 131). Da misurare ancora: `draw calls` ripartiti (al via, 96: 55 sono il passaggio delle ombre del sole, 19 i nemici). Se servira' scendere, la leva piu' grande e' il passaggio delle ombre (distanza o mesh piu' semplici per i nemici), non i solidi.
+
 Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare sempre mediane, e per A/B alternare le varianti** (vedi interruttori `--carto-no-audio`, `--carto-audio-norender`, `--carto-audio-nomusic`).
 
 ### Errori di misura gia' trovati (lezioni)
@@ -49,7 +52,7 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
   - **porting a comportamento invariato**: tutti i 46 controlli di `game_test` passano con coordinate identiche al decimale;
   - **il modello coincide con la fisica**: `tests/level_test.gd` confronta le quote del modello con i raycast del motore su 1400 punti (stato iniziale e dopo lanterna+leva): 0 differenze;
   - dimostrato dal validatore: cuore e leva irraggiungibili senza lanterna; corridoio sigillato dal cortile finche' la leva non e' tirata; la scorciatoia riporta al santuario anche senza ponte; nessun oggetto orfano. **Test di mutazione**: senza staccionata vede l'aggiramento, con ponte sempre attivo vede il cuore raggiungibile;
-  - **fusione delle mesh NON fatta, di proposito**: 93 draw call a 183 fps non la giustificano. Se servira' (livelli molto piu' grandi), con benchmark di stress prima/dopo.
+  - fusione delle mesh dei solidi statici: fatta in M4 (vedi Prestazioni).
 - [x] **M3 feeling e nemici** (tranne il pathfinding, vedi sotto):
   - **Fx** (autoload): scintille d'impatto con 8 `CPUParticles3D` riusate a rotazione + scuotimento camera (ampiezza = trauma^2, decade in ~1 s);
   - **fiaschetta di cura** (Q / RB): 3 scorte, +2 cuori dopo 0.7 s vulnerabili (si cammina piano), un colpo la interrompe senza consumarla, il santuario la ricarica;

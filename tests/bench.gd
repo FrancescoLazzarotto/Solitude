@@ -9,6 +9,9 @@ const ROUTE_LAPS := 3
 var main: Node
 var p: CharacterBody3D
 var frame_ms: Array[float] = []
+var hall_ms: Array[float] = []   # solo i frame nella sala dell'archivio
+var hall_dc: Array[float] = []
+var hall_omni := 0
 var draw_calls: Array[float] = []
 var prims: Array[float] = []
 var t_process: Array[float] = []
@@ -44,8 +47,13 @@ func _tick() -> void:
 			Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
 			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS), Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Engine.time_scale])
 	if _recording and _last_us > 0:
-		frame_ms.append((now - _last_us) / 1000.0)
-		if _frame % 5 == 0:
+		if _phase.begins_with("5"):
+			hall_ms.append((now - _last_us) / 1000.0)
+			if _frame % 5 == 0:
+				hall_dc.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		else:
+			frame_ms.append((now - _last_us) / 1000.0)
+		if _frame % 5 == 0 and not _phase.begins_with("5"):
 			draw_calls.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			prims.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 			t_process.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
@@ -101,6 +109,12 @@ func _run() -> void:
 		_phase = "4-santuario"
 		p.teleport_to(Vector3(0, 0.05, 7.5))
 		await _hold(["move_down"], 40)
+		# La sala dell'archivio (seconda area): camminata lungo l'asse, poi verso il Custode.
+		_phase = "5-sala"
+		p.teleport_to(Vector3(5.5, 0.05, -23.5))
+		await _hold(["move_up", "move_left"], 90)
+		await _hold(["move_down", "move_right"], 90)
+		await _hold(["move_up"], 60)
 	_recording = false
 	_report()
 	quit()
@@ -111,6 +125,10 @@ func _percentile(sorted: Array[float], q: float) -> float:
 		return 0.0
 	var idx := clampi(int(ceil(q * sorted.size())) - 1, 0, sorted.size() - 1)
 	return sorted[idx]
+
+
+func hss_sort(a: Array[float]) -> void:
+	a.sort()
 
 
 func _avg(a: Array[float]) -> float:
@@ -136,4 +154,11 @@ func _report() -> void:
 		frame_ms.size(), 1000.0 / avg_ms, avg_ms, p99_ms, 1000.0 / p99_ms, sorted.back()])
 	print("BENCH draw_calls avg=%.0f max=%.0f  primitives avg=%.0f" % [_avg(draw_calls), maxv, _avg(prims)])
 	print("BENCH process_ms avg=%.2f  physics_ms avg=%.2f" % [_avg(t_process), _avg(t_physics)])
+	if not hall_ms.is_empty():
+		var hs := hall_ms.duplicate()
+		hss_sort(hs)
+		var hdc := 0.0
+		for v in hall_dc:
+			hdc = maxf(hdc, v)
+		print("BENCH hall frames=%d  avg_fps=%.1f  low1pct_fps=%.1f  worst_ms=%.2f  draw_calls avg=%.0f max=%.0f" % [hs.size(), 1000.0 / _avg(hall_ms), 1000.0 / _percentile(hs, 0.99), hs.back(), _avg(hall_dc), hdc])
 	print("BENCH static_mem_MB=%.0f" % (Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0))

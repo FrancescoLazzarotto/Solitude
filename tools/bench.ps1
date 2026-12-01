@@ -15,6 +15,8 @@ for ($i = 1; $i -le $Runs; $i++) {
     $worst += [double]([regex]::Match($l, 'worst_ms=([\d.]+)').Groups[1].Value)
     $dc += [double]([regex]::Match($d, 'avg=([\d.]+)').Groups[1].Value)
     Write-Host ("giro {0}: {1}" -f $i, $l)
+    $h = $out | Where-Object { $_ -match '^BENCH hall' } | Select-Object -First 1
+    if ($h) { Write-Host ('        ' + $h) }
 }
 function Median($a) { $s = $a | Sort-Object; if ($s.Count -eq 0) { return 0 }; $s[[int][math]::Floor(($s.Count - 1) / 2)] }
 Write-Host ("MEDIANA su {0} giri: avg_fps={1}  low1pct_fps={2}  worst_ms={3}  draw_calls={4}" -f $avg.Count, (Median $avg), (Median $low), (Median $worst), (Median $dc)) -ForegroundColor Green
