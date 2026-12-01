@@ -31,7 +31,9 @@ foreach ($t in (Get-ChildItem (Join-Path $script:Root 'tests') -Filter '*_test.g
     # Il salvataggio e' spento nei test, tranne in save_test (che lo prova apposta, in user://test).
     $extra = if ($t.Name -in @('save_test.gd','menu_test.gd')) { '--carto-savetest' } else { '' }
     if ($t.Name -eq 'touch_test.gd') { $extra = '--carto-touch' }
-    $out = & $godot --headless --path $script:Root --script $t.FullName -- --carto-test $extra 2>&1 | ForEach-Object { "$_" }
+    # I test di simulazione (camminata, duelli) girano a tempo simulato: --fixed-fps li rende molto piu' veloci del tempo reale.
+    $fast = if ($t.Name -in @('walk_test.gd','duel_test.gd')) { @('--fixed-fps', '60') } else { @() }
+    $out = & $godot --headless @fast --path $script:Root --script $t.FullName -- --carto-test $extra 2>&1 | ForEach-Object { "$_" }
     $out | Where-Object { $_ -match '^(PASS|FAIL|===|FALLITI|ERROR|SCRIPT)' -or $_ -match 'ERROR|SCRIPT ERROR' }
     if ($LASTEXITCODE -ne 0) { $failed = $true; Write-Host "$($t.Name): exit code $LASTEXITCODE" -ForegroundColor Red }
     if ($out -match '^FAIL') { $failed = $true }

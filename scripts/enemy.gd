@@ -24,7 +24,7 @@ const KINDS := {
 	"brute": {
 		"hp": 6, "aggro": 8.0, "deaggro": 12.0, "speed": 2.1, "trigger": 3.3, "windup": 1.0,
 		"lunge_speed": 8.0, "lunge_time": 0.3, "recover": 1.4, "stagger": 0.18, "knockback": 3.0,
-		"hit_range": 2.4, "damage": 2, "scale": 1.55, "color": Color(0.38, 0.16, 0.16), "pitch": 0.65,
+		"hit_range": 2.4, "damage": 2, "scale": 1.55, "color": Color(0.38, 0.16, 0.16), "pitch": 0.65, "armor": true,
 	},
 	"sentinel": {
 		"hp": 2, "aggro": 12.0, "deaggro": 14.0, "speed": 0.0, "trigger": 0.0, "windup": 0.85,
@@ -34,7 +34,7 @@ const KINDS := {
 	"warden": {
 		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.8, "trigger": 3.2, "windup": 0.85,
 		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.15, "stagger": 0.1, "knockback": 1.0,
-		"hit_range": 2.3, "damage": 2, "scale": 1.9, "color": Color(0.16, 0.3, 0.36), "pitch": 0.5,
+		"hit_range": 2.3, "damage": 2, "scale": 1.9, "color": Color(0.16, 0.3, 0.36), "pitch": 0.5, "armor": true,
 	},
 }
 const NOVA_SHOTS := 10
@@ -403,18 +403,23 @@ func take_damage(amount: int, from_pos: Vector3) -> void:
 	if kind == "warden" and not enraged and hp > 0 and hp <= max_hp / 2:
 		_enrage()
 	_flash()
-	var away := global_position - from_pos
-	away.y = 0.0
-	if away.length_squared() < 0.001:
-		away = Vector3.BACK
-	velocity = away.normalized() * float(_cfg["knockback"])
+	# Corazza: chi ha "armor" non si interrompe mentre carica o scatta (altrimenti basterebbe martellare il tasto
+	# per bloccarlo per sempre e batterlo senza mai farlo agire: scoperto da tests/duel_test.gd).
+	var armored: bool = bool(_cfg.get("armor", false)) and (state == State.WINDUP or state == State.ATTACK)
+	if not armored:
+		var away := global_position - from_pos
+		away.y = 0.0
+		if away.length_squared() < 0.001:
+			away = Vector3.BACK
+		velocity = away.normalized() * float(_cfg["knockback"])
 	Fx.burst(global_position + Vector3(0, 0.7, 0), Color(1.0, 0.75, 0.4), 12)
 	Fx.add_trauma(0.22)
 	if hp <= 0:
 		_die()
 		return
 	Audio.play(&"enemy_hurt", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
-	_enter(State.STAGGER)
+	if not armored:
+		_enter(State.STAGGER)
 
 
 func _die() -> void:
