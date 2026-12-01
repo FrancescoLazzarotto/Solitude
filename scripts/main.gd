@@ -33,6 +33,7 @@ var hud: CanvasLayer
 var notebook: CanvasLayer
 var pause_menu: CanvasLayer
 var map_view: CanvasLayer
+var motes: GPUParticles3D
 var _map_t := 0.0
 var touch_controls: Control   ## solo su dispositivi touch
 
@@ -639,12 +640,49 @@ func _build_camera() -> void:
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
 	camera.make_current()
+	_build_motes()
 	_snap_camera()
+
+
+## Pulviscolo che fluttua lentamente attorno al robot: da' aria e profondita' (atmosfera "ferma e misteriosa").
+## 40 particelle sulla GPU, seguono la camera: costo trascurabile.
+func _build_motes() -> void:
+	motes = GPUParticles3D.new()
+	motes.amount = 40
+	motes.lifetime = 8.0
+	motes.preprocess = 8.0
+	motes.local_coords = false
+	motes.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 10, 24))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(10.0, 3.5, 10.0)
+	pm.direction = Vector3(0.0, 1.0, 0.0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.03
+	pm.initial_velocity_max = 0.22
+	pm.gravity = Vector3(0.0, 0.015, 0.0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	motes.process_material = pm
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.07, 0.07)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.7, 0.9, 1.0, 0.35)
+	mat.no_depth_test = false
+	quad.material = mat
+	motes.draw_pass_1 = quad
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(motes)
 
 
 func _snap_camera() -> void:
 	_cam_focus = player.global_position + Vector3(0, 0.8, 0)
 	camera.global_position = _cam_focus + _cam_offset
+	if motes != null:
+		motes.global_position = _cam_focus + Vector3(0, 1.0, 0)
 
 
 func _build_ui() -> void:
@@ -707,6 +745,8 @@ func _process(delta: float) -> void:
 	var target_pos := player.get_global_transform_interpolated().origin + Vector3(0, 0.8, 0)
 	_cam_focus = _cam_focus.lerp(target_pos, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	camera.global_position = _cam_focus + _cam_offset + Fx.shake_offset()
+	if motes != null:
+		motes.global_position = _cam_focus + Vector3(0, 1.0, 0)
 	Audio.set_listener(player.global_position + Vector3(0, 1.0, 0), deg_to_rad(CAMERA_YAW_DEG))
 	_update_interaction()
 	_update_boss_bar()

@@ -35,6 +35,13 @@ func _initialize() -> void:
 	check("e quelli ormai lontani spariscono", not near_e._model.visible)
 	boss.reset()
 	check("dopo reset() resta coerente (visibile, il robot e' vicino)", boss._model.visible)
+	print("=== ATMOSFERA: PULVISCOLO ===")
+	var motes: GPUParticles3D = main.motes
+	check("il pulviscolo esiste, e' leggero (<= 64 particelle) e non fa ombra", motes != null and motes.amount <= 64 and motes.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	p.teleport_to(Vector3(8, 0.05, -14))
+	main._snap_camera()
+	await phys(5)
+	check("segue il robot (entro pochi metri dalla camera)", motes.global_position.distance_to(p.global_position) < 4.0, str(motes.global_position.distance_to(p.global_position)))
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)
