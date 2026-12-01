@@ -108,13 +108,25 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 3] = ["guardian", "brute", "sentinel"];
+pub const ENEMY_KINDS: [&str; 4] = ["guardian", "brute", "sentinel", "warden"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
     pub pos: V3,
     #[serde(default = "guardian")]
     pub kind: String,
+    /// Chiave che si ottiene sconfiggendolo (i boss).
+    pub grants: Option<String>,
+}
+
+/// Pagina di lore da raccogliere: finisce nel taccuino.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Note {
+    pub id: String,
+    pub pos: V3,
+    pub radius: f32,
+    pub title: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -127,6 +139,8 @@ pub struct Props {
     pub gates: Vec<Gate>,
     pub levers: Vec<Lever>,
     pub bridges: Vec<Bridge>,
+    #[serde(default)]
+    pub notes: Vec<Note>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -168,6 +182,7 @@ impl Level {
                 return Err(format!("nemico {n}: tipo sconosciuto '{}'", e.kind));
             }
         }
+        self.check_props()?;
         for w in &self.wedges {
             if !ids.insert(w.id.clone()) {
                 return Err(format!("id duplicato: {}", w.id));
@@ -177,6 +192,46 @@ impl Level {
             }
             if w.width <= 0.0 || (w.start[0] == w.end[0] && w.start[2] == w.end[2]) {
                 return Err(format!("rampa '{}': geometria degenere", w.id));
+            }
+        }
+        Ok(())
+    }
+
+    /// Id unici dentro ogni famiglia di oggetti e chiavi coerenti: ogni chiave richiesta da un cancello o
+    /// da un ponte deve poter essere concessa da qualcosa (forziere, leva o nemico), altrimenti il livello
+    /// non e' completabile.
+    fn check_props(&self) -> Result<(), String> {
+        fn unique<'a>(what: &str, ids: impl Iterator<Item = &'a String>) -> Result<(), String> {
+            let mut seen = BTreeSet::new();
+            for id in ids {
+                if !seen.insert(id.as_str()) {
+                    return Err(format!("{what}: id duplicato '{id}'"));
+                }
+            }
+            Ok(())
+        }
+        let p = &self.props;
+        if p.shrines.is_empty() {
+            return Err("serve almeno un santuario (il primo e' quello di partenza)".into());
+        }
+        unique("santuari", p.shrines.iter().map(|x| &x.id))?;
+        unique("forzieri", p.chests.iter().map(|x| &x.id))?;
+        unique("cancelli", p.gates.iter().map(|x| &x.id))?;
+        unique("leve", p.levers.iter().map(|x| &x.id))?;
+        unique("ponti", p.bridges.iter().map(|x| &x.id))?;
+        unique("pagine", p.notes.iter().map(|x| &x.id))?;
+        let mut granted: BTreeSet<&str> = BTreeSet::new();
+        granted.extend(p.chests.iter().filter_map(|c| c.grants.as_deref()));
+        granted.extend(p.levers.iter().map(|l| l.grants.as_str()));
+        granted.extend(p.enemies.iter().filter_map(|e| e.grants.as_deref()));
+        for g in &p.gates {
+            if !granted.contains(g.opened_by.as_str()) {
+                return Err(format!("cancello '{}': la chiave '{}' non viene concessa da nessuno", g.id, g.opened_by));
+            }
+        }
+        for b in &p.bridges {
+            if !granted.contains(b.requires.as_str()) {
+                return Err(format!("ponte '{}': la chiave '{}' non viene concessa da nessuno", b.id, b.requires));
             }
         }
         Ok(())
@@ -379,7 +434,7 @@ pub fn item_reached(grid: &Grid, reach: &[bool], pos: V3, radius: f32) -> bool {
 pub struct Stage {
     /// Chiavi possedute all'inizio di questa fase.
     pub keys: BTreeSet<String>,
-    /// Oggetti raggiungibili in questa fase (`shrine:<id>`, `stone`, `gate_hint:<id>`, `chest:<id>`, `lever:<id>`, `enemy:<n>`).
+    /// Oggetti raggiungibili in questa fase (`shrine:<id>`, `stone`, `gate_hint:<id>`, `chest:<id>`, `lever:<id>`, `note:<id>`, `enemy:<n>`).
     pub items: BTreeSet<String>,
     pub reachable_cells: usize,
 }
@@ -428,6 +483,11 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             items.insert(format!("lever:{}", lv.id));
         }
     }
+    for n in &p.notes {
+        if item_reached(grid, reach, n.pos, n.radius) {
+            items.insert(format!("note:{}", n.id));
+        }
+    }
     for (n, e) in p.enemies.iter().enumerate() {
         if let Some((ix, iz)) = grid.cell_of(e.pos[0], e.pos[2]) {
             if reach[grid.idx(ix, iz)] {
@@ -457,6 +517,12 @@ pub fn analyze(level: &Level) -> Analysis {
         for lv in &level.props.levers {
             if items.contains(&format!("lever:{}", lv.id)) {
                 gained.insert(lv.grants.clone());
+            }
+        }
+        // Si assume che il giocatore sappia sconfiggere chi raggiunge (la difficolta' e' un altro discorso).
+        for (n, e) in level.props.enemies.iter().enumerate() {
+            if let (Some(k), true) = (&e.grants, items.contains(&format!("enemy:{n}"))) {
+                gained.insert(k.clone());
             }
         }
         stages.push(Stage { keys: keys.clone(), items, reachable_cells: cells });
@@ -491,11 +557,19 @@ mod tests {
     fn slice_json_parses_and_is_well_formed() {
         let l = slice();
         assert_eq!(l.name, "slice");
-        assert!(l.solids.len() > 15 && l.wedges.len() == 2);
-        assert_eq!(l.props.chests.len(), 2);
-        assert_eq!(l.props.enemies.len(), 5);
+        assert!(l.solids.len() > 15 && l.wedges.len() == 3);
+        let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(chests, ["lantern", "heart", "cog", "core"]);
+        assert_eq!(l.props.enemies.len(), 10);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
-        assert_eq!(kinds, ["guardian", "guardian", "guardian", "sentinel", "brute"]);
+        // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
+        assert_eq!(
+            kinds,
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden"]
+        );
+        assert_eq!(l.props.shrines.len(), 2);
+        assert_eq!(l.props.notes.len(), 6);
+        assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
     #[test]
@@ -541,12 +615,15 @@ mod tests {
     }
 
     #[test]
-    fn progression_is_lantern_then_lever() {
+    fn progression_is_five_stages() {
         let a = analyze(&slice());
-        assert_eq!(a.stages.len(), 3, "tre fasi: nessuna chiave, lanterna, lanterna+leva");
+        let set = |ks: &[&str]| ks.iter().map(|k| k.to_string()).collect::<BTreeSet<String>>();
+        assert_eq!(a.stages.len(), 5, "niente, lanterna, +leva+ingranaggio, +custode, +nucleo");
         assert!(a.stages[0].keys.is_empty());
-        assert_eq!(a.stages[1].keys, BTreeSet::from(["lantern".to_string()]));
-        assert_eq!(a.stages[2].keys, BTreeSet::from(["lantern".to_string(), "lever".to_string()]));
+        assert_eq!(a.stages[1].keys, set(&["lantern"]));
+        assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));
+        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "warden"]));
+        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "warden", "core"]));
     }
 
     #[test]
@@ -558,14 +635,34 @@ mod tests {
         assert_eq!(a.first_stage_with("chest:heart"), Some(1), "il cuore richiede la lanterna");
         assert_eq!(a.first_stage_with("lever:shortcut"), Some(1), "la leva richiede la lanterna");
         assert_eq!(a.first_stage_with("enemy:4"), Some(1), "il bruto sta sulla terrazza: richiede la lanterna");
-        // Nessun oggetto e' irraggiungibile alla fine.
-        let all: Vec<String> = ["shrine:shrine", "stone", "gate_hint:shortcut", "chest:lantern", "chest:heart", "lever:shortcut"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        for item in all {
-            assert!(a.final_stage().items.contains(&item), "{item} irraggiungibile");
+        // Seconda area: l'ingranaggio sta in fondo al corridoio (serve la lanterna per arrivarci), la porta
+        // dell'archivio si apre con lui e solo allora si entra nella sala.
+        assert_eq!(a.first_stage_with("chest:cog"), Some(1), "l'ingranaggio sta nel corridoio: richiede la lanterna");
+        assert_eq!(a.first_stage_with("gate_hint:archive"), Some(1));
+        for hall in ["shrine:hall", "note:hall", "enemy:5", "enemy:6", "enemy:7", "enemy:8", "enemy:9", "gate_hint:sanctum"] {
+            assert_eq!(a.first_stage_with(hall), Some(2), "{hall}: la sala si apre solo con l'ingranaggio");
         }
+        assert_eq!(a.first_stage_with("chest:core"), Some(3), "il nucleo e' dietro il custode: appare nella fase con la chiave del custode");
+        assert_eq!(a.first_stage_with("note:sanctum"), Some(3), "la pagina del sacrario e' dietro la porta del custode");
+        // Nessun oggetto e' irraggiungibile alla fine: tutto cio' che il livello contiene si puo' raggiungere.
+        let l = slice();
+        let fin = &a.final_stage().items;
+        for c in &l.props.chests {
+            assert!(fin.contains(&format!("chest:{}", c.id)), "forziere {} irraggiungibile", c.id);
+        }
+        for sh in &l.props.shrines {
+            assert!(fin.contains(&format!("shrine:{}", sh.id)), "santuario {} irraggiungibile", sh.id);
+        }
+        for lv in &l.props.levers {
+            assert!(fin.contains(&format!("lever:{}", lv.id)), "leva {} irraggiungibile", lv.id);
+        }
+        for n in &l.props.notes {
+            assert!(fin.contains(&format!("note:{}", n.id)), "pagina {} irraggiungibile", n.id);
+        }
+        for n in 0..l.props.enemies.len() {
+            assert!(fin.contains(&format!("enemy:{n}")), "nemico {n} irraggiungibile");
+        }
+        assert!(fin.contains("stone"));
     }
 
     #[test]
@@ -607,6 +704,88 @@ mod tests {
         assert!(!can_reach(&l, &[], terrace_c, shrine, shrine_r));
         // Con il ponte (lanterna) si torna indietro anche senza leva.
         assert!(can_reach(&l, &["lantern"], terrace_c, shrine, shrine_r));
+    }
+
+    #[test]
+    fn the_archive_door_needs_the_cog_and_the_hall_is_a_one_way_loop_until_the_lever() {
+        let l = slice();
+        let start = l.props.player_start;
+        let hall = l.props.shrines.iter().find(|s| s.id == "hall").expect("santuario della sala");
+        let reach = |keys: &[&str], from: V3, to: V3, r: f32| can_reach(&l, keys, from, to, r);
+        // Senza l'ingranaggio la sala non si raggiunge, neanche con tutto il resto.
+        assert!(!reach(&["lantern", "lever"], start, hall.pos, hall.radius));
+        // Con l'ingranaggio si': dalla terrazza (lanterna) via corridoio...
+        assert!(reach(&["lantern", "cog"], start, hall.pos, hall.radius));
+        // ...e, con la leva, anche direttamente dal cortile attraverso la scorciatoia (senza ponte).
+        assert!(reach(&["lever", "cog"], start, hall.pos, hall.radius), "la scorciatoia del cancello porta alla sala");
+        // L'ingranaggio da solo non basta: dal cortile non si arriva al corridoio (cancello chiuso, niente ponte).
+        assert!(!reach(&["cog"], start, hall.pos, hall.radius));
+        // Dalla sala si torna al santuario di partenza solo se la scorciatoia e' aperta (o col ponte).
+        let home = l.props.shrines[0].clone();
+        assert!(!reach(&["cog"], hall.spawn, home.pos, home.radius), "la sala non riporta indietro senza leva ne' ponte");
+        assert!(reach(&["cog", "lever"], hall.spawn, home.pos, home.radius), "con la leva la sala riporta al cortile");
+        assert!(reach(&["cog", "lantern"], hall.spawn, home.pos, home.radius), "col ponte si risale e si torna");
+    }
+
+    #[test]
+    fn the_sanctum_door_is_sealed_until_the_warden_falls() {
+        let l = slice();
+        let core = l.props.chests.iter().find(|c| c.id == "core").unwrap();
+        let hall_spawn = l.props.shrines.iter().find(|s| s.id == "hall").unwrap().spawn;
+        let all_but_warden = ["lantern", "lever", "cog"];
+        assert!(!can_reach(&l, &all_but_warden, hall_spawn, core.pos, core.radius));
+        assert!(can_reach(&l, &["lantern", "lever", "cog", "warden"], hall_spawn, core.pos, core.radius));
+        // Il custode si raggiunge dallo spawn del santuario senza passare da altre porte.
+        let boss = l.props.enemies.iter().find(|e| e.kind == "warden").unwrap();
+        assert!(can_reach(&l, &all_but_warden, hall_spawn, boss.pos, 1.0));
+    }
+
+    #[test]
+    fn validator_catches_a_missing_archive_door() {
+        // Mutazione: senza la porta dell'archivio la sala sarebbe raggiungibile gia' con la sola lanterna.
+        let mut broken = slice();
+        broken.props.gates.retain(|g| g.id != "archive");
+        let a = analyze(&broken);
+        assert_eq!(a.first_stage_with("enemy:9"), Some(1), "senza la porta il custode e' raggiungibile subito dopo la lanterna");
+        assert_eq!(a.first_stage_with("shrine:hall"), Some(1));
+        let ok = analyze(&slice());
+        assert_eq!(ok.first_stage_with("enemy:9"), Some(2));
+    }
+
+    #[test]
+    fn validator_catches_a_missing_sanctum_door() {
+        let mut broken = slice();
+        broken.props.gates.retain(|g| g.id != "sanctum");
+        let a = analyze(&broken);
+        assert_eq!(a.first_stage_with("chest:core"), Some(2), "senza la porta interna il nucleo non richiede il custode");
+    }
+
+    #[test]
+    fn keys_nobody_grants_are_rejected() {
+        let mut l = slice();
+        l.props.gates[0].opened_by = "chiave_inesistente".into();
+        let e = l.check_structure().unwrap_err();
+        assert!(e.contains("non viene concessa da nessuno"), "{e}");
+        let mut l = slice();
+        l.props.bridges[0].requires = "altra_chiave_inesistente".into();
+        assert!(l.check_structure().unwrap_err().contains("ponte"));
+        // Se la chiave del custode non la concede piu' nessuno, la porta interna resta chiusa per sempre.
+        let mut l = slice();
+        l.props.enemies[9].grants = None;
+        assert!(l.check_structure().unwrap_err().contains("warden"));
+    }
+
+    #[test]
+    fn duplicate_ids_are_rejected() {
+        let mut l = slice();
+        l.props.chests[1].id = l.props.chests[0].id.clone();
+        assert!(l.check_structure().unwrap_err().contains("duplicato"));
+        let mut l = slice();
+        l.props.notes[1].id = l.props.notes[0].id.clone();
+        assert!(l.check_structure().unwrap_err().contains("duplicato"));
+        let mut l = slice();
+        l.props.shrines.clear();
+        assert!(l.check_structure().unwrap_err().contains("santuario"));
     }
 
     #[test]
@@ -652,13 +831,20 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let g = build_grid(&l, &["lantern".to_string(), "lever".to_string()].into());
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "warden", "core"].iter().map(|k| k.to_string()).collect();
+        let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
             assert!((t - p[1]).abs() < 0.3, "{name}: sta a y={} ma il pavimento e' a {t}", p[1]);
         };
         on_floor("player_start", l.props.player_start);
-        on_floor("shrine", l.props.shrines[0].pos);
+        for sh in &l.props.shrines {
+            on_floor(&format!("santuario {}", sh.id), sh.pos);
+            on_floor(&format!("spawn {}", sh.id), sh.spawn);
+        }
+        for n in &l.props.notes {
+            on_floor(&format!("pagina {}", n.id), n.pos);
+        }
         on_floor("stone", l.props.stone.pos);
         on_floor("lever", l.props.levers[0].pos);
         for c in &l.props.chests {

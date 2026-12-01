@@ -53,7 +53,8 @@ func _initialize() -> void:
 	var kinds: Array = []
 	for e in main.enemies:
 		kinds.append(e.kind)
-	check("il livello ha 3 guardiani, 1 sentinella e 1 bruto", kinds == ["guardian", "guardian", "guardian", "sentinel", "brute"], str(kinds))
+	check("i primi 5 nemici (cortile, altopiano, terrazza) non sono cambiati", kinds.slice(0, 5) == ["guardian", "guardian", "guardian", "sentinel", "brute"], str(kinds))
+	check("l'archivio aggiunge 2 sentinelle, 2 guardiani e il Custode, in coda", kinds.slice(5) == ["sentinel", "sentinel", "guardian", "guardian", "warden"], str(kinds))
 	check("il guardiano e' invariato (3 PV)", main.enemies[0].max_hp == 3)
 
 	print("=== BRUTO ===")

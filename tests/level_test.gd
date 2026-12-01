@@ -3,11 +3,13 @@ extends SceneTree
 ## le sue garanzie ("il cuore non si raggiunge senza lanterna") non valgono niente.
 
 const LEVEL_PATH := "res://levels/slice.json"
-## Origine della griglia del modello: floor(min / CELL) * CELL con CELL = 0.25 (min x = -10.5, min z = -20.5).
+## Origine della griglia del modello: floor(min / CELL) * CELL con CELL = 0.25 (min x = -10.5, min z = -44.5).
 const GRID_X0 := -10.5
-const GRID_Z0 := -20.5
+const GRID_Z0 := -44.5
+const GRID_W := 21.0   ## metri coperti dal campione, in x
+const GRID_H := 55.0   ## metri coperti dal campione, in z
 const CELL := 0.25
-const SAMPLES := 700
+const SAMPLES := 1400
 
 var fails := 0
 var main: Node
@@ -37,11 +39,12 @@ func _initialize() -> void:
 	var report: Dictionary = v.analyze(json)
 	check("analyze: ok", report["ok"] == true)
 	var stages: Array = report["stages"]
-	check("tre fasi di progressione: niente, lanterna, lanterna+leva", stages.size() == 3, str(stages.size()))
+	check("cinque fasi di progressione: niente, lanterna, +leva+ingranaggio, +custode, +nucleo", stages.size() == 5, str(stages.size()))
 	check("fase 0 senza chiavi", stages[0]["keys"].size() == 0)
 	check("fase 1 = lanterna", Array(stages[1]["keys"]) == ["lantern"])
 	check("il cuore e la leva si sbloccano solo con la lanterna", not "chest:heart" in stages[0]["items"] and "chest:heart" in stages[1]["items"] and not "lever:shortcut" in stages[0]["items"] and "lever:shortcut" in stages[1]["items"])
 	check("a fine progressione tutto e' raggiungibile", "chest:heart" in stages[2]["items"] and "shrine:shrine" in stages[2]["items"] and "lever:shortcut" in stages[2]["items"])
+	check("la sala dell'archivio si apre solo con l'ingranaggio e il nucleo solo dopo il custode", not "shrine:hall" in stages[1]["items"] and "shrine:hall" in stages[2]["items"] and not "chest:core" in stages[2]["items"] and "chest:core" in stages[3]["items"])
 
 	print("=== MODELLO vs FISICA ===")
 	main = load("res://scenes/main.tscn").instantiate()
@@ -51,7 +54,11 @@ func _initialize() -> void:
 	for e in main.enemies:
 		e.set_physics_process(false)
 	var level: Dictionary = JSON.parse_string(json)
-	var avoid: Array[Vector3] = [main._shrine_pos, LevelDataProbe.v3(level["props"]["stone"]["pos"]), main.chest1_it.global_position, main.chest2_it.global_position, main.lever_it.global_position]
+	var avoid: Array[Vector3] = [LevelDataProbe.v3(level["props"]["stone"]["pos"]), main.lever_it.global_position]
+	for sh: Dictionary in main._shrines.values():
+		avoid.append(sh["pos"])
+	for c: Node3D in main.chest_its.values():
+		avoid.append(c.global_position)
 	for e in main.enemies:
 		avoid.append(e.global_position)
 	avoid.append(p.global_position)
@@ -62,6 +69,13 @@ func _initialize() -> void:
 	main.lever_it.interact()
 	await phys(10)
 	await _compare("dopo lanterna e leva (ponte presente, cancello aperto)", v, json, PackedStringArray(["lantern", "lever"]), avoid)
+	# Le porte nuove: stesse chiavi del gioco, applicate subito (come al caricamento di un salvataggio).
+	main.grant_key("cog", true)
+	await phys(10)
+	await _compare("con l'ingranaggio (porta dell'archivio aperta)", v, json, PackedStringArray(["lantern", "lever", "cog"]), avoid)
+	main.grant_key("warden", true)
+	await phys(10)
+	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "warden"]), avoid)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
@@ -73,8 +87,8 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 	rng.seed = 12345
 	var points := PackedVector2Array()
 	while points.size() < SAMPLES:
-		var ix := rng.randi_range(0, int(21.0 / CELL))
-		var iz := rng.randi_range(0, int(31.0 / CELL))
+		var ix := rng.randi_range(0, int(GRID_W / CELL))
+		var iz := rng.randi_range(0, int(GRID_H / CELL))
 		var pt := Vector2(GRID_X0 + (ix + 0.5) * CELL, GRID_Z0 + (iz + 0.5) * CELL)
 		var near := false
 		for a in avoid:
@@ -83,6 +97,21 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 				break
 		if not near:
 			points.append(pt)
+	# Punti mirati: le porte (poche celle: a caso non le colpirebbe quasi mai) e la cima della rampa del sacrario.
+	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0)]:
+		var zx := zone.position.x + CELL * 0.5
+		while zx < zone.end.x:
+			var zz := zone.position.y + CELL * 0.5
+			while zz < zone.end.y:
+				var pt := Vector2(zx, zz)
+				var skip := false
+				for a in avoid:
+					if Vector2(a.x, a.z).distance_to(pt) < 1.0:
+						skip = true
+				if not skip:
+					points.append(pt)
+				zz += CELL
+			zx += CELL
 	var model: PackedFloat32Array = v.heights(json, keys, points)
 	var space := root.get_world_3d().direct_space_state
 	var mismatches := 0
