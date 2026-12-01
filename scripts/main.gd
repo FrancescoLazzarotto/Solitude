@@ -13,6 +13,8 @@ const LevelData := preload("res://scripts/level_data.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 
+const BATCH_CELL := 16.0
+const VIS_RANGE := 34.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const LEVEL_PATH := "res://levels/slice.json"
 const MENU_PATH := "res://scenes/menu.tscn"
 
@@ -178,8 +180,27 @@ func _build_level() -> void:
 	var mats := {}
 	for key: String in _level["materials"]:
 		mats[key] = _world_mat(LevelData.color(_level["materials"][key]))
+	# I solidi statici condividono pochi materiali: una mesh unica per (materiale, zona di 16 m) invece di una per scatola.
+	# Meno draw call (anche nel passaggio delle ombre); la collisione resta una scatola per solido.
+	var batches := {}
 	for sd: Dictionary in _level["solids"]:
-		_box(LevelData.v3(sd["min"]), LevelData.v3(sd["max"]), mats[sd["mat"]], bool(sd.get("collide", true)))
+		var lo := LevelData.v3(sd["min"])
+		var hi := LevelData.v3(sd["max"])
+		if bool(sd.get("collide", true)):
+			_box_body(lo, hi)
+		var cell := Vector2i(floori((lo.x + hi.x) * 0.5 / BATCH_CELL), floori((lo.z + hi.z) * 0.5 / BATCH_CELL))
+		var key := "%s|%d|%d" % [sd["mat"], cell.x, cell.y]
+		if not batches.has(key):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			batches[key] = {"st": st, "mat": mats[sd["mat"]]}
+		_add_box_faces(batches[key]["st"], lo, hi)
+	for key: String in batches:
+		var mi := MeshInstance3D.new()
+		mi.name = "Batch_" + key.replace("|", "_").replace("-", "m")
+		mi.mesh = (batches[key]["st"] as SurfaceTool).commit()
+		mi.material_override = batches[key]["mat"]
+		add_child(mi)
 	# Rampe (cuneo solido: niente spazi sotto)
 	for wd: Dictionary in _level["wedges"]:
 		_add_wedge(LevelData.v3(wd["start"]), LevelData.v3(wd["end"]), float(wd["width"]), mats[wd["mat"]])
@@ -928,6 +949,7 @@ func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInsta
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
+	mi.visibility_range_end = VIS_RANGE   # oltre la portata della camera: niente draw call, ne' ombra
 	parent.add_child(mi)
 	return mi
 
@@ -945,6 +967,45 @@ func _box(a: Vector3, b: Vector3, mat: Material, collide := true) -> StaticBody3
 	_mesh(body, bm, mat, Vector3.ZERO)
 	add_child(body)
 	return body
+
+
+func _box_body(a: Vector3, b: Vector3) -> StaticBody3D:
+	## Solo collisione (la parte visibile e' nella mesh unita del livello).
+	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
+	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
+	var body := StaticBody3D.new()
+	body.position = (lo + hi) * 0.5
+	body.add_child(_box_collision(hi - lo, Vector3.ZERO))
+	add_child(body)
+	return body
+
+
+func _add_box_faces(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
+	## 12 triangoli di una scatola, con normali per faccia; in Godot la faccia frontale e' oraria.
+	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
+	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
+	var c := (lo + hi) * 0.5
+	var v: Array[Vector3] = []
+	for i in range(8):
+		v.append(Vector3(hi.x if (i & 1) != 0 else lo.x, hi.y if (i & 2) != 0 else lo.y, hi.z if (i & 4) != 0 else lo.z))
+	# Facce come quadrilateri di indici (vertice = bit x, bit y, bit z).
+	var quads := [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]
+	for q: Array in quads:
+		for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+			var p0: Vector3 = v[tri[0]]
+			var p1: Vector3 = v[tri[1]]
+			var p2: Vector3 = v[tri[2]]
+			var cross := (p1 - p0).cross(p2 - p0)
+			var outward := (p0 + p1 + p2) / 3.0 - c
+			if cross.dot(outward) > 0.0:
+				var tmp := p1
+				p1 = p2
+				p2 = tmp
+				cross = -cross
+			var n := -cross.normalized()
+			for pt: Vector3 in [p0, p1, p2]:
+				st.set_normal(n)
+				st.add_vertex(pt)
 
 
 func _box_collision(size: Vector3, pos: Vector3) -> CollisionShape3D:

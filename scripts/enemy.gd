@@ -13,6 +13,7 @@ enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, STAGGER, DEAD }
 const ProjectileScript := preload("res://scripts/projectile.gd")
 
 ## Parametri per tipo. Il guardiano ha esattamente i valori originali.
+const VIS_RANGE := 34.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const KINDS := {
 	"guardian": {
 		"hp": 3, "aggro": 7.0, "deaggro": 11.0, "speed": 3.0, "trigger": 2.6, "windup": 0.65,
@@ -459,5 +460,6 @@ func _add_mesh(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
+	mi.visibility_range_end = VIS_RANGE   # oltre la portata della camera: niente draw call, ne' ombra
 	_model.add_child(mi)
 	return mi
