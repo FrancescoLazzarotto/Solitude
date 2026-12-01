@@ -1,0 +1,65 @@
+extends SceneTree
+## Ogni stanza ha la sua luce e la sua nebbia (dati del livello): il passaggio e' dolce e un teletrasporto e' istantaneo.
+
+var fails := 0
+
+
+func check(name: String, cond: bool, extra := "") -> void:
+	if not cond:
+		fails += 1
+	print(("PASS  " if cond else "FAIL  ") + name + ("   " + extra if extra != "" else ""))
+
+
+func phys(n: int) -> void:
+	for i in range(n):
+		await physics_frame
+
+
+func cdist(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+func near(a: Color, b: Color, eps := 0.02) -> bool:
+	return absf(a.r - b.r) < eps and absf(a.g - b.g) < eps and absf(a.b - b.b) < eps
+
+
+func _initialize() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await phys(5)
+	var p: CharacterBody3D = main.player
+	for e in main.enemies:
+		e.set_physics_process(false)
+	var env: Environment = main._env
+
+	print("=== ZONE ===")
+	for c: Array in [[Vector3(0, 0, 0), ""], [Vector3(8, 0, -14), ""], [Vector3(2, 0, -30), "hall"], [Vector3(20, 0, -32), "forge"], [Vector3(-20, 0, 0), "cistern"], [Vector3(0, 0, 15), "vault"]]:
+		check("zone_at%s = '%s'" % [str(c[0]), c[1]], main.zone_at(c[0]) == c[1], main.zone_at(c[0]))
+
+	print("=== COLORI ===")
+	var courtyard: Color = env.ambient_light_color
+	check("nel cortile la luce e' quella di base", near(courtyard, main._tint_default["ambient"]))
+	p.teleport_to(Vector3(20, 0.05, -32))
+	main._snap_camera()
+	var forge_amb := Color(0.78, 0.5, 0.38)
+	check("teletrasporto nella fonderia: colori subito quelli della fonderia", near(env.ambient_light_color, forge_amb) and near(env.fog_light_color, Color(0.13, 0.05, 0.03)))
+	check("la fonderia e' piu' calda del cortile (piu' rosso che blu)", env.ambient_light_color.r > env.ambient_light_color.b and courtyard.b > courtyard.r)
+	p.teleport_to(Vector3(-20, 0.05, 0))
+	main._snap_camera()
+	check("la cisterna e' fredda (piu' blu che rosso)", env.ambient_light_color.b > env.ambient_light_color.r)
+	# Passaggio dolce: dal cortile a una stanza, a gioco in corso, i colori non saltano in un frame.
+	p.teleport_to(Vector3(0, 0.05, 0))
+	main._snap_camera()
+	var before := env.ambient_light_color
+	p.global_position = Vector3(20, 0.05, -32)
+	main._update_tint(0.016)
+	var after1 := env.ambient_light_color
+	check("un frame dopo l'ingresso la luce si e' mossa solo un poco", cdist(after1, before) > 0.0 and cdist(after1, forge_amb) > 0.2, str(after1))
+	for i in range(240):
+		main._update_tint(0.016)
+	check("dopo qualche secondo e' arrivata", near(env.ambient_light_color, forge_amb))
+	check("anche la luce del sole si e' scaldata", main._sun.light_color.g < 0.8)
+
+	print("=== RIEPILOGO ===")
+	print("FALLITI: ", fails)
+	quit(fails)

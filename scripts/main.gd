@@ -34,6 +34,10 @@ var notebook: CanvasLayer
 var pause_menu: CanvasLayer
 var map_view: CanvasLayer
 var motes: GPUParticles3D
+var _env: Environment
+var _sun: DirectionalLight3D
+var _tint_default := {}   # colori del cortile (zona senza nome)
+var _tint_now := {}
 var _map_t := 0.0
 var touch_controls: Control   ## solo su dispositivi touch
 
@@ -176,6 +180,7 @@ func _build_environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	_env = env
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
@@ -184,6 +189,9 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
+	_sun = sun
+	_tint_default = {"ambient": env.ambient_light_color, "sun": sun.light_color, "fog": env.fog_light_color}
+	_tint_now = _tint_default.duplicate()
 
 
 func _build_level() -> void:
@@ -678,11 +686,40 @@ func _build_motes() -> void:
 	add_child(motes)
 
 
+## Zona (stanza) in cui si trova un punto: "" = il cortile e i corridoi. Le zone sono rettangoli nei dati del livello.
+func zone_at(pos: Vector3) -> String:
+	for z: Dictionary in _level.get("zones", []):
+		var lo: Array = z["min"]
+		var hi: Array = z["max"]
+		if pos.x >= float(lo[0]) and pos.x <= float(hi[0]) and pos.z >= float(lo[1]) and pos.z <= float(hi[1]):
+			return str(z["id"])
+	return ""
+
+
+## Luce e nebbia cambiano dolcemente da una zona all'altra (ogni stanza ha un suo colore: ricordare dove si e').
+func _update_tint(delta: float, instant := false) -> void:
+	if _env == null:
+		return
+	var target := _tint_default
+	var id := zone_at(player.global_position)
+	if id != "":
+		for z: Dictionary in _level.get("zones", []):
+			if str(z["id"]) == id:
+				target = {"ambient": LevelData.color(z["ambient"]), "sun": LevelData.color(z["sun"]), "fog": LevelData.color(z["fog"])}
+	var k := 1.0 if instant else 1.0 - exp(-1.6 * delta)
+	for key: String in ["ambient", "sun", "fog"]:
+		_tint_now[key] = (_tint_now[key] as Color).lerp(target[key], k)
+	_env.ambient_light_color = _tint_now["ambient"]
+	_env.fog_light_color = _tint_now["fog"]
+	_sun.light_color = _tint_now["sun"]
+
+
 func _snap_camera() -> void:
 	_cam_focus = player.global_position + Vector3(0, 0.8, 0)
 	camera.global_position = _cam_focus + _cam_offset
 	if motes != null:
 		motes.global_position = _cam_focus + Vector3(0, 1.0, 0)
+	_update_tint(0.0, true)   # un teletrasporto (santuario, respawn) non deve far "scivolare" i colori
 
 
 func _build_ui() -> void:
@@ -738,6 +775,7 @@ func _sync_hud() -> void:
 # ===========================================================================
 
 func _process(delta: float) -> void:
+	_update_tint(delta)
 	_map_t -= delta
 	if _map_t <= 0.0 and map_view != null:
 		_map_t = 0.2
