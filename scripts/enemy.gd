@@ -113,6 +113,9 @@ func _ready() -> void:
 	_body_mat = StandardMaterial3D.new()
 	_body_mat.albedo_color = _body_color
 	_body_mat.roughness = 0.7
+	_body_mat.rim_enabled = true   # bordo di luce dello stesso colore del corpo, piu' chiaro: i nemici si leggono nel buio
+	_body_mat.rim = 0.5
+	_body_mat.rim_tint = 0.4
 	_eye_mat = StandardMaterial3D.new()
 	_eye_mat.albedo_color = Color(1.0, 0.25, 0.2)
 	_eye_mat.emission_enabled = true

@@ -1137,6 +1137,9 @@ func _mat(color: Color, emission_energy: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = 0.8
+	m.rim_enabled = true   # un filo di luce sui bordi: i piccoli oggetti (forzieri, leve) si leggono meglio
+	m.rim = 0.25
+	m.rim_tint = 0.3
 	if emission_energy > 0.0:
 		m.emission_enabled = true
 		m.emission = color

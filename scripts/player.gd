@@ -567,6 +567,9 @@ func _material(color: Color, emission_energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = 0.6
+	m.rim_enabled = true   # bordo di luce: il robot si stacca dallo sfondo scuro
+	m.rim = 0.55
+	m.rim_tint = 0.6
 	if emission_energy > 0.0:
 		m.emission_enabled = true
 		m.emission = color
