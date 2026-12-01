@@ -9,6 +9,7 @@ const SketchCanvas := preload("res://scripts/sketch_canvas.gd")
 
 var _notes: TextEdit
 var _sketch: Control
+var _pages: RichTextLabel
 
 
 func _ready() -> void:
@@ -71,18 +72,47 @@ func _build_ui() -> void:
 	split.add_theme_constant_override("separation", 12)
 	vbox.add_child(split)
 
+	# Colonna sinistra: pagine trovate (sola lettura) sopra le note libere.
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 0.8
+	left.custom_minimum_size = Vector2(280, 0)
+	left.add_theme_constant_override("separation", 8)
+	split.add_child(left)
+
+	var pages_title := Label.new()
+	pages_title.text = "Pagine trovate"
+	left.add_child(pages_title)
+	_pages = RichTextLabel.new()
+	_pages.bbcode_enabled = true
+	_pages.focus_mode = Control.FOCUS_NONE
+	_pages.scroll_active = true
+	_pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pages.size_flags_stretch_ratio = 1.2
+	left.add_child(_pages)
+	set_pages([])
+
 	_notes = TextEdit.new()
 	_notes.placeholder_text = "Note…"
 	_notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_notes.custom_minimum_size = Vector2(280, 0)
-	_notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_notes.size_flags_stretch_ratio = 0.8
-	split.add_child(_notes)
+	_notes.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(_notes)
 
 	_sketch = SketchCanvas.new()
 	_sketch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sketch.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	split.add_child(_sketch)
+
+
+## Mostra le pagine di lore raccolte, nell'ordine in cui sono state trovate. Arrivano dal salvataggio del gioco.
+func set_pages(pages: Array) -> void:
+	if pages.is_empty():
+		_pages.text = "[i]Nessuna pagina ancora. Ne troverai in giro, sparse nel mondo.[/i]"
+		return
+	var out := ""
+	for p: Dictionary in pages:
+		out += "[b]%s[/b]%s%s%s%s" % [str(p["title"]), "\n", str(p["text"]), "\n", "\n"]
+	_pages.text = out
 
 
 func _input(event: InputEvent) -> void:

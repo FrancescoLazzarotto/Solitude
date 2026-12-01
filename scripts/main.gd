@@ -13,6 +13,7 @@ const LevelData := preload("res://scripts/level_data.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 
 const LEVEL_PATH := "res://levels/slice.json"
+const MENU_PATH := "res://scenes/menu.tscn"
 
 # --- Camera (prospettiva con angolo fisso, alla Tunic) ---
 const CAMERA_PITCH_DEG := 50.0
@@ -37,6 +38,11 @@ var gate_open: bool:
 	get:
 		return keys.has("lever")
 var chests_opened: Array[String] = []
+## Pagine di lore raccolte, in ordine di raccolta (id dai dati del livello).
+var notes_found: Array[String] = []
+## Il Custode (boss), se il livello ne ha uno.
+var boss: CharacterBody3D
+var ending_reached := false
 ## id (dai dati del livello) -> interattivo. Il salvataggio ritrova i forzieri da qui, mai per posizione.
 var chest_its: Dictionary = {}
 
@@ -69,6 +75,9 @@ var _levers: Dictionary = {}
 var _bridges: Dictionary = {}
 ## id -> dizionario del forziere come nei dati del livello
 var _chest_data: Dictionary = {}
+## id -> {it, mesh, data}
+var _notes: Dictionary = {}
+var _end_ready := false
 
 
 func _ready() -> void:
@@ -178,6 +187,7 @@ func _build_props() -> void:
 	_build_gates()
 	_build_levers()
 	_build_bridges()
+	_build_notes()
 
 
 func _build_shrines() -> void:
@@ -316,6 +326,56 @@ func _open_chest_visual(it: Node3D) -> void:
 	(root.get_node("ChestLight") as OmniLight3D).light_energy = 0.4
 
 
+func _build_notes() -> void:
+	var paper := _mat(Color(0.95, 0.88, 0.7), 0.9)
+	for nd: Dictionary in _props.get("notes", []):
+		var id := str(nd["id"])
+		var root := Node3D.new()
+		root.position = LevelData.v3(nd["pos"]) + Vector3(0, 0.9, 0)
+		add_child(root)
+		var page := BoxMesh.new()
+		page.size = Vector3(0.42, 0.03, 0.56)
+		var mi := _mesh(root, page, paper, Vector3.ZERO)
+		mi.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
+		# Fluttua piano: un solo tween ciclico per pagina.
+		var tw := create_tween().set_loops()
+		tw.tween_property(root, "position:y", root.position.y + 0.12, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(root, "position:y", root.position.y, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var holder := Node3D.new()
+		holder.position = LevelData.v3(nd["pos"])
+		add_child(holder)
+		var it := _make_interactable(holder, Vector3.ZERO, "Raccogli la pagina", float(nd["radius"]), read_note.bind(id))
+		_notes[id] = {"it": it, "mesh": mi, "data": nd}
+
+
+## Raccoglie (la prima volta) e legge una pagina di lore. Si puo' rileggere finche' si e' vicini.
+func read_note(id: String) -> void:
+	var n: Dictionary = _notes[id]
+	var nd: Dictionary = n["data"]
+	if id not in notes_found:
+		notes_found.append(id)
+		Audio.play(&"page_open", player.global_position, -4.0)
+		Fx.burst((n["mesh"] as Node3D).global_position, Color(1.0, 0.95, 0.7), 12, 0.6)
+		_mark_note_collected(id)
+		_sync_notebook()
+		_autosave()
+	hud.toast("%s%s%s" % [str(nd["title"]).to_upper(), "\n", str(nd["text"])], 9.0)
+
+
+func _mark_note_collected(id: String) -> void:
+	var n: Dictionary = _notes[id]
+	(n["it"] as Node3D).set("prompt", "Rileggi la pagina")
+	var mat := (n["mesh"] as MeshInstance3D).material_override as StandardMaterial3D
+	mat.emission_energy_multiplier = 0.2   # gia' raccolta: si spegne
+
+
+func _sync_notebook() -> void:
+	var pages: Array = []
+	for id: String in notes_found:
+		pages.append({"title": _notes[id]["data"]["title"], "text": _notes[id]["data"]["text"]})
+	notebook.call("set_pages", pages)
+
+
 func _build_gates() -> void:
 	var iron := _mat(Color(0.3, 0.22, 0.22))
 	for gd: Dictionary in _props["gates"]:
@@ -403,17 +463,24 @@ func _build_player() -> void:
 
 func _build_enemies() -> void:
 	for e: Dictionary in _props["enemies"]:
-		_spawn_enemy(LevelData.v3(e["pos"]), str(e.get("kind", "guardian")))
+		var en := _spawn_enemy(LevelData.v3(e["pos"]), str(e.get("kind", "guardian")), str(e.get("grants", "")))
+		if e.has("toast"):
+			en.set_meta("toast", str(e["toast"]))
 
 
-func _spawn_enemy(pos: Vector3, kind := "guardian") -> CharacterBody3D:
+func _spawn_enemy(pos: Vector3, kind := "guardian", grants := "") -> CharacterBody3D:
 	var e := CharacterBody3D.new()
 	e.set_script(EnemyScript)
 	e.kind = kind
+	e.grants = grants
 	e.position = pos
 	e.target = player
 	add_child(e)
 	enemies.append(e)
+	if grants != "":
+		e.defeated.connect(_on_keeper_defeated.bind(e))
+	if kind == "warden" and boss == null:
+		boss = e
 	return e
 
 
@@ -468,9 +535,24 @@ func _process(delta: float) -> void:
 	camera.global_position = _cam_focus + _cam_offset + Fx.shake_offset()
 	Audio.set_listener(player.global_position + Vector3(0, 1.0, 0), deg_to_rad(CAMERA_YAW_DEG))
 	_update_interaction()
+	_update_boss_bar()
+
+
+## La barra della vita del Custode compare quando ti nota e sparisce se cade o torna a riposo.
+func _update_boss_bar() -> void:
+	if boss == null:
+		return
+	var engaged: bool = boss.alive and boss.state != boss.State.IDLE and not _dying
+	if engaged:
+		hud.set_boss("Il Custode", float(boss.hp) / float(boss.max_hp))
+	else:
+		hud.hide_boss()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _end_ready and event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
+		_return_to_menu()
+		return
 	if event.is_action_pressed("interact") and _nearest != null and not _dying:
 		_nearest.call("interact")
 
@@ -522,7 +604,18 @@ func _on_player_fell() -> void:
 
 func reset_enemies() -> void:
 	for e in enemies:
+		# Chi custodisce una chiave gia' ottenuta resta sconfitto: il santuario non lo riporta in vita.
+		if e.grants != "" and keys.has(e.grants):
+			continue
 		e.call("reset")
+
+
+## Un nemico "custode" e' caduto: la sua chiave si sblocca (e con lei le porte che la richiedono).
+func _on_keeper_defeated(e: CharacterBody3D) -> void:
+	grant_key(e.grants)
+	if e.has_meta("toast"):
+		hud.toast(str(e.get_meta("toast")), 6.0)
+	_autosave()
 
 
 # ===========================================================================
@@ -563,6 +656,8 @@ func open_chest(id: String) -> void:
 	Audio.play(&"chest_open", it.global_position)
 	Audio.play(StringName(str(c.get("sfx", "item_get"))), player.global_position, -3.0)
 	_autosave()
+	if bool(c.get("ending", false)):
+		_trigger_ending()
 
 
 func pull_lever(id: String) -> void:
@@ -578,6 +673,24 @@ func pull_lever(id: String) -> void:
 	if str(lv["toast"]) != "":
 		hud.toast(str(lv["toast"]), 4.5)
 	_autosave()
+
+
+## Fine della prima parte: dissolvenza, schermata finale, poi si torna al menu con un tasto.
+func _trigger_ending() -> void:
+	if ending_reached:
+		return
+	ending_reached = true
+	await get_tree().create_timer(4.0).timeout
+	await hud.fade(1.0, 1.6)
+	hud.show_ending("FINE DELLA PRIMA PARTE" + "\n" + "\n" + "Grazie per aver giocato." + "\n" + "\n" + "[ premi un tasto ]")
+	_end_ready = true
+
+
+func _return_to_menu() -> void:
+	_end_ready = false
+	if Paths.is_test() or not ResourceLoader.exists(MENU_PATH):
+		return
+	get_tree().change_scene_to_file(MENU_PATH)
 
 
 # ===========================================================================
@@ -601,6 +714,9 @@ func grant_key(key: String, instant := false) -> void:
 		if g["opened_by"] == key:
 			_open_gate(g, instant)
 	if instant:
+		for e in enemies:
+			if e.grants == key:
+				e.vanish()
 		for id: String in _levers:
 			var lv: Dictionary = _levers[id]
 			if lv["grants"] == key:
@@ -650,6 +766,9 @@ func _known_keys() -> Array[String]:
 	for c: Dictionary in _props["chests"]:
 		if c.get("grants") != null:
 			known.append(str(c["grants"]))
+	for e: Dictionary in _props["enemies"]:
+		if e.get("grants") != null:
+			known.append(str(e["grants"]))
 	return known
 
 
@@ -658,10 +777,17 @@ func get_save_data() -> Dictionary:
 		"checkpoint": checkpoint_id,
 		"keys": keys.duplicate(),
 		"chests_opened": chests_opened.duplicate(),
+		"notes": notes_found.duplicate(),
 		"max_hp": player.max_hp,
 		"max_stamina": player.max_stamina,
 		"max_flasks": player.max_flasks,
 	}
+
+
+## Un campo del salvataggio che deve essere una lista; qualunque altra cosa (file modificato a mano) vale "vuoto".
+func _list(d: Dictionary, field: String) -> Array:
+	var v: Variant = d.get(field, [])
+	return v if v is Array else []
 
 
 func _autosave() -> void:
@@ -691,16 +817,23 @@ func apply_save_data(d: Dictionary) -> void:
 	player.max_stamina = clampf(float(d.get("max_stamina", player.max_stamina)), 10.0, 1000.0)
 	player.max_flasks = clampi(int(d.get("max_flasks", player.max_flasks)), 0, 20)
 	var known := _known_keys()
-	for k: Variant in d.get("keys", []):
+	for k: Variant in _list(d, "keys"):
 		if known.has(str(k)):
 			grant_key(str(k), true)
-	for id: Variant in d.get("chests_opened", []):
+	for id: Variant in _list(d, "chests_opened"):
 		var it: Node3D = chest_its.get(str(id))
 		if it == null:
 			continue   # forziere che il livello non ha piu': ignorato, non "il forziere sbagliato"
 		_open_chest_instant(it)
 		if str(id) not in chests_opened:
 			chests_opened.append(str(id))
+	for id: Variant in _list(d, "notes"):
+		if _notes.has(str(id)) and str(id) not in notes_found:
+			notes_found.append(str(id))
+			_mark_note_collected(str(id))
+	_sync_notebook()
+	if keys.has("core"):
+		ending_reached = true   # la fine l'hai gia' vista: niente replay al caricamento
 	player.heal_full()
 	player.teleport_to(checkpoint_pos)
 	_snap_camera()

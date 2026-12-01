@@ -104,7 +104,8 @@
       { "pos": [9.0, 0.05, -37.0],  "kind": "sentinel" },
       { "pos": [1.0, 0.05, -29.5],  "kind": "guardian" },
       { "pos": [-3.5, 0.05, -27.0], "kind": "guardian" },
-      { "pos": [2.0, 0.05, -34.0],  "kind": "warden", "grants": "warden" }
+      { "pos": [2.0, 0.05, -34.0],  "kind": "warden", "grants": "warden",
+        "toast": "Il Custode è caduto.\nI sigilli del sacrario si sciolgono." }
     ]
   }
 }

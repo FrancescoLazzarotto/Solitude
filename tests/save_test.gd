@@ -31,6 +31,12 @@ func gate_blocks(exclude: RID) -> bool:
 	return not root.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+func ray_blocked(m: Node, a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b)
+	q.exclude = [m.player.get_rid()]
+	return not root.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func write_raw(text: String) -> void:
 	var f := FileAccess.open(SaveGame.path(), FileAccess.WRITE)
 	f.store_string(text)
@@ -147,6 +153,48 @@ func _initialize() -> void:
 	v1.shrine_it.interact()
 	check("al primo salvataggio il file diventa v2", int(SaveGame.read().get("version", 0)) == 2 and SaveGame.read()["checkpoint"] == "shrine")
 	await close_game(v1)
+
+	print("=== SECONDA AREA: santuario, pagine, porte e boss tornano ===")
+	SaveGame.delete()
+	var w1: Node = await new_game()
+	w1.chest_its["cog"].interact()
+	w1._notes["courtyard"]["it"].interact()
+	w1._notes["hall"]["it"].interact()
+	w1.boss.set_physics_process(false)
+	w1.boss.hp = 1
+	w1.boss.take_damage(1, Vector3(2, 0, -30))
+	w1._shrines["hall"]["it"].interact()
+	var ws := SaveGame.read()
+	check("il file ricorda chiavi, forzieri, pagine e checkpoint", ws["keys"] == ["cog", "warden"] and ws["chests_opened"] == ["cog"] and ws["notes"] == ["courtyard", "hall"] and ws["checkpoint"] == "hall", str(ws))
+	await close_game(w1)
+	var w2: Node = await new_game()
+	var door_a := Vector3(8, 1, -18.5)
+	var door_b := Vector3(8, 1, -21.5)
+	var sanct_a := Vector3(2, 3, -38.5)
+	var sanct_b := Vector3(2, 3, -41.5)
+	check("si riparte dalla sala (santuario salvato)", w2.checkpoint_id == "hall" and w2.player.global_position.distance_to(Vector3(5.5, 0.05, -23.5)) < 0.8, str(w2.player.global_position))
+	check("l'ingranaggio e' preso e la porta dell'archivio aperta", w2.keys.has("cog") and not w2.chest_its["cog"].enabled and not ray_blocked(w2, door_a, door_b))
+	check("il Custode e' rimasto sconfitto (e invisibile)", not w2.boss.alive and not w2.boss._visual.visible)
+	check("la porta del sacrario e' aperta", w2.keys.has("warden") and not ray_blocked(w2, sanct_a, sanct_b))
+	check("le pagine sono tornate (in ordine) anche nel taccuino", w2.notes_found == ["courtyard", "hall"] and w2.notebook._pages.text.contains("Archivio"))
+	check("le pagine gia' raccolte si 'rileggono'", str(w2._notes["hall"]["it"].prompt).begins_with("Rileggi") and str(w2._notes["terrace"]["it"].prompt).begins_with("Raccogli"))
+	check("la barra del boss resta nascosta", not w2.hud._boss_root.visible)
+	check("il finale non riparte al caricamento (non e' stato visto: niente 'core')", not w2.ending_reached)
+	await close_game(w2)
+	write_raw('{"version": 2, "checkpoint": "hall", "keys": ["cog", "core"], "chests_opened": ["cog", "core"], "notes": ["nessuna", "sanctum"], "max_hp": 4}')
+	var w3: Node = await new_game()
+	check("pagine sconosciute ignorate, quelle note restano", w3.notes_found == ["sanctum"], str(w3.notes_found))
+	check("con 'core' salvato il finale non si rilancia", w3.ending_reached and not w3._end_ready)
+	await close_game(w3)
+	write_raw('{"version": 2, "checkpoint": "shrine", "keys": ["warden"], "chests_opened": [], "notes": "non una lista", "max_hp": 4}')
+	write_raw('{"version": 2, "checkpoint": "shrine", "keys": 7, "chests_opened": {"a": 1}, "notes": 3.5, "max_hp": 4}')
+	var w5: Node = await new_game()
+	check("chiavi/forzieri/pagine di tipo sbagliato non fanno crashare e non danno nulla", w5.keys.is_empty() and w5.chests_opened.is_empty() and w5.notes_found.is_empty())
+	await close_game(w5)
+	write_raw('{"version": 2, "checkpoint": "shrine", "keys": ["warden"], "chests_opened": [], "notes": "non una lista", "max_hp": 4}')
+	var w4: Node = await new_game()
+	check("un campo 'notes' del tipo sbagliato non fa crashare", w4.notes_found.is_empty() and not w4.boss.alive)
+	await close_game(w4)
 
 	print("=== FILE ROVINATI: nessun crash, si riparte da capo ===")
 	for case: Array in [["testo non JSON {{{", "JSON rotto"], ["[1, 2, 3]", "JSON valido ma non un dizionario"], ['{"version": 999, "keys": ["lantern"]}', "versione sconosciuta"], ["", "file vuoto"]]:
