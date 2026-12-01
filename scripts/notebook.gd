@@ -131,6 +131,8 @@ func _input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	if visible or get_tree().paused:
+		return   # gia' aperto, oppure il gioco e' in pausa per un altro menu
 	visible = true
 	Audio.play(&"page_open", null, -6.0)
 	get_tree().paused = true

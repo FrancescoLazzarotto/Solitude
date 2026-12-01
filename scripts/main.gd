@@ -12,6 +12,7 @@ const NotebookScript := preload("res://scripts/notebook.gd")
 const LevelData := preload("res://scripts/level_data.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
+const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 
 const BATCH_CELL := 16.0
 const VIS_RANGE := 34.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
@@ -29,6 +30,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var hud: CanvasLayer
 var notebook: CanvasLayer
+var pause_menu: CanvasLayer
 var touch_controls: Control   ## solo su dispositivi touch
 
 var enemies: Array[CharacterBody3D] = []
@@ -121,6 +123,7 @@ func _setup_input() -> void:
 	_add_action(&"roll", [KEY_SPACE, KEY_SHIFT], [JOY_BUTTON_B], [])
 	_add_action(&"heal", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], [])
 	_add_action(&"toggle_notebook", [KEY_TAB], [JOY_BUTTON_Y], [])
+	_add_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START], [])
 
 
 func _add_action(action: StringName, keys: Array, buttons: Array, axes: Array, mouse: Array = []) -> void:
@@ -653,6 +656,12 @@ func _build_ui() -> void:
 	notebook = CanvasLayer.new()
 	notebook.set_script(NotebookScript)
 	add_child(notebook)
+	pause_menu = CanvasLayer.new()
+	pause_menu.set_script(PauseMenuScript)
+	pause_menu.can_open = func() -> bool:
+		return not notebook.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
+	pause_menu.menu_requested.connect(go_to_menu)
+	add_child(pause_menu)
 	_sync_hud()
 	if not Paths.is_test():
 		hud.fade_in_from_black(0.35, 1.0)
@@ -829,6 +838,17 @@ func _trigger_ending() -> void:
 
 func _return_to_menu() -> void:
 	_end_ready = false
+	_change_to_menu()
+
+
+## Dal menu di pausa: salva e torna al menu iniziale.
+func go_to_menu() -> void:
+	_autosave()
+	get_tree().paused = false
+	_change_to_menu()
+
+
+func _change_to_menu() -> void:
 	if Paths.is_test() or not ResourceLoader.exists(MENU_PATH):
 		return
 	get_tree().change_scene_to_file(MENU_PATH)

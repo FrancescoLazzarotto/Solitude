@@ -1,0 +1,161 @@
+extends SceneTree
+## Opzioni (volumi, schermo intero) e menu di pausa: valori ostili, salvataggio su file, bus audio,
+## Esc / Start, mondo fermo mentre e' aperto, opzioni dal menu iniziale e dalla pausa.
+
+const Settings := preload("res://scripts/settings.gd")
+const OptionsPanel := preload("res://scripts/options_panel.gd")
+
+var fails := 0
+var main: Node
+var p: CharacterBody3D
+
+
+func check(name: String, cond: bool, extra := "") -> void:
+	if not cond:
+		fails += 1
+	print(("PASS  " if cond else "FAIL  ") + name + ("   " + extra if extra != "" else ""))
+
+
+func phys(n: int) -> void:
+	for i in range(n):
+		await physics_frame
+
+
+func key(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.pressed = true
+	return ev
+
+
+func _initialize() -> void:
+	print("=== IMPOSTAZIONI: valori e file ===")
+	var path := Settings.path()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var d := Settings.load_settings()
+	check("senza file: predefiniti", d == Settings.DEFAULTS, str(d))
+	var bad := Settings.sanitize({"master": 5.0, "music": -2, "sfx": "forte", "fullscreen": "si"})
+	check("valori fuori scala o di tipo sbagliato vengono ricondotti", bad["master"] == 1.0 and bad["music"] == 0.0 and bad["sfx"] == 1.0 and bad["fullscreen"] == false, str(bad))
+	check("NaN e infinito ignorati", Settings.sanitize({"master": NAN, "music": INF})["master"] == 1.0 and Settings.sanitize({"music": INF})["music"] == 1.0)
+	check("un non-dizionario da' i predefiniti", Settings.sanitize([1, 2]) == Settings.DEFAULTS and Settings.sanitize(null) == Settings.DEFAULTS)
+	Settings.set_value("music", 0.4)
+	Settings.set_value("fullscreen", true)
+	check("si salva su file", Settings.save_settings() and FileAccess.file_exists(path))
+	Settings.current = {}
+	d = Settings.load_settings()
+	check("e si rilegge identico", is_equal_approx(float(d["music"]), 0.4) and d["fullscreen"] == true and d["master"] == 1.0, str(d))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("{ rotto")
+	f.close()
+	Settings.current = {}
+	check("un file illeggibile significa predefiniti", Settings.load_settings() == Settings.DEFAULTS)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("[1, 2, 3]")
+	f.close()
+	Settings.current = {}
+	check("un file che non e' un dizionario pure", Settings.load_settings() == Settings.DEFAULTS)
+	Settings.set_value("master", 0.5)
+	check("il volume generale arriva al bus Master (-6 dB)", absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01, str(AudioServer.get_bus_volume_db(0)))
+	Settings.set_value("master", 0.0)
+	check("a zero il bus e' muto (-80 dB)", AudioServer.get_bus_volume_db(0) <= -79.0)
+	Settings.set_value("master", 1.0)
+	check("a 100% torna a 0 dB", absf(AudioServer.get_bus_volume_db(0)) < 0.01)
+	Settings.current = {}
+	Settings.load_settings()
+
+	print("=== PANNELLO OPZIONI ===")
+	var panel: VBoxContainer = OptionsPanel.new()
+	root.add_child(panel)
+	await process_frame
+	check("tre cursori e lo schermo intero", panel.sliders.size() == 3 and panel.fullscreen != null)
+	var closed_flag := [false]
+	panel.closed.connect(func() -> void: closed_flag[0] = true)
+	(panel.sliders["sfx"] as HSlider).value = 35.0
+	check("il cursore aggiorna le impostazioni", is_equal_approx(float(Settings.get_value("sfx")), 0.35))
+	panel.fullscreen.button_pressed = true
+	check("e lo schermo intero", Settings.get_value("fullscreen") == true)
+	panel.back.pressed.emit()
+	check("Indietro salva e chiude", closed_flag[0] and FileAccess.file_exists(path))
+	Settings.current = {}
+	check("il valore e' sul file", is_equal_approx(float(Settings.load_settings()["sfx"]), 0.35))
+	panel.queue_free()
+	Settings.set_value("sfx", 1.0)
+	Settings.set_value("fullscreen", false)
+	Settings.save_settings()
+
+	print("=== PAUSA IN PARTITA ===")
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await phys(5)
+	p = main.player
+	for e in main.enemies:
+		e.set_physics_process(false)
+	var pm: CanvasLayer = main.pause_menu
+	check("esiste, chiuso, e il gioco non e' in pausa", pm != null and not pm.is_open() and not paused)
+	check("Esc e Start sono mappati sull'azione 'pause'", InputMap.has_action(&"pause"))
+	pm._unhandled_input(key(KEY_ESCAPE))
+	check("Esc apre la pausa e ferma il mondo", pm.is_open() and paused)
+	var before := p.global_position
+	Input.action_press("move_right")
+	await phys(15)
+	Input.action_release("move_right")
+	check("con la pausa il robot non si muove", p.global_position.distance_to(before) < 0.01)
+	pm._unhandled_input(key(KEY_ESCAPE))
+	check("Esc di nuovo riprende", not pm.is_open() and not paused)
+	await phys(2)
+	pm._unhandled_input(key(KEY_ESCAPE))
+	pm._options_btn.pressed.emit()
+	check("Opzioni sostituisce il menu con il pannello", pm._options.visible and not pm._box.visible)
+	pm._unhandled_input(key(KEY_ESCAPE))
+	check("Esc nelle opzioni torna al menu di pausa, non al gioco", pm.is_open() and pm._box.visible and not pm._options.visible and paused)
+	pm._resume.pressed.emit()
+	check("Riprendi chiude e sblocca", not pm.is_open() and not paused)
+	await phys(2)
+	main.notebook.open()
+	check("(taccuino aperto)", main.notebook.visible and paused)
+	pm._unhandled_input(key(KEY_ESCAPE))
+	check("con il taccuino aperto la pausa non si apre", not pm.is_open())
+	main.notebook.close()
+	await phys(2)
+	pm.open()
+	main.notebook.open()
+	check("e il taccuino non si apre sopra la pausa", pm.is_open() and not main.notebook.visible)
+	var asked := [false]
+	pm.menu_requested.connect(func() -> void: asked[0] = true)
+	pm._menu_btn.pressed.emit()
+	check("Torna al menu lo richiede (in test non cambia scena)", asked[0])
+	pm.close()
+	await phys(2)
+	main.ending_reached = true
+	pm._unhandled_input(key(KEY_ESCAPE))
+	check("durante il finale la pausa non si apre", not pm.is_open())
+	main.ending_reached = false
+	p.hp = 0
+	p.state = p.State.DEAD
+	pm._unhandled_input(key(KEY_ESCAPE))
+	check("da morti la pausa non si apre", not pm.is_open())
+	main.queue_free()
+	await process_frame
+
+	print("=== OPZIONI DAL MENU INIZIALE ===")
+	var menu: Control = load("res://scenes/menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	await process_frame
+	check("il menu ha il pulsante Opzioni", menu._options_btn != null and menu._options_btn.visible)
+	menu._options_btn.pressed.emit()
+	await process_frame
+	check("apre il pannello e nasconde i pulsanti", menu._options.visible and not menu._box.visible)
+	var ev := InputEventAction.new()
+	ev.action = &"ui_cancel"
+	ev.pressed = true
+	menu._unhandled_input(ev)
+	await process_frame
+	check("Esc lo chiude e riporta ai pulsanti", not menu._options.visible and menu._box.visible)
+	menu.queue_free()
+	await process_frame
+
+	print("=== RIEPILOGO ===")
+	print("FALLITI: ", fails)
+	quit(fails)

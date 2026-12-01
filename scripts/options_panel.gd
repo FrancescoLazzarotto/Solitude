@@ -1,0 +1,76 @@
+extends VBoxContainer
+## Pannello delle opzioni (volumi + schermo intero), usato dal menu iniziale e dal menu di pausa.
+## Le modifiche si applicano subito e si salvano alla chiusura. Navigabile da tastiera e da pad.
+
+signal closed
+
+const Settings := preload("res://scripts/settings.gd")
+
+const ROWS := [
+	["master", "Volume generale"],
+	["music", "Musica"],
+	["sfx", "Effetti"],
+]
+
+var sliders: Dictionary = {}
+var fullscreen: CheckButton
+var back: Button
+var _labels: Dictionary = {}
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 12)
+	custom_minimum_size = Vector2(360, 0)
+	var title := Label.new()
+	title.text = "Opzioni"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	add_child(title)
+	for row: Array in ROWS:
+		var key: String = row[0]
+		var line := HBoxContainer.new()
+		add_child(line)
+		var name_label := Label.new()
+		name_label.text = row[1]
+		name_label.custom_minimum_size = Vector2(130, 0)
+		line.add_child(name_label)
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 100.0
+		slider.step = 5.0
+		slider.value = float(Settings.get_value(key)) * 100.0
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.custom_minimum_size = Vector2(150, 30)
+		slider.value_changed.connect(_on_slider.bind(key))
+		line.add_child(slider)
+		var pct := Label.new()
+		pct.custom_minimum_size = Vector2(46, 0)
+		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pct.text = "%d%%" % int(slider.value)
+		line.add_child(pct)
+		sliders[key] = slider
+		_labels[key] = pct
+	fullscreen = CheckButton.new()
+	fullscreen.text = "Schermo intero"
+	fullscreen.button_pressed = bool(Settings.get_value("fullscreen"))
+	fullscreen.toggled.connect(func(on: bool) -> void: Settings.set_value("fullscreen", on))
+	add_child(fullscreen)
+	back = Button.new()
+	back.text = "Indietro"
+	back.custom_minimum_size = Vector2(0, 44)
+	back.pressed.connect(close)
+	add_child(back)
+
+
+func focus_first() -> void:
+	(sliders["master"] as Control).grab_focus()
+
+
+func _on_slider(value: float, key: String) -> void:
+	Settings.set_value(key, value / 100.0)
+	(_labels[key] as Label).text = "%d%%" % int(value)
+
+
+func close() -> void:
+	Settings.save_settings()
+	closed.emit()

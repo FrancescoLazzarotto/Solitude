@@ -6,11 +6,15 @@ signal start_requested(new_game: bool)
 
 const Paths := preload("res://scripts/paths.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
+const OptionsPanel := preload("res://scripts/options_panel.gd")
 const GAME_PATH := "res://scenes/main.tscn"
 
 var _continue: Button
 var _new: Button
 var _quit: Button
+var _options_btn: Button
+var _options: VBoxContainer
+var _box: VBoxContainer
 var _hint: Label
 var _confirming := false
 
@@ -57,10 +61,17 @@ func _build_ui() -> void:
 
 	_continue = _button("Continua", func() -> void: start_requested.emit(false))
 	_new = _button("Nuova partita", _on_new_pressed)
+	_options_btn = _button("Opzioni", _show_options)
 	_quit = _button("Esci", func() -> void: get_tree().quit())
 	box.add_child(_continue)
 	box.add_child(_new)
+	box.add_child(_options_btn)
 	box.add_child(_quit)
+	_box = box
+	_options = OptionsPanel.new()
+	_options.visible = false
+	_options.closed.connect(_hide_options)
+	center.add_child(_options)
 
 	_hint = Label.new()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -72,6 +83,25 @@ func _build_ui() -> void:
 	_continue.disabled = not save
 	_continue.visible = save
 	(_continue if save else _new).grab_focus.call_deferred()
+
+
+func _show_options() -> void:
+	_cancel_confirm()
+	_box.visible = false
+	_options.visible = true
+	_options.focus_first.call_deferred()
+
+
+func _hide_options() -> void:
+	_options.visible = false
+	_box.visible = true
+	_options_btn.grab_focus.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _options != null and _options.visible and event.is_action_pressed("ui_cancel"):
+		_options.close()
+		get_viewport().set_input_as_handled()
 
 
 func _button(text: String, cb: Callable) -> Button:

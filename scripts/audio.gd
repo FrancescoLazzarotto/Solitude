@@ -5,6 +5,8 @@ extends Node
 
 signal loaded
 
+const Settings := preload("res://scripts/settings.gd")
+
 const POOL_SIZE := 16
 const SEED := 2024
 const MUSIC_SECONDS := 64.0
@@ -37,6 +39,7 @@ func _ready() -> void:
 		return
 	_diag_no_music = args.has("--carto-audio-nomusic")
 	_setup_buses()
+	Settings.apply()   # volumi scelti dal giocatore
 	_listener = AudioListener3D.new()
 	add_child(_listener)
 	_listener.make_current()

@@ -47,7 +47,7 @@ func _ready() -> void:
 
 	var help := Label.new()
 	_help = help
-	help.text = "WASD muovi  ·  J / click attacca  ·  Spazio rotola  ·  Q cura  ·  E interagisci  ·  Tab taccuino"
+	help.text = "WASD muovi  ·  J / click attacca  ·  Spazio rotola  ·  Q cura  ·  E interagisci  ·  Tab taccuino  ·  Esc pausa"
 	help.position = Vector2(16.0, 692.0)
 	help.modulate = Color(1, 1, 1, 0.45)
 	help.add_theme_font_size_override("font_size", 14)
