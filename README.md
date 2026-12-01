@@ -36,6 +36,6 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - Q: fiaschetta di cura - E: interagisci - Tab: taccuino. Gamepad mappato (non ancora provato).
 
 Il gioco salva da solo (santuario, forzieri, leva) in `user://save.json`. Per ripartire da zero: avviare con `-- --carto-new-game` oppure cancellare il file.
-Esc (o Start sul pad) apre la pausa, con le opzioni (volumi, schermo intero; salvate in `user://settings.json`).
+M (o Back sul pad) apre la mappa, che si disegna da sola mentre esplori. Esc (o Start sul pad) apre la pausa, con le opzioni (volumi, schermo intero; salvate in `user://settings.json`).
 Su mobile (o con `-- --carto-touch`) compaiono lo stick virtuale e i pulsanti a schermo.
 Il gioco parte da un menu (Continua / Nuova partita / Esci); `-- --carto-play` lo salta e apre subito la partita.
