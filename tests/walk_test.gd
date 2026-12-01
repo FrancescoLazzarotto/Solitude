@@ -1,0 +1,298 @@
+extends SceneTree
+## Partita simulata: il robot CAMMINA davvero (input simulati e fisica vera) lungo il percorso che il validatore
+## ritiene possibile: lanterna -> leva -> ingranaggio -> sala -> sigillo -> Custode -> nucleo -> finale, poi la
+## cisterna e il portale dei segni. Il percorso lo calcola una ricerca sulla griglia di altezze del modello Rust
+## (come cambia con le chiavi che il gioco ha davvero); se un varco e' troppo stretto o una rampa troppo ripida per il
+## personaggio vero, qui si incastra e il test fallisce. I nemici sono fermi (qui conta il terreno, non il combattimento).
+
+const LEVEL_PATH := "res://levels/slice.json"
+const CELL := 0.25
+const X0 := -29.0
+const Z0 := -45.0
+const COLS := 160     # 40 m
+const ROWS := 272     # 68 m
+const STEP := 0.2
+const SMALL_STEP := 0.1   # dislivello che il capsule supera comunque scivolando sul bordo
+const CAMERA_YAW := deg_to_rad(45.0)
+
+var fails := 0
+var main: Node
+var p: CharacterBody3D
+var validator: RefCounted
+var json: String
+var avoid: Array[Vector2] = []
+
+
+func check(name: String, cond: bool, extra := "") -> void:
+	if not cond:
+		fails += 1
+	print(("PASS  " if cond else "FAIL  ") + name + ("   " + extra if extra != "" else ""))
+
+
+func cell_pos(i: int) -> Vector2:
+	return Vector2(X0 + (i % COLS + 0.5) * CELL, Z0 + (i / COLS + 0.5) * CELL)
+
+
+func cell_of(pos: Vector3) -> int:
+	var ix := int(floor((pos.x - X0) / CELL))
+	var iz := int(floor((pos.z - Z0) / CELL))
+	if ix < 0 or iz < 0 or ix >= COLS or iz >= ROWS:
+		return -1
+	return iz * COLS + ix
+
+
+## Percorso (lista di punti nel mondo) dal punto `from` fino a meno di `radius` da `to`; vuoto se non c'e'.
+func find_path(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
+	var points := PackedVector2Array()
+	for i in range(COLS * ROWS):
+		points.append(cell_pos(i))
+	var h: PackedFloat32Array = validator.heights(json, PackedStringArray(main.keys), points)
+	# "Bordo": una cella con un vicino (in croce) piu' alto di un gradino (muro, pilastro, fianco di rampa). Il capsule (raggio 0.35) deve stare a una cella di distanza da ogni bordo.
+	var edge := PackedByteArray()
+	edge.resize(COLS * ROWS)
+	for i in range(COLS * ROWS):
+		var top := h[i]
+		if is_nan(top):
+			continue
+		var ix := i % COLS
+		var iz := i / COLS
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var jx := ix + d.x
+			var jz := iz + d.y
+			if jx < 0 or jz < 0 or jx >= COLS or jz >= ROWS:
+				continue
+			var t2 := h[jz * COLS + jx]
+			if not is_nan(t2) and t2 - top > STEP:   # solo cio' che sbarra davvero (muri, pilastri, fianchi di rampa), non i salti verso il basso
+				edge[i] = 1
+				break
+	var ok := PackedByteArray()
+	ok.resize(COLS * ROWS)
+	for i in range(COLS * ROWS):
+		if is_nan(h[i]):
+			continue
+		var ix := i % COLS
+		var iz := i / COLS
+		var clear := true
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var jx := ix + dx
+				var jz := iz + dz
+				if jx < 0 or jz < 0 or jx >= COLS or jz >= ROWS or edge[jz * COLS + jx] == 1:
+					clear = false
+		if clear:
+			for a in avoid:
+				if a.distance_to(points[i]) < 0.9 and Vector2(to.x, to.z).distance_to(a) > 0.5:
+					clear = false
+					break
+		ok[i] = 1 if clear else 0
+	var start := cell_of(from)
+	if start == -1:
+		return []
+	# La cella di partenza puo' non essere "libera" (il robot e' vicino a un muro): si parte comunque da li'.
+	var prev := PackedInt32Array()
+	prev.resize(COLS * ROWS)
+	prev.fill(-2)
+	prev[start] = -1
+	var queue: Array[int] = [start]
+	var head := 0
+	var goal := -1
+	while head < queue.size():
+		var c: int = queue[head]
+		head += 1
+		var cp := cell_pos(c)
+		if cp.distance_to(Vector2(to.x, to.z)) < radius and absf(h[c] - to.y) < 1.2:
+			goal = c
+			break
+		var ix := c % COLS
+		var iz := c / COLS
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var jx := ix + dx
+				var jz := iz + dz
+				if jx < 0 or jz < 0 or jx >= COLS or jz >= ROWS:
+					continue
+				var j := jz * COLS + jx
+				if prev[j] != -2 or ok[j] == 0:
+					continue
+				var dh := h[j] - h[c]
+				if absf(dh) > STEP:
+					continue
+				if absf(dh) > SMALL_STEP:
+					# Un dislivello oltre una piccola scalino e' una rampa solo se la pendenza prosegue oltre la cella
+					# (altrimenti e' il bordo laterale di una rampa, o un gradino: il capsule non lo sale).
+					var ahead := false
+					var kx := jx + dx
+					var kz := jz + dz
+					if kx >= 0 and kz >= 0 and kx < COLS and kz < ROWS:
+						var h2 := h[kz * COLS + kx]
+						ahead = not is_nan(h2) and absf((h2 - h[j]) - dh) <= 0.04
+					var behind := false
+					var bx := ix - dx
+					var bz := iz - dz
+					if bx >= 0 and bz >= 0 and bx < COLS and bz < ROWS:
+						var h0 := h[bz * COLS + bx]
+						behind = not is_nan(h0) and absf((h[c] - h0) - dh) <= 0.04
+					if not (ahead or behind):
+						continue
+				if dx != 0 and dz != 0 and (ok[iz * COLS + jx] == 0 or ok[jz * COLS + ix] == 0):
+					continue   # niente diagonali che sfiorano un angolo
+				prev[j] = c
+				queue.append(j)
+	if goal == -1:
+		return []
+	var path: Array[Vector3] = []
+	var c := goal
+	while c != -1:
+		var cp := cell_pos(c)
+		path.push_front(Vector3(cp.x, h[c], cp.y))
+		c = prev[c]
+	return path
+
+
+func steer(dir_world: Vector3) -> void:
+	# Inverso di Player._move_input(): la direzione nel mondo diventa un input "dello schermo".
+	var v3 := dir_world.rotated(Vector3.UP, -CAMERA_YAW)
+	var v := Vector2(v3.x, v3.z)
+	if v.length() > 0.001:
+		v = v / maxf(absf(v.x), absf(v.y))   # almeno una componente a fondo scala
+	for a in ["move_left", "move_right", "move_up", "move_down"]:
+		Input.action_release(a)
+	if v.x > 0.0:
+		Input.action_press("move_right", v.x)
+	elif v.x < 0.0:
+		Input.action_press("move_left", -v.x)
+	if v.y > 0.0:
+		Input.action_press("move_down", v.y)
+	elif v.y < 0.0:
+		Input.action_press("move_up", -v.y)
+
+
+## Cammina fino a `to` (entro `radius`). Ritorna true se ci arriva; stampa dove si e' incastrato altrimenti.
+func walk_to(label: String, to: Vector3, radius: float = 1.4) -> bool:
+	var path := find_path(p.global_position, to, radius * 0.8)   # il percorso punta un po' piu' vicino: arrivare 'entro raggio' basta e non serve strisciare contro gli spigoli
+	if path.is_empty():
+		check("%s: il percorso esiste" % label, false)
+		return false
+	var i := 0
+	var frames := 0
+	var last_check := p.global_position
+	var arrived := false
+	while frames < 3600:
+		await physics_frame
+		frames += 1
+		p.hp = p.max_hp
+		p._invuln_time = 1.0
+		var pos := p.global_position
+		if Vector2(pos.x, pos.z).distance_to(Vector2(to.x, to.z)) < radius * 1.2 and absf(pos.y - to.y) < 1.5:
+			arrived = true
+			break
+		while i < path.size() - 1 and Vector2(pos.x, pos.z).distance_to(Vector2(path[i].x, path[i].z)) < 0.2:
+			i += 1
+		var wp := path[i]
+		steer(Vector3(wp.x - pos.x, 0.0, wp.z - pos.z))
+		if frames % 90 == 0:
+			if pos.distance_to(last_check) < 0.25:
+				print("   incastrato in %s (waypoint %d/%d %s)" % [str(pos.snappedf(0.1)), i, path.size(), str(wp.snappedf(0.1))])
+				for k in range(p.get_slide_collision_count()):
+					var col := p.get_slide_collision(k)
+					print("      contatto con %s a %s normale %s" % [str((col.get_collider() as Node).name), str(col.get_position().snappedf(0.05)), str(col.get_normal().snappedf(0.05))])
+				break
+			last_check = pos
+	steer(Vector3.ZERO)
+	await physics_frame
+	check("%s: ci arriva a piedi (%d passi, %.1f s)" % [label, path.size(), frames / 60.0], arrived, str(p.global_position.snappedf(0.1)))
+	return arrived
+
+
+func _initialize() -> void:
+	json = FileAccess.get_file_as_string(LEVEL_PATH)
+	validator = ClassDB.instantiate("CartoLevel")
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await physics_frame
+	await physics_frame
+	p = main.player
+	p.max_hp = 99
+	p.hp = 99
+	for e in main.enemies:
+		e.set_physics_process(false)
+		avoid.append(Vector2(e.global_position.x, e.global_position.z))
+	for sh: Dictionary in main._shrines.values():
+		avoid.append(Vector2(sh["pos"].x, sh["pos"].z))
+	for c: Node3D in main.chest_its.values():
+		avoid.append(Vector2(c.global_position.x, c.global_position.z))
+	for pl: Dictionary in main._glyph_plates:
+		avoid.append(Vector2((pl["it"] as Node3D).global_position.x, (pl["it"] as Node3D).global_position.z))
+	avoid.append(Vector2(main.lever_it.global_position.x, main.lever_it.global_position.z))
+	var stone_pos: Array = JSON.parse_string(json)["props"]["stone"]["pos"]
+	avoid.append(Vector2(float(stone_pos[0]), float(stone_pos[2])))
+
+	print("=== PRIMA AREA ===")
+	if await walk_to("dal cortile alla lanterna", main.chest_its["lantern"].global_position):
+		main.chest_its["lantern"].interact()
+		check("apre il forziere: lanterna", main.keys.has("lantern"))
+		await physics_frame
+		for i in range(90):
+			await physics_frame   # il ponte compare con una dissolvenza
+	if await walk_to("dalla lanterna al cuore (attraversa il ponte)", main.chest_its["heart"].global_position):
+		main.chest_its["heart"].interact()
+		check("il cuore da' un cuore in piu'", main.chests_opened.has("heart"))
+	if await walk_to("dal cuore alla leva del corridoio", main.lever_it.global_position):
+		main.lever_it.interact()
+		check("tira la leva", main.keys.has("lever"))
+		for i in range(60):
+			await physics_frame
+	if await walk_to("dalla leva all'ingranaggio", main.chest_its["cog"].global_position):
+		main.chest_its["cog"].interact()
+		check("prende l'ingranaggio", main.keys.has("cog"))
+		for i in range(60):
+			await physics_frame
+
+	print("=== L'ARCHIVIO ===")
+	var hall: Dictionary = main._shrines["hall"]
+	if await walk_to("dall'ingranaggio al santuario dell'archivio (passa dalla porta)", hall["pos"]):
+		hall["it"].interact()
+		check("riposa: checkpoint della sala", main.checkpoint_id == "hall")
+	if await walk_to("dal santuario al sigillo", main.chest_its["sigil"].global_position):
+		main.chest_its["sigil"].interact()
+		check("prende il sigillo", main.keys.has("sigil"))
+	var plate_t: Node3D = main._glyph_plates[1]["it"]
+	if await walk_to("dal sigillo alla placca del triangolo", plate_t.global_position):
+		main._glyph_plates[0]["it"].interact()
+		main._glyph_plates[1]["it"].interact()
+		check("il triangolo dopo l'anello e' accettato", main.glyph_progress == 2)
+
+	print("=== IL CUSTODE E IL NUCLEO ===")
+	var boss: CharacterBody3D = main.boss
+	boss.hp = 1
+	boss.take_damage(1, p.global_position)
+	for i in range(30):
+		await physics_frame
+	check("il Custode cade, la porta del sacrario si apre", not boss.alive and main.keys.has("warden"))
+	await physics_frame
+	if await walk_to("dal triangolo al nucleo (rampa e porta del sacrario)", main.chest_its["core"].global_position):
+		check("e' arrivato sulla pedana del nucleo", p.global_position.y > 1.5, str(p.global_position.y))
+
+	print("=== RITORNO E CISTERNA ===")
+	var home: Dictionary = main._shrines["shrine"]
+	if await walk_to("dal nucleo al cortile (scorciatoia aperta dalla leva)", home["pos"], 1.8):
+		pass
+	var flask: Node3D = main.chest_its["flask"]
+	if await walk_to("dal cortile alla fiaschetta (cancello della cisterna col sigillo)", flask.global_position):
+		flask.interact()
+		check("prende la fiaschetta", main.chests_opened.has("flask"))
+	if await walk_to("dalla cisterna al rombo", (main._glyph_plates[2]["it"] as Node3D).global_position):
+		pass
+	main._glyph_plates[2]["it"].interact()
+	check("il rombo chiude l'enigma (anello e triangolo erano gia' premuti)", main.keys.has("glyphs"))
+	for i in range(60):
+		await physics_frame
+	if await walk_to("dalla cisterna alla camera dei segni (portale a sud)", main.chest_its["edge"].global_position):
+		main.chest_its["edge"].interact()
+		check("apre la camera dei segni", main.chests_opened.has("edge"))
+
+	print("=== RIEPILOGO ===")
+	print("FALLITI: ", fails)
+	quit(fails)

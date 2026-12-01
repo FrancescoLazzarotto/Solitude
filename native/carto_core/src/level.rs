@@ -16,8 +16,10 @@ pub type V3 = [f32; 3];
 
 /// Dimensione di una cella della griglia, in metri.
 pub const CELL: f32 = 0.25;
-/// Massimo dislivello in salita tra due celle adiacenti (il robot non salta).
-pub const MAX_STEP: f32 = 0.45;
+/// Massimo dislivello in salita tra due celle adiacenti. Il robot non salta e non sale gradini: solo rampe dolci
+/// (pendenza <= 0.5, cioe' al massimo 0.18 tra due celle in diagonale). Un gradino piu' alto di cosi' e' un muro.
+/// (Scoperto da `tests/walk_test.gd`: con 0.45 il modello ammetteva pedane da 40 cm che il personaggio vero non sale.)
+pub const MAX_STEP: f32 = 0.2;
 /// Massima differenza di quota per poter interagire con un oggetto (come nel gioco).
 pub const INTERACT_DY: f32 = 2.5;
 
@@ -602,7 +604,7 @@ mod tests {
     fn slice_json_parses_and_is_well_formed() {
         let l = slice();
         assert_eq!(l.name, "slice");
-        assert!(l.solids.len() > 15 && l.wedges.len() == 3);
+        assert!(l.solids.len() > 15 && l.wedges.len() == 5);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "core"]);
         assert_eq!(l.props.enemies.len(), 14);
@@ -841,6 +843,22 @@ mod tests {
         let mut l = slice();
         l.props.glyphs.as_mut().unwrap().plates[2].pos = [-22.0, 0.0, 40.0];
         assert!(!analyze(&l).final_stage().keys.contains("glyphs"));
+    }
+
+    #[test]
+    fn a_dais_needs_a_ramp_because_the_robot_cannot_climb_steps() {
+        // Le pedane (40 cm) si salgono solo con una rampa: senza, le ricompense sopra sono irraggiungibili.
+        let l = slice();
+        let flask = l.props.chests.iter().find(|c| c.id == "flask").unwrap();
+        let edge = l.props.chests.iter().find(|c| c.id == "edge").unwrap();
+        let all = ["lantern", "lever", "cog", "sigil", "warden", "glyphs", "core"];
+        let start = l.props.player_start;
+        assert!(can_reach(&l, &all, start, flask.pos, 0.6));
+        assert!(can_reach(&l, &all, start, edge.pos, 0.6));
+        let mut no_ramp = slice();
+        no_ramp.wedges.retain(|w| w.id != "ramp_4" && w.id != "ramp_5");
+        assert!(!can_reach(&no_ramp, &all, start, flask.pos, 0.6), "senza rampa la pedana della cisterna e' un muro");
+        assert!(!can_reach(&no_ramp, &all, start, edge.pos, 0.6), "e quella della camera dei segni");
     }
 
     #[test]
