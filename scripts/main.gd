@@ -11,6 +11,7 @@ const Paths := preload("res://scripts/paths.gd")
 const NotebookScript := preload("res://scripts/notebook.gd")
 const LevelData := preload("res://scripts/level_data.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
+const TouchControls := preload("res://scripts/touch_controls.gd")
 
 const LEVEL_PATH := "res://levels/slice.json"
 const MENU_PATH := "res://scenes/menu.tscn"
@@ -26,6 +27,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var hud: CanvasLayer
 var notebook: CanvasLayer
+var touch_controls: Control   ## solo su dispositivi touch
 
 var enemies: Array[CharacterBody3D] = []
 var checkpoint_pos := Vector3.ZERO
@@ -133,9 +135,12 @@ func _add_action(action: StringName, keys: Array, buttons: Array, axes: Array, m
 		ev.axis = a[0] as JoyAxis
 		ev.axis_value = a[1]
 		InputMap.action_add_event(action, ev)
-	for m: int in mouse:
+	# Sui dispositivi touch il tocco viene emulato come clic: col mouse mappato ogni tocco farebbe attaccare.
+	# Li' si usano i pulsanti a schermo (e il mouse non c'e').
+	for m: int in ([] if TouchControls.wanted() else mouse):
 		var ev := InputEventMouseButton.new()
 		ev.button_index = m as MouseButton
+
 		InputMap.action_add_event(action, ev)
 
 
@@ -524,6 +529,14 @@ func _build_ui() -> void:
 	hud = CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
+	if TouchControls.wanted():
+		var touch_layer := CanvasLayer.new()
+		touch_layer.layer = 6
+		add_child(touch_layer)
+		touch_controls = Control.new()
+		touch_controls.set_script(TouchControls)
+		touch_layer.add_child(touch_controls)
+	hud.set_help_visible(touch_controls == null)   # la riga dei tasti non serve sul touch
 	notebook = CanvasLayer.new()
 	notebook.set_script(NotebookScript)
 	add_child(notebook)
@@ -586,7 +599,7 @@ func _update_interaction() -> void:
 			if dist <= float(n.get("radius")) and dist < best:
 				best = dist
 				_nearest = n as Node3D
-	hud.set_prompt("[E] " + str(_nearest.get("prompt")) if _nearest != null else "")
+	hud.set_prompt(("[Usa] " if touch_controls != null else "[E] ") + str(_nearest.get("prompt")) if _nearest != null else "")
 	if _nearest != null and _nearest != previous:
 		Audio.play(&"blip", null, -14.0)
 

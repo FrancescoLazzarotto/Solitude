@@ -14,6 +14,7 @@ var _toast_tween: Tween
 var _max_hearts := 0
 var _flasks: HBoxContainer
 var _max_flasks := 0
+var _help: Label
 var _boss_root: Control
 var _boss_fill: ColorRect
 var _boss_label: Label
@@ -45,6 +46,7 @@ func _ready() -> void:
 	add_child(_flasks)
 
 	var help := Label.new()
+	_help = help
 	help.text = "WASD muovi  ·  J / click attacca  ·  Spazio rotola  ·  Q cura  ·  E interagisci  ·  Tab taccuino"
 	help.position = Vector2(16.0, 692.0)
 	help.modulate = Color(1, 1, 1, 0.45)
@@ -153,6 +155,10 @@ func set_stamina(current: float, maximum: float) -> void:
 	_stamina_bg.size.x = width
 	_stamina_fill.size.x = (width - 4.0) * clampf(current / maximum, 0.0, 1.0)
 	_stamina_fill.color = Color(0.35, 0.85, 0.45) if current > 18.0 else Color(0.9, 0.7, 0.3)
+
+
+func set_help_visible(on: bool) -> void:
+	_help.visible = on
 
 
 func set_boss(title: String, ratio: float) -> void:
