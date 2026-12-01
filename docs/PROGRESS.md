@@ -32,6 +32,8 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
 7. *Formato del salvataggio fragile*: un id di forziere sconosciuto apriva "il forziere sbagliato", le chiavi erano due booleani, il checkpoint erano coordinate. Ora v2: chiavi come insieme (stesso vocabolario del validatore Rust), forzieri per id, checkpoint per id, chiavi/id ignoti ignorati, valori limitati (niente 999999 cuori), migrazione dal v1. Il formato e' pronto per le aree nuove di M4.
 8. *La memoria e' il vero limite della macchina*: una corsa completa della suite (cargo + Godot) e' stata terminata dal sistema per memoria esaurita. Chiudere le altre app pesanti prima di `tools\test.ps1`, oppure usare `-SkipNative` quando il codice Rust non e' cambiato. Il disco e' sceso a 433 MB liberi: la cartella `release` di build (770 MB) si puo' cancellare, si rigenera.
 9. *Test sul tempo assoluto*: "annullamento in 300 ms" falliva a 2.8 s con i test in parallelo; ora confronta un render annullato con uno completo misurato nelle stesse condizioni.
+10. *Guardare, non solo misurare*: `tests/shots.gd` (con finestra, non headless) scatta schermate dei punti chiave e si legge l'immagine. Ha mostrato cio' che nessun test vedeva: la sala nuova era una scatola vuota e le pagine di lore erano rettangoli minuscoli illeggibili a camera alta. Ora arena segnata a terra, scaffali, pagine emissive con un fascio di luce. Comando: `godot --path . --script tests/shots.gd -- --carto-test --carto-no-audio --out=<cartella>`.
+11. *Test di input in headless*: la finestra e' 64x64 e il contenuto viene scalato (x20): gli eventi vanno espressi in coordinate finestra (`root.get_final_transform() * pos`), altrimenti il tocco "non arriva". E `Input.parse_input_event` va seguito da `Input.flush_buffered_events()` prima di leggere lo stato.
 5. *Il panning audio era ruotato di 45 gradi* (microfono con base identita', camera con yaw 45): i test "play() e' stato chiamato" non potevano accorgersene. Ora `Audio.set_listener(pos, yaw)` + test geometrico sui versori schermo-destra/schermo-alto.
 
 ## Milestone
@@ -63,8 +65,11 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
   - [x] **pagine di lore** (6): raccoglibili, nel taccuino ("Pagine trovate") e nel salvataggio. I testi sono BOZZE.
   - [x] **il Custode**: 10 PV, scatto da 2 cuori telegrafato; a meta' vita si infuria e ogni secondo attacco e' una nova di 10 proiettili orizzontali (rotolo o spazi tra l'uno e l'altro); barra della vita; resta sconfitto dopo santuario e salvataggio. I numeri sono una prima stima, **mai provati da una persona**.
   - [x] **finale** ("Fine della prima parte") e **menu** (Continua / Nuova partita con conferma / Esci; `--carto-play` lo salta).
-  - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, controlli touch, gamepad provato davvero, grafica oltre i primitivi.
-  - Test: 9 suite Godot (286 controlli) + 40 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
+  - [x] **controlli touch** (`scripts/touch_controls.gd`): stick virtuale dove tocchi + 5 pulsanti, multitocco, zona morta con forza progressiva. Solo su mobile o con `--carto-touch` (su un portatile con schermo touch restano mouse e tastiera). Su touch il mouse non e' mappato sull'attacco: il tocco emulato come clic farebbe attaccare a ogni tocco. `touch_test` (19 controlli, eventi simulati). **Mai provato su un telefono vero.**
+  - [x] **comandi del pad**: `input_test` (17 controlli) prova mappatura, direzione dello stick rispetto allo schermo (camera a 45 gradi), zona morta e pulsanti con eventi simulati. **Mai provato con un pad fisico.**
+  - [x] **arredo dell'archivio** e pagine ben visibili (scoperto guardando schermate vere, vedi lezione 10).
+  - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri, grafica oltre i primitivi.
+  - Test: 11 suite Godot (322 controlli) + 40 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 
 ## Note tecniche
 - gdext (`godot` crate) `=0.5.6` carica correttamente in Godot 4.7.2 (API 4.6, runtime 4.7.2).
