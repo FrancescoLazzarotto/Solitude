@@ -449,6 +449,12 @@ func add_max_hp(amount: int) -> void:
 	stats_changed.emit()
 
 
+func add_max_flasks(amount: int) -> void:
+	max_flasks += amount
+	flasks = max_flasks
+	stats_changed.emit()
+
+
 func add_max_stamina(amount: float) -> void:
 	max_stamina += amount
 	stamina = max_stamina

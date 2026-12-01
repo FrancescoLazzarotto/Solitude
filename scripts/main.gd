@@ -698,6 +698,8 @@ func open_chest(id: String) -> void:
 		player.add_max_hp(int(bonus["max_hp"]))
 	if bonus.has("max_stamina"):
 		player.add_max_stamina(float(bonus["max_stamina"]))
+	if bonus.has("max_flasks"):
+		player.add_max_flasks(int(bonus["max_flasks"]))
 	if c.get("grants") != null:
 		grant_key(str(c["grants"]))
 	hud.toast(str(c.get("toast", "")), 5.0)

@@ -15,7 +15,18 @@
     { "id": "terrace_c",       "min": [-6, -5, -19.5],   "max": [6, 2, -15],        "mat": "stone" },
     { "id": "void_floor",      "min": [-6, -5.2, -15],   "max": [6, -5.0, -12],     "mat": "void", "collide": false },
 
-    { "id": "wall_west_a",     "min": [-10.5, -5, -8.5], "max": [-10, 5, 10.5],     "mat": "wall" },
+    { "id": "wall_west_a1",    "min": [-10.5, -5, -8.5], "max": [-10, 5, 2],        "mat": "wall" },
+    { "id": "wall_west_a2",    "min": [-10.5, -5, 6],    "max": [-10, 5, 10.5],     "mat": "wall" },
+    { "id": "cist_floor",      "min": [-28, -4, -8],     "max": [-10, 0, 10],        "mat": "ground" },
+    { "id": "cist_wall_n",     "min": [-28.5, -5, -8.5], "max": [-10.5, 5, -8],      "mat": "wall" },
+    { "id": "cist_wall_s",     "min": [-28.5, -5, 10],   "max": [-10.5, 5, 10.5],    "mat": "wall" },
+    { "id": "cist_wall_w",     "min": [-28.5, -5, -8.5], "max": [-28, 5, 10.5],      "mat": "wall" },
+    { "id": "cist_dais",       "min": [-28, -4, -3.5],   "max": [-24, 0.4, 3.5],     "mat": "stone" },
+    { "id": "cist_pillar_1",   "min": [-18.5, 0, -4.5],  "max": [-17.5, 2.6, -3.5],  "mat": "stone" },
+    { "id": "cist_pillar_2",   "min": [-18.5, 0, 4.5],   "max": [-17.5, 2.6, 5.5],   "mat": "stone" },
+    { "id": "cist_pillar_3",   "min": [-13.5, 0, -4.5],  "max": [-12.5, 2.6, -3.5],  "mat": "stone" },
+    { "id": "cist_inlay_a",    "min": [-24, 0, -0.1],    "max": [-10.5, 0.03, 0.1],  "mat": "inlay", "collide": false },
+    { "id": "cist_inlay_b",    "min": [-24.1, 0, -3.5],  "max": [-23.9, 0.03, 3.5],  "mat": "inlay", "collide": false },
     { "id": "wall_north_a",    "min": [-10.5, -5, -8.5], "max": [-6, 5, -8],        "mat": "wall" },
     { "id": "wall_west_b",     "min": [-6.5, -5, -20.5], "max": [-6, 5, -8],        "mat": "wall" },
     { "id": "wall_north_w",    "min": [-6.5, -5, -20.5], "max": [6, 5, -20],        "mat": "wall" },
@@ -58,7 +69,8 @@
     "player_start": [0.0, 0.05, 7.5],
     "shrines": [
       { "id": "shrine", "pos": [0, 0, 6], "spawn": [0, 0.05, 7.5], "radius": 2.4 },
-      { "id": "hall",   "pos": [7.5, 0, -23.5], "spawn": [5.5, 0.05, -23.5], "radius": 2.4 }
+      { "id": "hall",   "pos": [7.5, 0, -23.5], "spawn": [5.5, 0.05, -23.5], "radius": 2.4 },
+      { "id": "cistern", "pos": [-13.0, 0, 7.5], "spawn": [-14.8, 0.05, 6.5], "radius": 2.4 }
     ],
     "stone":  { "pos": [-4.5, 0, 3], "yaw": 45, "radius": 2.2 },
     "chests": [
@@ -71,6 +83,15 @@
       { "id": "cog",     "pos": [7.0, 0.0, -19.0],  "yaw": 0,  "radius": 2.0, "grants": "cog",
         "glow": [0.7, 0.9, 1.0], "style": "relic", "sfx": "item_get",
         "toast": "Hai trovato un INGRANAGGIO.\nLì vicino, una porta di pietra ha un incavo della stessa forma." },
+      { "id": "sigil",   "pos": [-4.4, 0.0, -38.8], "yaw": 90, "radius": 2.0, "grants": "sigil",
+        "glow": [1.0, 0.6, 0.9], "style": "relic", "sfx": "item_get",
+        "toast": "Hai trovato un SIGILLO.\nNel cortile, un cancello nel muro ovest porta lo stesso segno." },
+      { "id": "well",    "pos": [-26.5, 0.4, -1.8], "yaw": 90, "radius": 2.0, "grants": null,
+        "glow": [1.0, 0.4, 0.5], "sfx": "item_get", "bonus": { "max_hp": 1 },
+        "toast": "Cuore di rame: salute massima +1." },
+      { "id": "flask",   "pos": [-26.5, 0.4, 1.8],  "yaw": 90, "radius": 2.0, "grants": null,
+        "glow": [0.4, 1.0, 0.8], "style": "relic", "sfx": "item_get", "bonus": { "max_flasks": 1, "max_stamina": 20 },
+        "toast": "Una fiaschetta in più, e più fiato: fiaschette massime +1, stamina massima +20." },
       { "id": "core",    "pos": [2.0, 2.0, -42.6],  "yaw": 0,  "radius": 2.0, "grants": "core",
         "glow": [0.5, 1.0, 0.9], "style": "relic", "sfx": "item_get", "ending": true,
         "toast": "Il NUCLEO del Cartografo.\nLa mappa non era un luogo: era una memoria.\nFine della prima parte." }
@@ -80,6 +101,8 @@
         "hint_text": "Il cancello è sbarrato. Non si apre da questo lato." },
       { "id": "archive", "min": [6, 0, -20.25], "max": [10, 2.6, -19.75], "opened_by": "cog", "hint": [9.0, 0, -18.6], "hint_radius": 2.0,
         "hint_text": "Una porta di pietra massiccia. Al centro c'è un incavo tondo, dentato." },
+      { "id": "cistern", "min": [-10.6, 0, 2], "max": [-9.9, 2.6, 6], "opened_by": "sigil", "hint": [-8.6, 0, 4], "hint_radius": 2.2,
+        "hint_text": "Un cancello nel muro ovest. Reca un sigillo rosa che non possiedi ancora." },
       { "id": "sanctum", "min": [0, 1.0, -40.4], "max": [4, 4.6, -39.6], "opened_by": "warden", "hint": [2.0, 0.4, -37.6], "hint_radius": 2.4,
         "hint_text": "I sigilli del Custode chiudono il sacrario.\nFinché lui resta in piedi, la porta non cede." }
     ],
@@ -98,6 +121,10 @@
         "text": "La leva sta dal lato sbagliato del cancello, di proposito.\nChi arriva fin qui ha il diritto di tornare indietro senza rifare la strada." },
       { "id": "hall", "pos": [-4.5, 0, -22.5], "radius": 1.8, "title": "L'Archivio",
         "text": "Ogni stanza della mappa è stata copiata qui, una per una.\nIl Custode ha l'ordine di non lasciare uscire nessuna copia." },
+      { "id": "cistern", "pos": [-22.0, 0, 6.5], "radius": 1.8, "title": "L'acqua che non c'è",
+        "text": "La cisterna fu svuotata per ricordare a chi la cerca che nulla qui è più al suo posto.\nSul fondo i costruttori lasciarono ciò che non volevano perdere." },
+      { "id": "dais", "pos": [-25.6, 0.4, 0], "radius": 1.8, "title": "Il bruto",
+        "text": "Il bruto non è un nemico: è un guardiano che ha dimenticato per chi lavora.\nNon farne un rancore." },
       { "id": "sanctum", "pos": [7.0, 2.0, -42.2], "radius": 1.8, "title": "Ultima pagina",
         "text": "Il nucleo non contiene la mappa. Contiene chi la disegnava.\nSe stai leggendo questo, la tua memoria è già qui dentro." }
     ],
@@ -115,7 +142,11 @@
       { "pos": [1.0, 0.05, -29.5],  "kind": "guardian" },
       { "pos": [-3.5, 0.05, -27.0], "kind": "guardian" },
       { "pos": [2.0, 0.05, -34.0],  "kind": "warden", "grants": "warden",
-        "toast": "Il Custode è caduto.\nI sigilli del sacrario si sciolgono." }
+        "toast": "Il Custode è caduto.\nI sigilli del sacrario si sciolgono." },
+      { "pos": [-20.0, 0.05, -5.0], "kind": "sentinel" },
+      { "pos": [-20.0, 0.05, 8.0],  "kind": "sentinel" },
+      { "pos": [-15.5, 0.05, 1.5],  "kind": "guardian" },
+      { "pos": [-25.2, 0.45, 0.0],  "kind": "brute" }
     ]
   }
 }

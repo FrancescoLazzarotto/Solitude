@@ -22,6 +22,10 @@ func _initialize() -> void:
 		["05_arena_boss", Vector3(2, 0.05, -29.0), ["lantern", "lever", "cog"]],
 		["06_rampa_sacrario", Vector3(2, 0.05, -35.0), ["lantern", "lever", "cog"]],
 		["07_pedana_nucleo", Vector3(2, 2.05, -41.0), ["lantern", "lever", "cog", "warden"]],
+		["08_cancello_cisterna", Vector3(-7.0, 0.05, 4.0), ["lantern"]],
+		["09_cisterna_ingresso", Vector3(-14.5, 0.05, 4.0), ["sigil"]],
+		["10_cisterna_dais", Vector3(-21.0, 0.05, 0.0), ["sigil"]],
+		["11_sigillo_sala", Vector3(-2.5, 0.05, -38.0), ["lantern", "lever", "cog"]],
 	]
 	for s: Array in spots:
 		for k: String in s[2]:

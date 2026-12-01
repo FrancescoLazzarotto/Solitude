@@ -3,13 +3,13 @@ extends SceneTree
 ## le sue garanzie ("il cuore non si raggiunge senza lanterna") non valgono niente.
 
 const LEVEL_PATH := "res://levels/slice.json"
-## Origine della griglia del modello: floor(min / CELL) * CELL con CELL = 0.25 (min x = -10.5, min z = -44.5).
-const GRID_X0 := -10.5
+## Origine della griglia del modello: floor(min / CELL) * CELL con CELL = 0.25 (min x = -28.5, min z = -44.5).
+const GRID_X0 := -28.5
 const GRID_Z0 := -44.5
-const GRID_W := 21.0   ## metri coperti dal campione, in x
+const GRID_W := 39.0   ## metri coperti dal campione, in x
 const GRID_H := 55.0   ## metri coperti dal campione, in z
 const CELL := 0.25
-const SAMPLES := 1400
+const SAMPLES := 2400
 
 var fails := 0
 var main: Node
@@ -73,9 +73,12 @@ func _initialize() -> void:
 	main.grant_key("cog", true)
 	await phys(10)
 	await _compare("con l'ingranaggio (porta dell'archivio aperta)", v, json, PackedStringArray(["lantern", "lever", "cog"]), avoid)
+	main.grant_key("sigil", true)
+	await phys(10)
+	await _compare("con il sigillo (cancello della cisterna aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil"]), avoid)
 	main.grant_key("warden", true)
 	await phys(10)
-	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "warden"]), avoid)
+	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "warden"]), avoid)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
@@ -98,7 +101,7 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 		if not near:
 			points.append(pt)
 	# Punti mirati: le porte (poche celle: a caso non le colpirebbe quasi mai) e la cima della rampa del sacrario.
-	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0)]:
+	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0)]:
 		var zx := zone.position.x + CELL * 0.5
 		while zx < zone.end.x:
 			var zz := zone.position.y + CELL * 0.5

@@ -49,10 +49,10 @@ func _initialize() -> void:
 
 	print("=== STRUTTURA ===")
 	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
-	check("due santuari", main._shrines.size() == 2 and main._shrines.has("hall"))
-	check("sei pagine di lore", main._notes.size() == 6)
-	check("quattro forzieri (lanterna, cuore, ingranaggio, nucleo)", main.chest_its.size() == 4)
-	check("due porte nuove oltre al cancello-scorciatoia", main._gates.size() == 3)
+	check("tre santuari (cortile, sala, cisterna)", main._shrines.size() == 3 and main._shrines.has("hall") and main._shrines.has("cistern"))
+	check("otto pagine di lore", main._notes.size() == 8)
+	check("sette forzieri (lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, nucleo)", main.chest_its.size() == 7)
+	check("tre porte oltre al cancello-scorciatoia (archivio, cisterna, sacrario)", main._gates.size() == 4)
 	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
 
 	print("=== PORTA DELL'ARCHIVIO ===")
@@ -175,6 +175,32 @@ func _initialize() -> void:
 	check("e la salvezza ricorda la chiave", main.get_save_data()["keys"].has("warden"))
 	var save: Dictionary = main.get_save_data()
 	check("le pagine raccolte sono nel salvataggio", save["notes"] == ["courtyard", "hall"], str(save["notes"]))
+
+	print("=== LA CISTERNA (zona opzionale) ===")
+	var gate_a := Vector3(-8.5, 1, 4)
+	var gate_b := Vector3(-12.0, 1, 4)
+	check("senza il sigillo il cancello nel muro ovest sbarra il passaggio", blocked(gate_a, gate_b) and not main.keys.has("sigil"))
+	check("l'indizio del cancello c'e'", main._gates["cistern"]["hint_it"].enabled)
+	main.chest_its["sigil"].interact()
+	check("il sigillo (nella sala) e' un forziere con la chiave 'sigil'", main.keys.has("sigil"))
+	await phys(8)
+	check("con il sigillo il cancello e' aperto", not blocked(gate_a, gate_b))
+	check("e l'indizio sparisce", not main._gates["cistern"]["hint_it"].enabled)
+	var flasks0: int = p.max_flasks
+	var stamina0: float = p.max_stamina
+	var hp0b: int = p.max_hp
+	main.chest_its["flask"].interact()
+	check("la fiaschetta: +1 fiaschetta massima e +20 stamina", p.max_flasks == flasks0 + 1 and p.flasks == p.max_flasks and absf(p.max_stamina - stamina0 - 20.0) < 0.01)
+	main.chest_its["well"].interact()
+	check("il pozzo: +1 cuore", p.max_hp == hp0b + 1)
+	check("i bonus stanno nel salvataggio", main.get_save_data()["max_flasks"] == flasks0 + 1 and main.get_save_data()["chests_opened"].has("flask"))
+	put(Vector3(-14.8, 0.05, 6.5))
+	main._shrines["cistern"]["it"].interact()
+	check("il santuario della cisterna e' un checkpoint", main.checkpoint_id == "cistern")
+	put(Vector3(-22, 0.05, 0))
+	main.respawn_at_checkpoint()
+	await phys(3)
+	check("dopo la morte si riparte dalla cisterna", p.global_position.distance_to(Vector3(-14.8, 0.05, 6.5)) < 0.8, str(p.global_position))
 
 	print("=== NUCLEO E FINALE ===")
 	check("il nucleo e' un forziere raggiungibile", main.chest_its["core"].enabled and not main.ending_reached)

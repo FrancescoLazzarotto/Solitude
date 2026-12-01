@@ -559,16 +559,16 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 3);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "core"]);
-        assert_eq!(l.props.enemies.len(), 10);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "core"]);
+        assert_eq!(l.props.enemies.len(), 14);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(
             kinds,
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute"]
         );
-        assert_eq!(l.props.shrines.len(), 2);
-        assert_eq!(l.props.notes.len(), 6);
+        assert_eq!(l.props.shrines.len(), 3);
+        assert_eq!(l.props.notes.len(), 8);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -621,9 +621,9 @@ mod tests {
         assert_eq!(a.stages.len(), 5, "niente, lanterna, +leva+ingranaggio, +custode, +nucleo");
         assert!(a.stages[0].keys.is_empty());
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
-        assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));
-        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "warden"]));
-        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "warden", "core"]));
+        assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
+        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden"]));
+        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "core"]));
     }
 
     #[test]
@@ -641,6 +641,12 @@ mod tests {
         assert_eq!(a.first_stage_with("gate_hint:archive"), Some(1));
         for hall in ["shrine:hall", "note:hall", "enemy:5", "enemy:6", "enemy:7", "enemy:8", "enemy:9", "gate_hint:sanctum"] {
             assert_eq!(a.first_stage_with(hall), Some(2), "{hall}: la sala si apre solo con l'ingranaggio");
+        }
+        // La Cisterna (opzionale): il sigillo e' in fondo alla sala dell'archivio, il cancello nel cortile si apre con lui.
+        assert_eq!(a.first_stage_with("chest:sigil"), Some(2), "il sigillo sta nella sala");
+        assert_eq!(a.first_stage_with("gate_hint:cistern"), Some(0), "il cancello si vede dall'inizio");
+        for cist in ["shrine:cistern", "chest:well", "chest:flask", "note:cistern", "note:dais", "enemy:10", "enemy:11", "enemy:12", "enemy:13"] {
+            assert_eq!(a.first_stage_with(cist), Some(3), "{cist}: la cisterna si apre solo con il sigillo");
         }
         assert_eq!(a.first_stage_with("chest:core"), Some(3), "il nucleo e' dietro il custode: appare nella fase con la chiave del custode");
         assert_eq!(a.first_stage_with("note:sanctum"), Some(3), "la pagina del sacrario e' dietro la porta del custode");
@@ -741,6 +747,32 @@ mod tests {
     }
 
     #[test]
+    fn the_cistern_is_sealed_until_the_sigil_and_the_sigil_is_in_the_hall() {
+        let l = slice();
+        let start = l.props.player_start;
+        let flask = l.props.chests.iter().find(|c| c.id == "flask").unwrap();
+        let cist = l.props.shrines.iter().find(|s| s.id == "cistern").unwrap();
+        let sigil = l.props.chests.iter().find(|c| c.id == "sigil").unwrap();
+        let every = ["lantern", "lever", "cog", "warden", "core"];
+        assert!(!can_reach(&l, &every, start, flask.pos, flask.radius), "senza il sigillo il cancello resta chiuso, anche con tutto il resto");
+        assert!(can_reach(&l, &["sigil"], start, flask.pos, flask.radius), "il sigillo basta, dal cortile");
+        assert!(can_reach(&l, &["sigil"], cist.spawn, start, 1.0), "dalla cisterna si torna al cortile");
+        // Il sigillo non e' raggiungibile prima dell'archivio.
+        assert!(!can_reach(&l, &["lantern", "lever"], start, sigil.pos, sigil.radius));
+        assert!(can_reach(&l, &["lantern", "cog"], start, sigil.pos, sigil.radius));
+    }
+
+    #[test]
+    fn validator_catches_a_missing_cistern_gate() {
+        let mut broken = slice();
+        broken.props.gates.retain(|g| g.id != "cistern");
+        let a = analyze(&broken);
+        assert_eq!(a.first_stage_with("chest:flask"), Some(0), "senza il cancello la cisterna e' aperta fin dall'inizio");
+        let ok = analyze(&slice());
+        assert_eq!(ok.first_stage_with("chest:flask"), Some(3));
+    }
+
+    #[test]
     fn validator_catches_a_missing_archive_door() {
         // Mutazione: senza la porta dell'archivio la sala sarebbe raggiungibile gia' con la sola lanterna.
         let mut broken = slice();
@@ -831,7 +863,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "warden", "core"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "core"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
