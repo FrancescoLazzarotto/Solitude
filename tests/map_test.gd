@@ -74,7 +74,7 @@ func _initialize() -> void:
 	check("apply_save_data ripristina le celle", m.explored == before)
 
 	print("=== QUOTE (dal modello Rust) ===")
-	m._compute_heights()
+	m.compute_heights()
 	check("la pianura del cortile e' a quota 0", absf(m.height_at(Vector3(0.5, 0, 3.5))) < 0.05, str(m.height_at(Vector3(0.5, 0, 3.5))))
 	check("l'altopiano e' a quota 2", absf(m.height_at(Vector3(-2.5, 0, -10.5)) - 2.0) < 0.05)
 	check("un muro e' alto", m.height_at(Vector3(-10.25, 0, -3.5)) > 3.0)
@@ -84,7 +84,7 @@ func _initialize() -> void:
 	var hb: float = m.height_at(bridge_pt)
 	check("il ponte invisibile non c'e' sulla mappa senza la lanterna", is_nan(hb) or hb < 0.5, str(hb))
 	main.grant_key("lantern", true)
-	m._compute_heights()
+	m.compute_heights()
 	check("con la lanterna il ponte compare (quota 2)", absf(m.height_at(bridge_pt) - 2.0) < 0.05, str(m.height_at(bridge_pt)))
 
 	print("=== APERTURA ===")

@@ -264,6 +264,19 @@ func _initialize() -> void:
 		await physics_frame
 	check("dopo la dissolvenza compare la schermata finale", main._end_ready and main.hud._ending.visible, "%d ms" % (Time.get_ticks_msec() - t0))
 	check("il testo dice che e' la fine della prima parte", main.hud._ending.text.contains("PRIMA PARTE"))
+	check("e riassume la partita (pagine, forzieri, mappa, tempo, cadute)", main.hud._ending.text.contains("Pagine ") and main.hud._ending.text.contains("Forzieri ") and main.hud._ending.text.contains("Mappa ") and main.hud._ending.text.contains("Tempo ") and main.hud._ending.text.contains("Cadute "), main.hud._ending.text.replace("\n", " | "))
+	check("format_time: 61 s = 1:01, 3725 s = 1:02:05, negativo = 0:00", main.format_time(61.0) == "1:01" and main.format_time(3725.0) == "1:02:05" and main.format_time(-5.0) == "0:00")
+	var deaths0: int = main.deaths
+	main._on_player_died()
+	check("ogni morte viene contata", main.deaths == deaths0 + 1)
+	var save_stats: Dictionary = main.get_save_data()
+	check("tempo e cadute stanno nel salvataggio", save_stats.has("deaths") and save_stats.has("play_time") and float(save_stats["play_time"]) > 0.0, str(save_stats.get("play_time")))
+	main.apply_save_data({"deaths": "molte", "play_time": [1, 2]})
+	check("valori sbagliati nel salvataggio diventano 0", main.deaths == 0 and main.play_time == 0.0)
+	main.apply_save_data({"deaths": -7, "play_time": INF})
+	check("negativi e infiniti pure", main.deaths == 0 and main.play_time == 0.0)
+	main.apply_save_data({"deaths": 12, "play_time": 754.5})
+	check("valori buoni si ripristinano", main.deaths == 12 and absf(main.play_time - 754.5) < 0.01)
 	var ev := InputEventKey.new()
 	ev.physical_keycode = KEY_SPACE
 	ev.pressed = true

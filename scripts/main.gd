@@ -34,6 +34,8 @@ var notebook: CanvasLayer
 var pause_menu: CanvasLayer
 var map_view: CanvasLayer
 var motes: GPUParticles3D
+var deaths := 0
+var play_time := 0.0   # secondi di gioco (a gioco fermo non conta)
 var _env: Environment
 var _sun: DirectionalLight3D
 var _tint_default := {}   # colori del cortile (zona senza nome)
@@ -776,6 +778,8 @@ func _sync_hud() -> void:
 
 func _process(delta: float) -> void:
 	_update_tint(delta)
+	if not ending_reached:
+		play_time += delta
 	_map_t -= delta
 	if _map_t <= 0.0 and map_view != null:
 		_map_t = 0.2
@@ -834,6 +838,7 @@ func _on_player_died() -> void:
 	if _dying:
 		return
 	_dying = true
+	deaths += 1
 	await get_tree().create_timer(0.6).timeout
 	await hud.fade(1.0, 0.6)
 	respawn_at_checkpoint()
@@ -936,8 +941,23 @@ func _trigger_ending() -> void:
 	ending_reached = true
 	await get_tree().create_timer(4.0).timeout
 	await hud.fade(1.0, 1.6)
-	hud.show_ending("FINE DELLA PRIMA PARTE" + "\n" + "\n" + "Grazie per aver giocato." + "\n" + "\n" + "[ premi un tasto ]")
+	hud.show_ending("FINE DELLA PRIMA PARTE" + "\n" + "\n" + ending_summary() + "\n" + "\n" + "Grazie per aver giocato." + "\n" + "\n" + "[ premi un tasto ]")
 	_end_ready = true
+
+
+## Riepilogo mostrato nel finale: pagine, forzieri, mappa, tempo e cadute.
+func ending_summary() -> String:
+	map_view.compute_heights()
+	return "Pagine %d/%d   ·   Forzieri %d/%d   ·   Mappa %d%%" % [notes_found.size(), _notes.size(), chests_opened.size(), chest_its.size(), map_view.percent()] \
+		+ "\n" + "Tempo %s   ·   Cadute %d" % [format_time(play_time), deaths]
+
+
+static func format_time(secs: float) -> String:
+	var t := maxi(0, int(secs))
+	var h := t / 3600
+	var m := (t % 3600) / 60
+	var s := t % 60
+	return "%d:%02d:%02d" % [h, m, s] if h > 0 else "%d:%02d" % [m, s]
 
 
 func _return_to_menu() -> void:
@@ -1051,6 +1071,8 @@ func get_save_data() -> Dictionary:
 		"max_stamina": player.max_stamina,
 		"max_flasks": player.max_flasks,
 		"explored": map_view.serialize() if map_view != null else "",
+		"deaths": deaths,
+		"play_time": play_time,
 	}
 
 
@@ -1103,6 +1125,10 @@ func apply_save_data(d: Dictionary) -> void:
 			_mark_note_collected(str(id))
 	_sync_notebook()
 	map_view.deserialize(d.get("explored", ""))
+	var dv: Variant = d.get("deaths", 0)
+	deaths = clampi(int(dv), 0, 99999) if ((dv is int or dv is float) and is_finite(float(dv))) else 0
+	var pt: Variant = d.get("play_time", 0.0)
+	play_time = clampf(float(pt), 0.0, 3600000.0) if ((pt is float or pt is int) and is_finite(float(pt))) else 0.0
 	if keys.has("core"):
 		ending_reached = true   # la fine l'hai gia' vista: niente replay al caricamento
 	player.heal_full()

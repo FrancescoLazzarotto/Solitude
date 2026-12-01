@@ -169,7 +169,7 @@ func deserialize(data: Variant) -> void:
 # Quote e disegno
 # ---------------------------------------------------------------------------
 
-func _compute_heights() -> void:
+func compute_heights() -> void:
 	_heights.resize(cols * rows)
 	var pts := PackedVector2Array()
 	for i in range(cols * rows):
@@ -278,7 +278,7 @@ func _input(event: InputEvent) -> void:
 func open() -> void:
 	if visible or get_tree().paused or cols == 0:
 		return   # gia' aperta, o il gioco e' in pausa per un altro menu
-	_compute_heights()
+	compute_heights()
 	_title.text = "Mappa  ·  %d%% esplorato" % percent()
 	visible = true
 	get_tree().paused = true
