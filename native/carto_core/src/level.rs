@@ -129,6 +129,25 @@ pub struct Note {
     pub text: String,
 }
 
+/// Simboli ammessi sulle placche (`stone` mostra anello, triangolo, rombo dall'alto in basso).
+pub const GLYPH_KINDS: [&str; 3] = ["ring", "triangle", "diamond"];
+
+/// Placca con un simbolo: da premere nell'ordine giusto (l'ordine e' quello della lista).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Plate {
+    pub id: String,
+    pub kind: String,
+    pub pos: V3,
+    pub radius: f32,
+}
+
+/// Enigma dei simboli: premute tutte le placche nell'ordine della lista si ottiene la chiave `grants`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Glyphs {
+    pub grants: String,
+    pub plates: Vec<Plate>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Props {
     pub player_start: V3,
@@ -141,6 +160,8 @@ pub struct Props {
     pub bridges: Vec<Bridge>,
     #[serde(default)]
     pub notes: Vec<Note>,
+    #[serde(default)]
+    pub glyphs: Option<Glyphs>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -224,6 +245,18 @@ impl Level {
         granted.extend(p.chests.iter().filter_map(|c| c.grants.as_deref()));
         granted.extend(p.levers.iter().map(|l| l.grants.as_str()));
         granted.extend(p.enemies.iter().filter_map(|e| e.grants.as_deref()));
+        if let Some(gl) = &p.glyphs {
+            if gl.plates.len() < 2 {
+                return Err("enigma dei simboli: servono almeno due placche".into());
+            }
+            unique("placche", gl.plates.iter().map(|x| &x.id))?;
+            for pl in &gl.plates {
+                if !GLYPH_KINDS.contains(&pl.kind.as_str()) {
+                    return Err(format!("placca '{}': simbolo sconosciuto '{}'", pl.id, pl.kind));
+                }
+            }
+            granted.insert(gl.grants.as_str());
+        }
         for g in &p.gates {
             if !granted.contains(g.opened_by.as_str()) {
                 return Err(format!("cancello '{}': la chiave '{}' non viene concessa da nessuno", g.id, g.opened_by));
@@ -488,6 +521,13 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             items.insert(format!("note:{}", n.id));
         }
     }
+    if let Some(gl) = &p.glyphs {
+        for pl in &gl.plates {
+            if item_reached(grid, reach, pl.pos, pl.radius) {
+                items.insert(format!("plate:{}", pl.id));
+            }
+        }
+    }
     for (n, e) in p.enemies.iter().enumerate() {
         if let Some((ix, iz)) = grid.cell_of(e.pos[0], e.pos[2]) {
             if reach[grid.idx(ix, iz)] {
@@ -517,6 +557,11 @@ pub fn analyze(level: &Level) -> Analysis {
         for lv in &level.props.levers {
             if items.contains(&format!("lever:{}", lv.id)) {
                 gained.insert(lv.grants.clone());
+            }
+        }
+        if let Some(gl) = &level.props.glyphs {
+            if gl.plates.iter().all(|pl| items.contains(&format!("plate:{}", pl.id))) {
+                gained.insert(gl.grants.clone());
             }
         }
         // Si assume che il giocatore sappia sconfiggere chi raggiunge (la difficolta' e' un altro discorso).
@@ -559,7 +604,7 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 3);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "core"]);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "core"]);
         assert_eq!(l.props.enemies.len(), 14);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
@@ -568,7 +613,7 @@ mod tests {
             ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute"]
         );
         assert_eq!(l.props.shrines.len(), 3);
-        assert_eq!(l.props.notes.len(), 8);
+        assert_eq!(l.props.notes.len(), 9);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -623,7 +668,7 @@ mod tests {
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
         assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden"]));
-        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "core"]));
+        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "glyphs", "core"]));   // i tre segni si completano nella fase 3
     }
 
     #[test]
@@ -763,6 +808,42 @@ mod tests {
     }
 
     #[test]
+    fn the_glyph_vault_needs_all_three_plates_in_three_zones() {
+        let l = slice();
+        let a = analyze(&l);
+        assert_eq!(a.first_stage_with("plate:ring"), Some(0), "l'anello sta nel cortile");
+        assert_eq!(a.first_stage_with("plate:triangle"), Some(2), "il triangolo sta nella sala dell'archivio");
+        assert_eq!(a.first_stage_with("plate:diamond"), Some(3), "il rombo sta nella cisterna");
+        assert_eq!(a.first_stage_with("chest:edge"), Some(4), "la camera si apre solo quando l'enigma e' risolto");
+        assert_eq!(a.first_stage_with("gate_hint:vault"), Some(0));
+        let start = l.props.player_start;
+        let edge = l.props.chests.iter().find(|c| c.id == "edge").unwrap();
+        let every = ["lantern", "lever", "cog", "sigil", "warden", "core"];
+        assert!(!can_reach(&l, &every, start, edge.pos, edge.radius), "senza la chiave dei segni la camera e' sigillata");
+        assert!(can_reach(&l, &["glyphs"], start, edge.pos, edge.radius), "con la chiave si entra dal cortile");
+    }
+
+    #[test]
+    fn validator_catches_a_missing_vault_gate_and_bad_glyphs() {
+        let mut broken = slice();
+        broken.props.gates.retain(|g| g.id != "vault");
+        assert_eq!(analyze(&broken).first_stage_with("chest:edge"), Some(0));
+        let mut l = slice();
+        l.props.glyphs.as_mut().unwrap().plates[0].kind = "stella".into();
+        assert!(l.check_structure().unwrap_err().contains("simbolo sconosciuto"));
+        let mut l = slice();
+        l.props.glyphs.as_mut().unwrap().plates.truncate(1);
+        assert!(l.check_structure().unwrap_err().contains("almeno due placche"));
+        let mut l = slice();
+        l.props.glyphs.as_mut().unwrap().plates[1].id = "ring".into();
+        assert!(l.check_structure().unwrap_err().contains("placche"));
+        // Una placca irraggiungibile (in aria) impedisce di ottenere la chiave: il livello non e' completabile.
+        let mut l = slice();
+        l.props.glyphs.as_mut().unwrap().plates[2].pos = [-22.0, 0.0, 40.0];
+        assert!(!analyze(&l).final_stage().keys.contains("glyphs"));
+    }
+
+    #[test]
     fn validator_catches_a_missing_cistern_gate() {
         let mut broken = slice();
         broken.props.gates.retain(|g| g.id != "cistern");
@@ -863,7 +944,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "core"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "glyphs", "core"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
@@ -881,6 +962,9 @@ mod tests {
         on_floor("lever", l.props.levers[0].pos);
         for c in &l.props.chests {
             on_floor(&format!("chest {}", c.id), c.pos);
+        }
+        for pl in &l.props.glyphs.as_ref().unwrap().plates {
+            on_floor(&format!("placca {}", pl.id), pl.pos);
         }
         for (n, e) in l.props.enemies.iter().enumerate() {
             on_floor(&format!("enemy {n}"), e.pos);

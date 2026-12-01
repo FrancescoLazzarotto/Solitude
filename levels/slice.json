@@ -32,7 +32,17 @@
     { "id": "wall_north_w",    "min": [-6.5, -5, -20.5], "max": [6, 5, -20],        "mat": "wall" },
     { "id": "wall_north_e",    "min": [10, -5, -20.5],   "max": [10.5, 5, -20],     "mat": "wall" },
     { "id": "wall_east",       "min": [10, -5, -20.5],   "max": [10.5, 0.9, 10.5],  "mat": "wall" },
-    { "id": "wall_south",      "min": [-10.5, -5, 10],   "max": [10.5, 0.9, 10.5],  "mat": "wall" },
+    { "id": "wall_south_w",    "min": [-10.5, -5, 10],   "max": [-2, 0.9, 10.5],    "mat": "wall" },
+    { "id": "wall_south_e",    "min": [2, -5, 10],       "max": [10.5, 0.9, 10.5],  "mat": "wall" },
+    { "id": "vault_sill",      "min": [-2, -4, 10],      "max": [2, 0, 10.5],         "mat": "ground" },
+    { "id": "vault_floor",     "min": [-6, -4, 10.5],    "max": [6, 0, 22],          "mat": "ground" },
+    { "id": "vault_wall_w",    "min": [-6.5, -5, 10.5],  "max": [-6, 5, 22.5],       "mat": "wall" },
+    { "id": "vault_wall_e",    "min": [6, -5, 10.5],     "max": [6.5, 0.9, 22.5],    "mat": "wall" },
+    { "id": "vault_wall_s",    "min": [-6.5, -5, 22],    "max": [6.5, 0.9, 22.5],    "mat": "wall" },
+    { "id": "vault_dais",      "min": [-2, -4, 16.5],    "max": [2, 0.4, 20.5],      "mat": "stone" },
+    { "id": "vault_pillar_1",  "min": [-4.5, 0, 13.5],   "max": [-3.5, 2.6, 14.5],   "mat": "stone" },
+    { "id": "vault_pillar_2",  "min": [3.5, 0, 13.5],    "max": [4.5, 2.6, 14.5],    "mat": "stone" },
+    { "id": "vault_inlay",     "min": [-0.1, 0, 10.5],   "max": [0.1, 0.03, 16.5],   "mat": "inlay", "collide": false },
     { "id": "hall_floor",      "min": [-6, -4, -44],     "max": [10, 0, -20],        "mat": "ground" },
     { "id": "dais_floor",      "min": [-6, -4, -44],     "max": [10, 2, -40],        "mat": "stone" },
     { "id": "hall_wall_w",     "min": [-6.5, -5, -44.5], "max": [-6, 5, -20.5],      "mat": "wall" },
@@ -92,6 +102,9 @@
       { "id": "flask",   "pos": [-26.5, 0.4, 1.8],  "yaw": 90, "radius": 2.0, "grants": null,
         "glow": [0.4, 1.0, 0.8], "style": "relic", "sfx": "item_get", "bonus": { "max_flasks": 1, "max_stamina": 20 },
         "toast": "Una fiaschetta in più, e più fiato: fiaschette massime +1, stamina massima +20." },
+      { "id": "edge",    "pos": [0.0, 0.4, 18.6], "yaw": 180, "radius": 2.0, "grants": null,
+        "glow": [1.0, 0.85, 0.35], "style": "relic", "sfx": "item_get", "bonus": { "max_hp": 1, "max_stamina": 30 },
+        "toast": "Nucleo di riserva: salute massima +1, stamina massima +30." },
       { "id": "core",    "pos": [2.0, 2.0, -42.6],  "yaw": 0,  "radius": 2.0, "grants": "core",
         "glow": [0.5, 1.0, 0.9], "style": "relic", "sfx": "item_get", "ending": true,
         "toast": "Il NUCLEO del Cartografo.\nLa mappa non era un luogo: era una memoria.\nFine della prima parte." }
@@ -101,6 +114,8 @@
         "hint_text": "Il cancello è sbarrato. Non si apre da questo lato." },
       { "id": "archive", "min": [6, 0, -20.25], "max": [10, 2.6, -19.75], "opened_by": "cog", "hint": [9.0, 0, -18.6], "hint_radius": 2.0,
         "hint_text": "Una porta di pietra massiccia. Al centro c'è un incavo tondo, dentato." },
+      { "id": "vault", "min": [-2, 0, 10], "max": [2, 2.6, 10.5], "opened_by": "glyphs", "hint": [0, 0, 9.5], "hint_radius": 1.4,
+        "hint_text": "Il portale a sud è sigillato da tre segni.\nSono gli stessi della stele nel cortile." },
       { "id": "cistern", "min": [-10.6, 0, 2], "max": [-9.9, 2.6, 6], "opened_by": "sigil", "hint": [-8.6, 0, 4], "hint_radius": 2.2,
         "hint_text": "Un cancello nel muro ovest. Reca un sigillo rosa che non possiedi ancora." },
       { "id": "sanctum", "min": [0, 1.0, -40.4], "max": [4, 4.6, -39.6], "opened_by": "warden", "hint": [2.0, 0.4, -37.6], "hint_radius": 2.4,
@@ -125,9 +140,19 @@
         "text": "La cisterna fu svuotata per ricordare a chi la cerca che nulla qui è più al suo posto.\nSul fondo i costruttori lasciarono ciò che non volevano perdere." },
       { "id": "dais", "pos": [-25.6, 0.4, 0], "radius": 1.8, "title": "Il bruto",
         "text": "Il bruto non è un nemico: è un guardiano che ha dimenticato per chi lavora.\nNon farne un rancore." },
+      { "id": "vault", "pos": [-3.2, 0, 19.0], "radius": 1.8, "title": "Tre segni",
+        "text": "Il cerchio che non si chiude, la punta che indica, la forma che ruota su un vertice.\nChi li legge nell'ordine giusto non ha bisogno di forzare nulla." },
       { "id": "sanctum", "pos": [7.0, 2.0, -42.2], "radius": 1.8, "title": "Ultima pagina",
         "text": "Il nucleo non contiene la mappa. Contiene chi la disegnava.\nSe stai leggendo questo, la tua memoria è già qui dentro." }
     ],
+    "glyphs": {
+      "grants": "glyphs",
+      "plates": [
+        { "id": "ring",     "kind": "ring",     "pos": [7.8, 0, 3.0],     "radius": 1.8 },
+        { "id": "triangle", "kind": "triangle", "pos": [-4.6, 0, -30.2],  "radius": 1.8 },
+        { "id": "diamond",  "kind": "diamond",  "pos": [-22.0, 0, -6.4],  "radius": 1.8 }
+      ]
+    },
     "bridges": [
       { "id": "lantern", "min": [-1, 1.7, -15.2], "max": [1, 2.0, -11.8], "requires": "lantern" }
     ],

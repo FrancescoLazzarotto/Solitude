@@ -47,6 +47,8 @@ var notes_found: Array[String] = []
 ## Il Custode (boss), se il livello ne ha uno.
 var boss: CharacterBody3D
 var ending_reached := false
+var glyph_progress := 0   # quante placche dei simboli sono state premute, nell'ordine giusto
+var _glyph_plates: Array[Dictionary] = []
 ## id (dai dati del livello) -> interattivo. Il salvataggio ritrova i forzieri da qui, mai per posizione.
 var chest_its: Dictionary = {}
 
@@ -212,6 +214,7 @@ func _build_props() -> void:
 	_build_chests()
 	_build_gates()
 	_build_levers()
+	_build_glyphs()
 	_build_bridges()
 	_build_notes()
 
@@ -277,7 +280,7 @@ func _build_stone() -> void:
 	var d := _mesh(root, dia, glow, Vector3(0, 0.5, 0.32))
 	d.rotation_degrees.z = 45.0
 	stone_it = _make_interactable(root, Vector3(0, 0, 1.2), "Esamina", float(_props["stone"]["radius"]), func() -> void:
-		hud.toast("Tre simboli luminosi: un anello, un triangolo e un rombo.\nMeglio annotarli nel taccuino (Tab).", 6.0))
+		hud.toast("Tre simboli luminosi, dall'alto in basso: un anello, un triangolo e un rombo.\nMeglio annotarli nel taccuino (Tab).", 6.0))
 
 
 func _build_chests() -> void:
@@ -461,6 +464,94 @@ func _build_levers() -> void:
 		_levers[id] = {"it": it, "grants": str(ld["grants"]), "toast": str(ld.get("toast", ""))}
 		if lever_it == null:
 			lever_it = it
+
+
+func _build_glyphs() -> void:
+	## Enigma dei simboli (come quelli della stele): premi le placche nell'ordine in cui la stele li mostra.
+	if not _props.has("glyphs"):
+		return
+	var gl: Dictionary = _props["glyphs"]
+	var idx := 0
+	for pd: Dictionary in gl["plates"]:
+		var root := Node3D.new()
+		root.position = LevelData.v3(pd["pos"])
+		add_child(root)
+		var body := StaticBody3D.new()
+		body.add_child(_box_collision(Vector3(0.9, 1.3, 0.3), Vector3(0, 0.65, 0)))
+		root.add_child(body)
+		var slab := BoxMesh.new()
+		slab.size = Vector3(0.9, 1.3, 0.3)
+		_mesh(root, slab, _mat(Color(0.42, 0.44, 0.48)), Vector3(0, 0.65, 0))
+		var base := BoxMesh.new()
+		base.size = Vector3(1.2, 0.2, 0.7)
+		_mesh(root, base, _mat(Color(0.34, 0.36, 0.42)), Vector3(0, 0.1, 0))
+		var glow := _mat(Color(0.3, 0.9, 1.0), 0.2)
+		_glyph_mesh(root, str(pd["kind"]), glow, Vector3(0, 0.78, 0.17))
+		var light := OmniLight3D.new()
+		light.light_color = Color(0.3, 0.9, 1.0)
+		light.light_energy = 0.0
+		light.omni_range = 3.5
+		light.position = Vector3(0, 1.0, 0.6)
+		root.add_child(light)
+		var it := _make_interactable(root, Vector3(0, 0, 0.8), "Premi il segno", float(pd["radius"]), press_glyph.bind(idx))
+		_glyph_plates.append({"it": it, "mat": glow, "light": light, "id": str(pd["id"])})
+		idx += 1
+
+
+func _glyph_mesh(parent: Node3D, kind: String, mat: Material, pos: Vector3) -> void:
+	match kind:
+		"ring":
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.14
+			ring.outer_radius = 0.26
+			var r := _mesh(parent, ring, mat, pos)
+			r.rotation_degrees.x = 90.0
+		"triangle":
+			var tri := PrismMesh.new()
+			tri.size = Vector3(0.6, 0.5, 0.06)
+			_mesh(parent, tri, mat, pos)
+		_:
+			var dia := BoxMesh.new()
+			dia.size = Vector3(0.36, 0.36, 0.06)
+			var d := _mesh(parent, dia, mat, pos)
+			d.rotation_degrees.z = 45.0
+
+
+func _light_plate(i: int, on: bool) -> void:
+	var pl: Dictionary = _glyph_plates[i]
+	(pl["mat"] as StandardMaterial3D).emission_energy_multiplier = 3.0 if on else 0.2
+	(pl["light"] as OmniLight3D).light_energy = 1.4 if on else 0.0
+
+
+func press_glyph(idx: int) -> void:
+	var gl: Dictionary = _props["glyphs"]
+	var key := str(gl["grants"])
+	if keys.has(key) or idx < 0 or idx >= _glyph_plates.size():
+		return
+	var it: Node3D = _glyph_plates[idx]["it"]
+	if idx == glyph_progress:
+		glyph_progress += 1
+		_light_plate(idx, true)
+		if glyph_progress >= _glyph_plates.size():
+			Audio.play(&"chest_open", it.global_position)
+			grant_key(key)
+			hud.toast("I tre segni si accendono, uno dopo l'altro.\nDa qualche parte, un portale si apre.", 5.0)
+			_autosave()
+		else:
+			Audio.play(&"blip", it.global_position)
+			hud.toast("Il segno si accende.", 1.8)
+		return
+	# Ordine sbagliato: tutto si spegne. Se era il primo segno, si riparte da lui.
+	for i in range(_glyph_plates.size()):
+		_light_plate(i, false)
+	Audio.play(&"page_close", it.global_position)
+	if idx == 0:
+		glyph_progress = 1
+		_light_plate(0, true)
+		hud.toast("I segni si spengono. Si riparte dal primo.", 2.5)
+	else:
+		glyph_progress = 0
+		hud.toast("I segni si spengono: l'ordine è sbagliato.\n(La stele nel cortile li mostra dall'alto in basso.)", 3.5)
 
 
 func _build_bridges() -> void:
@@ -763,6 +854,10 @@ func grant_key(key: String, instant := false) -> void:
 		var g: Dictionary = _gates[id]
 		if g["opened_by"] == key:
 			_open_gate(g, instant)
+	if _props.has("glyphs") and key == str(_props["glyphs"]["grants"]):
+		glyph_progress = _glyph_plates.size()
+		for i in range(_glyph_plates.size()):
+			_light_plate(i, true)
 	if instant:
 		for e in enemies:
 			if e.grants == key:

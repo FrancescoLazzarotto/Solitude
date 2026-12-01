@@ -7,9 +7,9 @@ const LEVEL_PATH := "res://levels/slice.json"
 const GRID_X0 := -28.5
 const GRID_Z0 := -44.5
 const GRID_W := 39.0   ## metri coperti dal campione, in x
-const GRID_H := 55.0   ## metri coperti dal campione, in z
+const GRID_H := 67.0   ## metri coperti dal campione, in z
 const CELL := 0.25
-const SAMPLES := 2400
+const SAMPLES := 3000
 
 var fails := 0
 var main: Node
@@ -59,6 +59,8 @@ func _initialize() -> void:
 		avoid.append(sh["pos"])
 	for c: Node3D in main.chest_its.values():
 		avoid.append(c.global_position)
+	for pl: Dictionary in main._glyph_plates:
+		avoid.append((pl["it"] as Node3D).global_position)
 	for e in main.enemies:
 		avoid.append(e.global_position)
 	avoid.append(p.global_position)
@@ -76,9 +78,12 @@ func _initialize() -> void:
 	main.grant_key("sigil", true)
 	await phys(10)
 	await _compare("con il sigillo (cancello della cisterna aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil"]), avoid)
+	main.grant_key("glyphs", true)
+	await phys(10)
+	await _compare("con i tre segni (portale a sud aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs"]), avoid)
 	main.grant_key("warden", true)
 	await phys(10)
-	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "warden"]), avoid)
+	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "warden"]), avoid)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
@@ -101,7 +106,7 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 		if not near:
 			points.append(pt)
 	# Punti mirati: le porte (poche celle: a caso non le colpirebbe quasi mai) e la cima della rampa del sacrario.
-	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0)]:
+	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5)]:
 		var zx := zone.position.x + CELL * 0.5
 		while zx < zone.end.x:
 			var zz := zone.position.y + CELL * 0.5
