@@ -6,10 +6,10 @@ const LEVEL_PATH := "res://levels/slice.json"
 ## Origine della griglia del modello: floor(min / CELL) * CELL con CELL = 0.25 (min x = -28.5, min z = -44.5).
 const GRID_X0 := -28.5
 const GRID_Z0 := -44.5
-const GRID_W := 39.0   ## metri coperti dal campione, in x
+const GRID_W := 60.0   ## metri coperti dal campione, in x
 const GRID_H := 67.0   ## metri coperti dal campione, in z
 const CELL := 0.25
-const SAMPLES := 3000
+const SAMPLES := 4500
 
 var fails := 0
 var main: Node
@@ -39,12 +39,12 @@ func _initialize() -> void:
 	var report: Dictionary = v.analyze(json)
 	check("analyze: ok", report["ok"] == true)
 	var stages: Array = report["stages"]
-	check("cinque fasi di progressione: niente, lanterna, +leva+ingranaggio, +custode, +nucleo", stages.size() == 5, str(stages.size()))
+	check("sei fasi di progressione: niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo", stages.size() == 6, str(stages.size()))
 	check("fase 0 senza chiavi", stages[0]["keys"].size() == 0)
 	check("fase 1 = lanterna", Array(stages[1]["keys"]) == ["lantern"])
 	check("il cuore e la leva si sbloccano solo con la lanterna", not "chest:heart" in stages[0]["items"] and "chest:heart" in stages[1]["items"] and not "lever:shortcut" in stages[0]["items"] and "lever:shortcut" in stages[1]["items"])
 	check("a fine progressione tutto e' raggiungibile", "chest:heart" in stages[2]["items"] and "shrine:shrine" in stages[2]["items"] and "lever:shortcut" in stages[2]["items"])
-	check("la sala dell'archivio si apre solo con l'ingranaggio e il nucleo solo dopo il custode", not "shrine:hall" in stages[1]["items"] and "shrine:hall" in stages[2]["items"] and not "chest:core" in stages[2]["items"] and "chest:core" in stages[3]["items"])
+	check("la sala dell'archivio si apre solo con l'ingranaggio e il nucleo solo dopo il custode", not "shrine:hall" in stages[1]["items"] and "shrine:hall" in stages[2]["items"] and not "chest:core" in stages[3]["items"] and "chest:core" in stages[4]["items"])
 
 	print("=== MODELLO vs FISICA ===")
 	main = load("res://scenes/main.tscn").instantiate()
@@ -81,9 +81,15 @@ func _initialize() -> void:
 	main.grant_key("glyphs", true)
 	await phys(10)
 	await _compare("con i tre segni (portale a sud aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs"]), avoid)
+	main.grant_key("forge", true)
+	await phys(10)
+	await _compare("con la leva della fonderia (ponte sul fossato)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge"]), avoid)
+	main.grant_key("ember", true)
+	await phys(10)
+	await _compare("con la brace (sigillo della rampa aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember"]), avoid)
 	main.grant_key("warden", true)
 	await phys(10)
-	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "warden"]), avoid)
+	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "warden"]), avoid)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
@@ -106,7 +112,7 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 		if not near:
 			points.append(pt)
 	# Punti mirati: le porte (poche celle: a caso non le colpirebbe quasi mai) e la cima della rampa del sacrario.
-	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5)]:
+	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5), Rect2(-2.0, -37.5, 8.0, 2.0), Rect2(9.0, -34.5, 8.0, 6.0), Rect2(20.0, -41.0, 6.0, 4.0)]:
 		var zx := zone.position.x + CELL * 0.5
 		while zx < zone.end.x:
 			var zz := zone.position.y + CELL * 0.5

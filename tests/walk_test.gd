@@ -9,7 +9,7 @@ const LEVEL_PATH := "res://levels/slice.json"
 const CELL := 0.25
 const X0 := -29.0
 const Z0 := -45.0
-const COLS := 160     # 40 m
+const COLS := 248     # 62 m
 const ROWS := 272     # 68 m
 const STEP := 0.2
 const SMALL_STEP := 0.1   # dislivello che il capsule supera comunque scivolando sul bordo
@@ -225,7 +225,8 @@ func _initialize() -> void:
 		avoid.append(Vector2(c.global_position.x, c.global_position.z))
 	for pl: Dictionary in main._glyph_plates:
 		avoid.append(Vector2((pl["it"] as Node3D).global_position.x, (pl["it"] as Node3D).global_position.z))
-	avoid.append(Vector2(main.lever_it.global_position.x, main.lever_it.global_position.z))
+	for lv: Dictionary in main._levers.values():
+		avoid.append(Vector2((lv["it"] as Node3D).global_position.x, (lv["it"] as Node3D).global_position.z))
 	var stone_pos: Array = JSON.parse_string(json)["props"]["stone"]["pos"]
 	avoid.append(Vector2(float(stone_pos[0]), float(stone_pos[2])))
 
@@ -264,6 +265,19 @@ func _initialize() -> void:
 		main._glyph_plates[1]["it"].interact()
 		check("il triangolo dopo l'anello e' accettato", main.glyph_progress == 2)
 
+	print("=== LA FONDERIA ===")
+	var forge_lever: Node3D = main._levers["forge"]["it"]
+	if await walk_to("dalla sala alla leva della fonderia (corridoio e prima stanza)", forge_lever.global_position):
+		forge_lever.interact()
+		check("tira la leva: il ponte sul fossato compare", main.keys.has("forge"))
+		for i in range(90):
+			await physics_frame
+	if await walk_to("dalla leva alla brace (attraversa il ponte)", main.chest_its["ember"].global_position):
+		main.chest_its["ember"].interact()
+		check("prende la brace", main.keys.has("ember"))
+		for i in range(60):
+			await physics_frame
+
 	print("=== IL CUSTODE E IL NUCLEO ===")
 	var boss: CharacterBody3D = main.boss
 	boss.hp = 1
@@ -272,7 +286,7 @@ func _initialize() -> void:
 		await physics_frame
 	check("il Custode cade, la porta del sacrario si apre", not boss.alive and main.keys.has("warden"))
 	await physics_frame
-	if await walk_to("dal triangolo al nucleo (rampa e porta del sacrario)", main.chest_its["core"].global_position):
+	if await walk_to("dalla brace al nucleo (sigillo, rampa e porta del sacrario)", main.chest_its["core"].global_position):
 		check("e' arrivato sulla pedana del nucleo", p.global_position.y > 1.5, str(p.global_position.y))
 
 	print("=== RITORNO E CISTERNA ===")

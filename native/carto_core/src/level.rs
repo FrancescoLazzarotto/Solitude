@@ -606,16 +606,16 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 5);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "core"]);
-        assert_eq!(l.props.enemies.len(), 14);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "core"]);
+        assert_eq!(l.props.enemies.len(), 19);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(
             kinds,
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute"]
         );
-        assert_eq!(l.props.shrines.len(), 3);
-        assert_eq!(l.props.notes.len(), 9);
+        assert_eq!(l.props.shrines.len(), 4);
+        assert_eq!(l.props.notes.len(), 11);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -662,15 +662,16 @@ mod tests {
     }
 
     #[test]
-    fn progression_is_five_stages() {
+    fn progression_is_six_stages() {
         let a = analyze(&slice());
         let set = |ks: &[&str]| ks.iter().map(|k| k.to_string()).collect::<BTreeSet<String>>();
-        assert_eq!(a.stages.len(), 5, "niente, lanterna, +leva+ingranaggio, +custode, +nucleo");
+        assert_eq!(a.stages.len(), 6, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo");
         assert!(a.stages[0].keys.is_empty());
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
-        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden"]));
-        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "glyphs", "core"]));   // i tre segni si completano nella fase 3
+        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge"]));
+        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs"]));   // brace e tre segni arrivano nella fase 3
+        assert_eq!(a.stages[5].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "core"]));
     }
 
     #[test]
@@ -695,8 +696,15 @@ mod tests {
         for cist in ["shrine:cistern", "chest:well", "chest:flask", "note:cistern", "note:dais", "enemy:10", "enemy:11", "enemy:12", "enemy:13"] {
             assert_eq!(a.first_stage_with(cist), Some(3), "{cist}: la cisterna si apre solo con il sigillo");
         }
-        assert_eq!(a.first_stage_with("chest:core"), Some(3), "il nucleo e' dietro il custode: appare nella fase con la chiave del custode");
-        assert_eq!(a.first_stage_with("note:sanctum"), Some(3), "la pagina del sacrario e' dietro la porta del custode");
+        assert_eq!(a.first_stage_with("chest:core"), Some(4), "il nucleo e' dietro il custode E il sigillo di brace");
+        assert_eq!(a.first_stage_with("note:sanctum"), Some(4), "la pagina del sacrario e' dietro le due porte");
+        // La Fonderia: si entra dalla sala (fase 2), la leva sta nella prima stanza, il ponte appare con la leva.
+        for f in ["shrine:forge", "lever:forge", "note:forge1", "enemy:14", "enemy:15", "enemy:16", "gate_hint:seal"] {
+            assert_eq!(a.first_stage_with(f), Some(2), "{f}: si raggiunge appena entrati nella sala");
+        }
+        for f in ["chest:ember", "note:forge2", "enemy:17", "enemy:18"] {
+            assert_eq!(a.first_stage_with(f), Some(3), "{f}: oltre il fossato, serve il ponte della leva");
+        }
         // Nessun oggetto e' irraggiungibile alla fine: tutto cio' che il livello contiene si puo' raggiungere.
         let l = slice();
         let fin = &a.final_stage().items;
@@ -785,9 +793,11 @@ mod tests {
         let l = slice();
         let core = l.props.chests.iter().find(|c| c.id == "core").unwrap();
         let hall_spawn = l.props.shrines.iter().find(|s| s.id == "hall").unwrap().spawn;
-        let all_but_warden = ["lantern", "lever", "cog"];
+        let all_but_warden = ["lantern", "lever", "cog", "ember"];
         assert!(!can_reach(&l, &all_but_warden, hall_spawn, core.pos, core.radius));
-        assert!(can_reach(&l, &["lantern", "lever", "cog", "warden"], hall_spawn, core.pos, core.radius));
+        assert!(can_reach(&l, &["lantern", "lever", "cog", "ember", "warden"], hall_spawn, core.pos, core.radius));
+        // Il sigillo di brace chiude la rampa anche a chi ha battuto il Custode.
+        assert!(!can_reach(&l, &["lantern", "lever", "cog", "warden"], hall_spawn, core.pos, core.radius));
         // Il custode si raggiunge dallo spawn del santuario senza passare da altre porte.
         let boss = l.props.enemies.iter().find(|e| e.kind == "warden").unwrap();
         assert!(can_reach(&l, &all_but_warden, hall_spawn, boss.pos, 1.0));
@@ -862,6 +872,24 @@ mod tests {
     }
 
     #[test]
+    fn the_forge_needs_the_lever_before_the_bridge_appears() {
+        let l = slice();
+        let hall = l.props.shrines.iter().find(|s| s.id == "hall").unwrap();
+        let ember = l.props.chests.iter().find(|c| c.id == "ember").unwrap();
+        let lever = l.props.levers.iter().find(|v| v.id == "forge").unwrap();
+        let base = ["lantern", "lever", "cog"];
+        assert!(can_reach(&l, &base, hall.spawn, lever.pos, lever.radius), "la leva sta nella prima stanza");
+        assert!(!can_reach(&l, &base, hall.spawn, ember.pos, ember.radius), "senza il ponte il fossato blocca");
+        assert!(can_reach(&l, &["lantern", "lever", "cog", "forge"], hall.spawn, ember.pos, ember.radius), "col ponte si passa");
+        let mut no_bridge = slice();
+        no_bridge.props.bridges.retain(|b| b.id != "forge");
+        assert!(!can_reach(&no_bridge, &["lantern", "lever", "cog", "forge"], hall.spawn, ember.pos, ember.radius), "senza il ponte la brace e' irraggiungibile");
+        // Dal fondo della Fonderia si torna alla sala, non c'e' bisogno del ponte (e' un'andata e ritorno su un lato solo).
+        let back = l.props.shrines.iter().find(|s| s.id == "forge").unwrap();
+        assert!(can_reach(&l, &base, back.spawn, hall.pos, hall.radius), "dal santuario della fonderia si torna alla sala");
+    }
+
+    #[test]
     fn validator_catches_a_missing_cistern_gate() {
         let mut broken = slice();
         broken.props.gates.retain(|g| g.id != "cistern");
@@ -888,7 +916,13 @@ mod tests {
         let mut broken = slice();
         broken.props.gates.retain(|g| g.id != "sanctum");
         let a = analyze(&broken);
-        assert_eq!(a.first_stage_with("chest:core"), Some(2), "senza la porta interna il nucleo non richiede il custode");
+        assert_eq!(a.first_stage_with("chest:core"), Some(4), "senza la porta interna il nucleo richiede solo la brace");
+        let core = broken.props.chests.iter().find(|c| c.id == "core").unwrap();
+        let hall_spawn = broken.props.shrines.iter().find(|s| s.id == "hall").unwrap().spawn;
+        assert!(can_reach(&broken, &["lantern", "lever", "cog", "ember"], hall_spawn, core.pos, core.radius), "senza porta interna basta la brace");
+        let mut no_seal = slice();
+        no_seal.props.gates.retain(|g| g.id != "seal");
+        assert!(can_reach(&no_seal, &["lantern", "lever", "cog", "warden"], hall_spawn, core.pos, core.radius), "senza il sigillo basta il Custode");
     }
 
     #[test]
@@ -962,7 +996,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "glyphs", "core"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "core"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
