@@ -327,16 +327,29 @@ func _open_chest_visual(it: Node3D) -> void:
 
 
 func _build_notes() -> void:
-	var paper := _mat(Color(0.95, 0.88, 0.7), 0.9)
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.albedo_color = Color(1.0, 0.92, 0.6, 0.16)
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var beam := CylinderMesh.new()
+	beam.top_radius = 0.1
+	beam.bottom_radius = 0.34
+	beam.height = 2.2
+	beam.radial_segments = 10
+	beam.rings = 1
 	for nd: Dictionary in _props.get("notes", []):
 		var id := str(nd["id"])
 		var root := Node3D.new()
 		root.position = LevelData.v3(nd["pos"]) + Vector3(0, 0.9, 0)
 		add_child(root)
 		var page := BoxMesh.new()
-		page.size = Vector3(0.42, 0.03, 0.56)
+		page.size = Vector3(0.62, 0.04, 0.82)
+		var paper := _mat(Color(0.98, 0.9, 0.62), 1.6)
 		var mi := _mesh(root, page, paper, Vector3.ZERO)
 		mi.rotation_degrees = Vector3(-20.0, 0.0, 0.0)
+		# Un fascio di luce tenue sale dalla pagina: si nota anche da lontano, a camera alta.
+		_mesh(root, beam, beam_mat, Vector3(0, 0.9, 0))
 		# Fluttua piano: un solo tween ciclico per pagina.
 		var tw := create_tween().set_loops()
 		tw.tween_property(root, "position:y", root.position.y + 0.12, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

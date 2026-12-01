@@ -1,0 +1,36 @@
+extends SceneTree
+## Strumento (non un test): scatta schermate dei punti chiave per giudicare a occhio il livello.
+## Va lanciato CON finestra (non --headless): godot --path . --script tests/shots.gd -- --carto-test --out=<cartella>
+
+func _initialize() -> void:
+	var out := "."
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out = a.substr(6)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in range(10):
+		await process_frame
+	var p: CharacterBody3D = main.player
+	for e in main.enemies:
+		e.set_physics_process(false)
+	var spots := [
+		["01_cortile", Vector3(0, 0.05, 6.5), []],
+		["02_altopiano", Vector3(0, 2.05, -10.0), ["lantern"]],
+		["03_corridoio_porta", Vector3(8, 0.05, -17.0), ["lantern", "lever"]],
+		["04_sala_ingresso", Vector3(5.5, 0.05, -23.5), ["lantern", "lever", "cog"]],
+		["05_arena_boss", Vector3(2, 0.05, -29.0), ["lantern", "lever", "cog"]],
+		["06_rampa_sacrario", Vector3(2, 0.05, -35.0), ["lantern", "lever", "cog"]],
+		["07_pedana_nucleo", Vector3(2, 2.05, -41.0), ["lantern", "lever", "cog", "warden"]],
+	]
+	for s: Array in spots:
+		for k: String in s[2]:
+			main.grant_key(k, true)
+		p.teleport_to(s[1])
+		main._snap_camera()
+		for i in range(25):
+			await process_frame
+		var img := root.get_texture().get_image()
+		img.save_png("%s/%s.png" % [out, s[0]])
+		print("scatto ", s[0])
+	quit(0)

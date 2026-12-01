@@ -5,7 +5,8 @@
     "ground": [0.62, 0.66, 0.72],
     "stone":  [0.50, 0.52, 0.58],
     "wall":   [0.34, 0.36, 0.43],
-    "void":   [0.05, 0.05, 0.08]
+    "void":   [0.05, 0.05, 0.08],
+    "inlay":  [0.35, 0.85, 0.85]
   },
   "solids": [
     { "id": "ground_a",        "min": [-10, -4, -8],     "max": [10, 0, 10],        "mat": "ground" },
@@ -26,6 +27,15 @@
     { "id": "hall_wall_w",     "min": [-6.5, -5, -44.5], "max": [-6, 5, -20.5],      "mat": "wall" },
     { "id": "hall_wall_e",     "min": [10, -5, -44.5],   "max": [10.5, 5, -20.5],    "mat": "wall" },
     { "id": "hall_wall_n",     "min": [-6.5, -5, -44.5], "max": [10.5, 5, -44],      "mat": "wall" },
+    { "id": "inlay_top",       "min": [-3, 0, -35.1],     "max": [7, 0.03, -34.9],     "mat": "inlay", "collide": false },
+    { "id": "inlay_bottom",    "min": [-3, 0, -26.1],     "max": [7, 0.03, -25.9],     "mat": "inlay", "collide": false },
+    { "id": "inlay_left",      "min": [-3.1, 0, -35],     "max": [-2.9, 0.03, -26],     "mat": "inlay", "collide": false },
+    { "id": "inlay_right",     "min": [6.9, 0, -35],      "max": [7.1, 0.03, -26],      "mat": "inlay", "collide": false },
+    { "id": "inlay_axis",      "min": [1.9, 0, -36],      "max": [2.1, 0.03, -20],      "mat": "inlay", "collide": false },
+    { "id": "shelf_w1",        "min": [-6, 0, -42],       "max": [-5.4, 2.2, -35.5],   "mat": "stone" },
+    { "id": "shelf_w2",        "min": [-6, 0, -29.5],     "max": [-5.4, 2.2, -26.5],   "mat": "stone" },
+    { "id": "shelf_e1",        "min": [9.4, 0, -43],      "max": [10, 2.2, -39],       "mat": "stone" },
+    { "id": "shelf_e2",        "min": [9.4, 0, -35],      "max": [10, 2.2, -31],       "mat": "stone" },
     { "id": "fence",           "min": [5.6, 2, -12],     "max": [6, 2.6, -8],       "mat": "wall" },
 
     { "id": "pillar_1",        "min": [-7.5, 0, -0.5],   "max": [-6.5, 2.6, 0.5],   "mat": "stone" },
