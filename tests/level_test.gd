@@ -40,8 +40,8 @@ func _initialize() -> void:
 	check("tre fasi di progressione: niente, lanterna, lanterna+leva", stages.size() == 3, str(stages.size()))
 	check("fase 0 senza chiavi", stages[0]["keys"].size() == 0)
 	check("fase 1 = lanterna", Array(stages[1]["keys"]) == ["lantern"])
-	check("il cuore e la leva si sbloccano solo con la lanterna", not "chest:heart" in stages[0]["items"] and "chest:heart" in stages[1]["items"] and not "lever" in stages[0]["items"] and "lever" in stages[1]["items"])
-	check("a fine progressione tutto e' raggiungibile", "chest:heart" in stages[2]["items"] and "shrine" in stages[2]["items"] and "lever" in stages[2]["items"])
+	check("il cuore e la leva si sbloccano solo con la lanterna", not "chest:heart" in stages[0]["items"] and "chest:heart" in stages[1]["items"] and not "lever:shortcut" in stages[0]["items"] and "lever:shortcut" in stages[1]["items"])
+	check("a fine progressione tutto e' raggiungibile", "chest:heart" in stages[2]["items"] and "shrine:shrine" in stages[2]["items"] and "lever:shortcut" in stages[2]["items"])
 
 	print("=== MODELLO vs FISICA ===")
 	main = load("res://scenes/main.tscn").instantiate()

@@ -46,6 +46,7 @@ pub struct Wedge {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Shrine {
+    pub id: String,
     pub pos: V3,
     pub spawn: V3,
     pub radius: f32,
@@ -67,23 +68,36 @@ pub struct Chest {
     pub grants: Option<String>,
 }
 
+fn hint_radius() -> f32 {
+    2.4
+}
+
+/// Sbarramento solido che sparisce quando si possiede la chiave `opened_by`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Gate {
+    pub id: String,
     pub min: V3,
     pub max: V3,
     pub opened_by: String,
-    pub hint: V3,
+    /// Dove si puo' "esaminare" il cancello chiuso (se manca, niente indizio).
+    pub hint: Option<V3>,
+    #[serde(default = "hint_radius")]
+    pub hint_radius: f32,
 }
 
+/// Leva: tirarla dona la chiave `grants`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Lever {
+    pub id: String,
     pub pos: V3,
     pub radius: f32,
     pub grants: String,
 }
 
+/// Ponte invisibile che diventa solido quando si possiede la chiave `requires`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Bridge {
+    pub id: String,
     pub min: V3,
     pub max: V3,
     pub requires: String,
@@ -106,12 +120,13 @@ pub struct EnemySpawn {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Props {
     pub player_start: V3,
-    pub shrine: Shrine,
+    /// Il primo santuario e' quello di partenza (e il ripiego se il salvataggio nomina un id sconosciuto).
+    pub shrines: Vec<Shrine>,
     pub stone: StoneProp,
     pub chests: Vec<Chest>,
-    pub gate: Gate,
-    pub lever: Lever,
-    pub bridge: Bridge,
+    pub gates: Vec<Gate>,
+    pub levers: Vec<Lever>,
+    pub bridges: Vec<Bridge>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -254,8 +269,8 @@ pub fn build_grid(level: &Level, keys: &BTreeSet<String>) -> Grid {
     let h = ((maxz - z0) / CELL).ceil() as usize + 1;
     let mut grid = Grid { x0, z0, w, h, top: vec![f32::NAN; w * h] };
 
-    let bridge_on = keys.contains(&level.props.bridge.requires);
-    let gate_closed = !keys.contains(&level.props.gate.opened_by);
+    let bridges: Vec<&Bridge> = level.props.bridges.iter().filter(|b| keys.contains(&b.requires)).collect();
+    let closed_gates: Vec<&Gate> = level.props.gates.iter().filter(|g| !keys.contains(&g.opened_by)).collect();
 
     for iz in 0..h {
         for ix in 0..w {
@@ -272,13 +287,15 @@ pub fn build_grid(level: &Level, keys: &BTreeSet<String>) -> Grid {
                     raise(&mut slot, y);
                 }
             }
-            let b = &level.props.bridge;
-            if bridge_on && x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] {
-                raise(&mut slot, b.max[1]);
+            for b in &bridges {
+                if x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] {
+                    raise(&mut slot, b.max[1]);
+                }
             }
-            let g = &level.props.gate;
-            if gate_closed && x >= g.min[0] && x <= g.max[0] && z >= g.min[2] && z <= g.max[2] {
-                raise(&mut slot, g.max[1]);
+            for g in &closed_gates {
+                if x >= g.min[0] && x <= g.max[0] && z >= g.min[2] && z <= g.max[2] {
+                    raise(&mut slot, g.max[1]);
+                }
             }
             grid.top[i] = slot;
         }
@@ -362,7 +379,7 @@ pub fn item_reached(grid: &Grid, reach: &[bool], pos: V3, radius: f32) -> bool {
 pub struct Stage {
     /// Chiavi possedute all'inizio di questa fase.
     pub keys: BTreeSet<String>,
-    /// Oggetti raggiungibili in questa fase (`shrine`, `stone`, `gate_hint`, `chest:<id>`, `lever`, `enemy:<n>`).
+    /// Oggetti raggiungibili in questa fase (`shrine:<id>`, `stone`, `gate_hint:<id>`, `chest:<id>`, `lever:<id>`, `enemy:<n>`).
     pub items: BTreeSet<String>,
     pub reachable_cells: usize,
 }
@@ -386,22 +403,30 @@ impl Analysis {
 fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
     let p = &level.props;
     let mut items = BTreeSet::new();
-    if item_reached(grid, reach, p.shrine.pos, p.shrine.radius) {
-        items.insert("shrine".to_string());
+    for sh in &p.shrines {
+        if item_reached(grid, reach, sh.pos, sh.radius) {
+            items.insert(format!("shrine:{}", sh.id));
+        }
     }
     if item_reached(grid, reach, p.stone.pos, p.stone.radius) {
         items.insert("stone".to_string());
     }
-    if item_reached(grid, reach, p.gate.hint, 2.4) {
-        items.insert("gate_hint".to_string());
+    for g in &p.gates {
+        if let Some(h) = g.hint {
+            if item_reached(grid, reach, h, g.hint_radius) {
+                items.insert(format!("gate_hint:{}", g.id));
+            }
+        }
     }
     for c in &p.chests {
         if item_reached(grid, reach, c.pos, c.radius) {
             items.insert(format!("chest:{}", c.id));
         }
     }
-    if item_reached(grid, reach, p.lever.pos, p.lever.radius) {
-        items.insert("lever".to_string());
+    for lv in &p.levers {
+        if item_reached(grid, reach, lv.pos, lv.radius) {
+            items.insert(format!("lever:{}", lv.id));
+        }
     }
     for (n, e) in p.enemies.iter().enumerate() {
         if let Some((ix, iz)) = grid.cell_of(e.pos[0], e.pos[2]) {
@@ -429,8 +454,10 @@ pub fn analyze(level: &Level) -> Analysis {
                 gained.insert(k.clone());
             }
         }
-        if items.contains("lever") {
-            gained.insert(level.props.lever.grants.clone());
+        for lv in &level.props.levers {
+            if items.contains(&format!("lever:{}", lv.id)) {
+                gained.insert(lv.grants.clone());
+            }
         }
         stages.push(Stage { keys: keys.clone(), items, reachable_cells: cells });
         let before = keys.len();
@@ -525,14 +552,14 @@ mod tests {
     #[test]
     fn items_unlock_in_the_intended_order() {
         let a = analyze(&slice());
-        for always in ["shrine", "stone", "gate_hint", "chest:lantern", "enemy:0", "enemy:1", "enemy:2", "enemy:3"] {
+        for always in ["shrine:shrine", "stone", "gate_hint:shortcut", "chest:lantern", "enemy:0", "enemy:1", "enemy:2", "enemy:3"] {
             assert_eq!(a.first_stage_with(always), Some(0), "{always} deve essere raggiungibile subito");
         }
         assert_eq!(a.first_stage_with("chest:heart"), Some(1), "il cuore richiede la lanterna");
-        assert_eq!(a.first_stage_with("lever"), Some(1), "la leva richiede la lanterna");
+        assert_eq!(a.first_stage_with("lever:shortcut"), Some(1), "la leva richiede la lanterna");
         assert_eq!(a.first_stage_with("enemy:4"), Some(1), "il bruto sta sulla terrazza: richiede la lanterna");
         // Nessun oggetto e' irraggiungibile alla fine.
-        let all: Vec<String> = ["shrine", "stone", "gate_hint", "chest:lantern", "chest:heart", "lever"]
+        let all: Vec<String> = ["shrine:shrine", "stone", "gate_hint:shortcut", "chest:lantern", "chest:heart", "lever:shortcut"]
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -548,7 +575,7 @@ mod tests {
         let heart = l.props.chests.iter().find(|c| c.id == "heart").unwrap();
         assert!(!can_reach(&l, &[], start, heart.pos, heart.radius));
         assert!(can_reach(&l, &["lantern"], start, heart.pos, heart.radius));
-        assert!(!can_reach(&l, &[], start, l.props.lever.pos, l.props.lever.radius));
+        assert!(!can_reach(&l, &[], start, l.props.levers[0].pos, l.props.levers[0].radius));
         // Ipotesi: leva gia' tirata, nessuna lanterna. Il cancello aperto e' una SECONDA entrata alla
         // terrazza (corridoio -> rampa 2), ma nella progressione reale la leva si raggiunge solo con la
         // lanterna (vedi items_unlock_in_the_intended_order), quindi non e' un'aggirabilita'.
@@ -571,14 +598,15 @@ mod tests {
     fn the_gate_shortcut_loops_back_to_the_shrine_without_the_bridge() {
         let l = slice();
         let terrace_c = [0.0, 2.0, -17.5];
-        let shrine = l.props.shrine.pos;
+        let shrine = l.props.shrines[0].pos;
+        let shrine_r = l.props.shrines[0].radius;
         // Ipotesi: leva tirata, ponte non attivo. Dalla terrazza si scende dalla rampa 2, si attraversa il
         // cancello aperto e si arriva al santuario: la scorciatoia funziona da sola.
-        assert!(can_reach(&l, &["lever"], terrace_c, shrine, l.props.shrine.radius));
+        assert!(can_reach(&l, &["lever"], terrace_c, shrine, shrine_r));
         // Senza la leva e senza il ponte la terrazza e' un'isola rispetto al cortile (si scende solo nel corridoio).
-        assert!(!can_reach(&l, &[], terrace_c, shrine, l.props.shrine.radius));
+        assert!(!can_reach(&l, &[], terrace_c, shrine, shrine_r));
         // Con il ponte (lanterna) si torna indietro anche senza leva.
-        assert!(can_reach(&l, &["lantern"], terrace_c, shrine, l.props.shrine.radius));
+        assert!(can_reach(&l, &["lantern"], terrace_c, shrine, shrine_r));
     }
 
     #[test]
@@ -593,14 +621,14 @@ mod tests {
         broken.solids.retain(|s| s.id != "fence");
         assert!(can_reach(&broken, &[], start, corridor, 1.0), "senza staccionata il corridoio e' aggirabile");
         let a = analyze(&broken);
-        assert_eq!(a.first_stage_with("lever"), Some(0), "senza staccionata la leva e' raggiungibile subito");
+        assert_eq!(a.first_stage_with("lever:shortcut"), Some(0), "senza staccionata la leva e' raggiungibile subito");
     }
 
     #[test]
     fn validator_catches_an_always_on_bridge() {
         // Mutazione: il ponte "richiede" la chiave "" e simuliamo di averla, cioe' un ponte sempre attivo.
         let mut broken = slice();
-        broken.props.bridge.requires = String::new();
+        broken.props.bridges[0].requires = String::new();
         let keys: BTreeSet<String> = [String::new()].into();
         let g = build_grid(&broken, &keys);
         assert!(g.top_at(0.0, -13.5).is_some());
@@ -630,9 +658,9 @@ mod tests {
             assert!((t - p[1]).abs() < 0.3, "{name}: sta a y={} ma il pavimento e' a {t}", p[1]);
         };
         on_floor("player_start", l.props.player_start);
-        on_floor("shrine", l.props.shrine.pos);
+        on_floor("shrine", l.props.shrines[0].pos);
         on_floor("stone", l.props.stone.pos);
-        on_floor("lever", l.props.lever.pos);
+        on_floor("lever", l.props.levers[0].pos);
         for c in &l.props.chests {
             on_floor(&format!("chest {}", c.id), c.pos);
         }

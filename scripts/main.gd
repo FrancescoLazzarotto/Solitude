@@ -40,6 +40,7 @@ var chests_opened: Array[String] = []
 ## id (dai dati del livello) -> interattivo. Il salvataggio ritrova i forzieri da qui, mai per posizione.
 var chest_its: Dictionary = {}
 
+## Alias del "primo" elemento di ogni tipo (i test e il resto del gioco li usano).
 var shrine_it: Node3D
 var stone_it: Node3D
 var chest1_it: Node3D
@@ -47,21 +48,27 @@ var chest2_it: Node3D
 var lever_it: Node3D
 var gate_hint_it: Node3D
 
+## Id del checkpoint attivo (uno dei santuari del livello).
+var checkpoint_id := ""
+
 var _level: Dictionary = {}
 var _props: Dictionary = {}
 var _shrine_pos := Vector3.ZERO
-var _bridge_center := Vector3.ZERO
 var _cam_offset := Vector3.ZERO
 var _cam_focus := Vector3.ZERO
 var _nearest: Node3D
 var _dying := false
 var _grid_tex: ImageTexture
-var _shrine_light: OmniLight3D
-var _gate_body: StaticBody3D
-var _gate_col: CollisionShape3D
-var _bridge_col: CollisionShape3D
-var _bridge_mesh: MeshInstance3D
-var _bridge_mat: StandardMaterial3D
+## id -> {it, pos, spawn, light}
+var _shrines: Dictionary = {}
+## id -> {body, col, opened_by, hint_it}
+var _gates: Dictionary = {}
+## id -> {it, grants, toast}
+var _levers: Dictionary = {}
+## id -> {col, mesh, mat, center, requires}
+var _bridges: Dictionary = {}
+## id -> dizionario del forziere come nei dati del livello
+var _chest_data: Dictionary = {}
 
 
 func _ready() -> void:
@@ -69,8 +76,10 @@ func _ready() -> void:
 	if _level.is_empty():
 		return
 	_props = _level["props"]
-	_shrine_pos = LevelData.v3(_props["shrine"]["pos"])
-	checkpoint_pos = LevelData.v3(_props["shrine"]["spawn"])
+	var first: Dictionary = _props["shrines"][0]
+	_shrine_pos = LevelData.v3(first["pos"])
+	checkpoint_pos = LevelData.v3(first["spawn"])
+	checkpoint_id = str(first["id"])
 	_setup_input()
 	_grid_tex = _make_grid_texture()
 	_build_environment()
@@ -163,16 +172,24 @@ func _build_level() -> void:
 
 
 func _build_props() -> void:
-	_build_shrine()
+	_build_shrines()
 	_build_stone()
 	_build_chests()
-	_build_gate_and_lever()
-	_build_hidden_bridge()
+	_build_gates()
+	_build_levers()
+	_build_bridges()
 
 
-func _build_shrine() -> void:
+func _build_shrines() -> void:
+	for sd: Dictionary in _props["shrines"]:
+		_build_shrine(sd)
+
+
+func _build_shrine(sd: Dictionary) -> void:
+	var id := str(sd["id"])
+	var pos := LevelData.v3(sd["pos"])
 	var root := Node3D.new()
-	root.position = _shrine_pos
+	root.position = pos
 	add_child(root)
 	var body := StaticBody3D.new()
 	body.add_child(_box_collision(Vector3(0.9, 1.6, 0.9), Vector3(0, 0.8, 0)))
@@ -187,13 +204,16 @@ func _build_shrine() -> void:
 	orb.radius = 0.22
 	orb.height = 0.44
 	_mesh(root, orb, _mat(Color(0.4, 1.0, 0.9), 3.0), Vector3(0, 1.95, 0))
-	_shrine_light = OmniLight3D.new()
-	_shrine_light.light_color = Color(0.4, 1.0, 0.9)
-	_shrine_light.light_energy = 1.6
-	_shrine_light.omni_range = 6.0
-	_shrine_light.position = Vector3(0, 2.0, 0)
-	root.add_child(_shrine_light)
-	shrine_it = _make_interactable(root, Vector3.ZERO, "Riposa al santuario", float(_props["shrine"]["radius"]), use_shrine)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.4, 1.0, 0.9)
+	light.light_energy = 1.6
+	light.omni_range = 6.0
+	light.position = Vector3(0, 2.0, 0)
+	root.add_child(light)
+	var it := _make_interactable(root, Vector3.ZERO, "Riposa al santuario", float(sd["radius"]), use_shrine.bind(id))
+	_shrines[id] = {"it": it, "pos": pos, "spawn": LevelData.v3(sd["spawn"]), "light": light}
+	if shrine_it == null:
+		shrine_it = it
 
 
 func _build_stone() -> void:
@@ -225,19 +245,18 @@ func _build_stone() -> void:
 
 
 func _build_chests() -> void:
-	# Posizione, orientamento e raggio vengono dai dati; colore e azione sono "colla" di gioco.
-	var glue := {
-		"lantern": [Color(1.0, 0.8, 0.4), open_lantern_chest],
-		"heart": [Color(1.0, 0.4, 0.5), open_heart_chest],
-	}
+	# Tutto viene dai dati: posizione, orientamento, raggio, luce, chiave concessa, bonus e testo.
 	for c: Dictionary in _props["chests"]:
 		var id: String = c["id"]
-		var g: Array = glue[id]
-		var it := _make_chest(LevelData.v3(c["pos"]), float(c["yaw"]), float(c["radius"]), g[0], "Apri il forziere", g[1])
+		var glow := Color(1.0, 0.8, 0.4)
+		if c.has("glow"):
+			glow = LevelData.color(c["glow"])
+		var it := _make_chest(LevelData.v3(c["pos"]), float(c["yaw"]), float(c["radius"]), glow, "Apri il forziere", open_chest.bind(id))
 		chest_its[id] = it
-		if id == "lantern":
+		_chest_data[id] = c
+		if chest1_it == null:
 			chest1_it = it
-		else:
+		elif chest2_it == null:
 			chest2_it = it
 
 
@@ -297,60 +316,75 @@ func _open_chest_visual(it: Node3D) -> void:
 	(root.get_node("ChestLight") as OmniLight3D).light_energy = 0.4
 
 
-func _build_gate_and_lever() -> void:
+func _build_gates() -> void:
 	var iron := _mat(Color(0.3, 0.22, 0.22))
-	var gate: Dictionary = _props["gate"]
-	_gate_body = _box(LevelData.v3(gate["min"]), LevelData.v3(gate["max"]), iron)
-	_gate_col = _gate_body.get_child(0) as CollisionShape3D
-	var lock := BoxMesh.new()
-	lock.size = Vector3(0.7, 0.7, 0.2)
-	_mesh(_gate_body, lock, _mat(Color(1.0, 0.25, 0.2), 2.5), Vector3(0, 0.6, 0.2))
-	gate_hint_it = _make_interactable(self, LevelData.v3(gate["hint"]), "Esamina il cancello", 2.4, func() -> void:
-		hud.toast("Il cancello è sbarrato. Non si apre da questo lato.", 4.0))
-
-	var lever_root := Node3D.new()
-	lever_root.position = LevelData.v3(_props["lever"]["pos"])
-	add_child(lever_root)
-	var lbase := BoxMesh.new()
-	lbase.size = Vector3(0.7, 0.4, 0.7)
-	_mesh(lever_root, lbase, _mat(Color(0.4, 0.42, 0.48)), Vector3(0, 0.2, 0))
-	var pivot := Node3D.new()
-	pivot.name = "LeverPivot"
-	pivot.position = Vector3(0, 0.4, 0)
-	pivot.rotation_degrees.x = 30.0
-	lever_root.add_child(pivot)
-	var stick := CylinderMesh.new()
-	stick.top_radius = 0.05
-	stick.bottom_radius = 0.05
-	stick.height = 0.9
-	_mesh(pivot, stick, _mat(Color(0.7, 0.7, 0.75)), Vector3(0, 0.45, 0))
-	var knob := SphereMesh.new()
-	knob.radius = 0.12
-	knob.height = 0.24
-	_mesh(pivot, knob, _mat(Color(1.0, 0.25, 0.2), 2.0), Vector3(0, 0.95, 0))
-	lever_it = _make_interactable(lever_root, Vector3(0, 0, 0.8), "Tira la leva", float(_props["lever"]["radius"]), pull_lever)
+	for gd: Dictionary in _props["gates"]:
+		var id := str(gd["id"])
+		var body := _box(LevelData.v3(gd["min"]), LevelData.v3(gd["max"]), iron)
+		var lock := BoxMesh.new()
+		lock.size = Vector3(0.7, 0.7, 0.2)
+		_mesh(body, lock, _mat(Color(1.0, 0.25, 0.2), 2.5), Vector3(0, 0.6, 0.2))
+		var hint_it: Node3D = null
+		if gd.get("hint") != null:
+			var text := str(gd.get("hint_text", "Il cancello è sbarrato. Non si apre da questo lato."))
+			hint_it = _make_interactable(self, LevelData.v3(gd["hint"]), "Esamina il cancello", float(gd.get("hint_radius", 2.4)), func() -> void:
+				hud.toast(text, 4.0))
+			if gate_hint_it == null:
+				gate_hint_it = hint_it
+		_gates[id] = {"body": body, "col": body.get_child(0) as CollisionShape3D, "opened_by": str(gd["opened_by"]), "hint_it": hint_it}
 
 
-func _build_hidden_bridge() -> void:
-	var bmin := LevelData.v3(_props["bridge"]["min"])
-	var bmax := LevelData.v3(_props["bridge"]["max"])
-	_bridge_center = (bmin + bmax) * 0.5
-	var body := StaticBody3D.new()
-	body.position = _bridge_center
-	_bridge_col = _box_collision(bmax - bmin, Vector3.ZERO)
-	_bridge_col.disabled = true
-	body.add_child(_bridge_col)
-	add_child(body)
-	_bridge_mat = StandardMaterial3D.new()
-	_bridge_mat.albedo_color = Color(0.4, 0.95, 1.0, 0.0)
-	_bridge_mat.emission_enabled = true
-	_bridge_mat.emission = Color(0.4, 0.95, 1.0)
-	_bridge_mat.emission_energy_multiplier = 1.5
-	_bridge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var bm := BoxMesh.new()
-	bm.size = bmax - bmin
-	_bridge_mesh = _mesh(body, bm, _bridge_mat, Vector3.ZERO)
-	_bridge_mesh.visible = false
+func _build_levers() -> void:
+	for ld: Dictionary in _props["levers"]:
+		var id := str(ld["id"])
+		var lever_root := Node3D.new()
+		lever_root.position = LevelData.v3(ld["pos"])
+		add_child(lever_root)
+		var lbase := BoxMesh.new()
+		lbase.size = Vector3(0.7, 0.4, 0.7)
+		_mesh(lever_root, lbase, _mat(Color(0.4, 0.42, 0.48)), Vector3(0, 0.2, 0))
+		var pivot := Node3D.new()
+		pivot.name = "LeverPivot"
+		pivot.position = Vector3(0, 0.4, 0)
+		pivot.rotation_degrees.x = 30.0
+		lever_root.add_child(pivot)
+		var stick := CylinderMesh.new()
+		stick.top_radius = 0.05
+		stick.bottom_radius = 0.05
+		stick.height = 0.9
+		_mesh(pivot, stick, _mat(Color(0.7, 0.7, 0.75)), Vector3(0, 0.45, 0))
+		var knob := SphereMesh.new()
+		knob.radius = 0.12
+		knob.height = 0.24
+		_mesh(pivot, knob, _mat(Color(1.0, 0.25, 0.2), 2.0), Vector3(0, 0.95, 0))
+		var it := _make_interactable(lever_root, Vector3(0, 0, 0.8), "Tira la leva", float(ld["radius"]), pull_lever.bind(id))
+		_levers[id] = {"it": it, "grants": str(ld["grants"]), "toast": str(ld.get("toast", ""))}
+		if lever_it == null:
+			lever_it = it
+
+
+func _build_bridges() -> void:
+	for bd: Dictionary in _props["bridges"]:
+		var bmin := LevelData.v3(bd["min"])
+		var bmax := LevelData.v3(bd["max"])
+		var center := (bmin + bmax) * 0.5
+		var body := StaticBody3D.new()
+		body.position = center
+		var col := _box_collision(bmax - bmin, Vector3.ZERO)
+		col.disabled = true
+		body.add_child(col)
+		add_child(body)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.4, 0.95, 1.0, 0.0)
+		mat.emission_enabled = true
+		mat.emission = Color(0.4, 0.95, 1.0)
+		mat.emission_energy_multiplier = 1.5
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var bm := BoxMesh.new()
+		bm.size = bmax - bmin
+		var mi := _mesh(body, bm, mat, Vector3.ZERO)
+		mi.visible = false
+		_bridges[str(bd["id"])] = {"col": col, "mesh": mi, "mat": mat, "center": center, "requires": str(bd["requires"])}
 
 
 # ===========================================================================
@@ -495,66 +529,54 @@ func reset_enemies() -> void:
 # EVENTI DI GIOCO (chiamati dagli interattivi)
 # ===========================================================================
 
-func use_shrine() -> void:
-	checkpoint_pos = LevelData.v3(_props["shrine"]["spawn"])
+func use_shrine(id: String) -> void:
+	var sh: Dictionary = _shrines[id]
+	checkpoint_id = id
+	checkpoint_pos = sh["spawn"]
 	reset_enemies()
 	player.heal_full()
 	hud.toast("Santuario: salute ripristinata.\nI nemici sono tornati. Se cadi, ripartirai da qui.", 4.5)
 	_autosave()
-	Audio.play(&"shrine_rest", _shrine_pos)
-	Fx.burst(_shrine_pos + Vector3(0, 1.9, 0), Color(0.4, 1.0, 0.9), 22, 0.8)
+	var pos: Vector3 = sh["pos"]
+	Audio.play(&"shrine_rest", pos)
+	Fx.burst(pos + Vector3(0, 1.9, 0), Color(0.4, 1.0, 0.9), 22, 0.8)
 	Audio.play(&"heal", player.global_position, -4.0)
+	var light: OmniLight3D = sh["light"]
 	var tw := create_tween()
-	tw.tween_property(_shrine_light, "light_energy", 5.0, 0.2)
-	tw.tween_property(_shrine_light, "light_energy", 1.6, 0.8)
+	tw.tween_property(light, "light_energy", 5.0, 0.2)
+	tw.tween_property(light, "light_energy", 1.6, 0.8)
 
 
-func open_lantern_chest() -> void:
-	_open_chest_visual(chest1_it)
-	chests_opened.append("lantern")
-	grant_key("lantern")
-	player.set_lantern(true)
-	hud.toast("Hai trovato la LANTERNA.\nOra vedi i sentieri che l'oscurità nascondeva.", 5.0)
-	Audio.play(&"chest_open", chest1_it.global_position)
-	Audio.play(&"lantern_on", player.global_position, -3.0)
-	_reveal_bridge()
+func open_chest(id: String) -> void:
+	var c: Dictionary = _chest_data[id]
+	var it: Node3D = chest_its[id]
+	_open_chest_visual(it)
+	chests_opened.append(id)
+	var bonus: Dictionary = c.get("bonus", {})
+	if bonus.has("max_hp"):
+		player.add_max_hp(int(bonus["max_hp"]))
+	if bonus.has("max_stamina"):
+		player.add_max_stamina(float(bonus["max_stamina"]))
+	if c.get("grants") != null:
+		grant_key(str(c["grants"]))
+	hud.toast(str(c.get("toast", "")), 5.0)
+	Audio.play(&"chest_open", it.global_position)
+	Audio.play(StringName(str(c.get("sfx", "item_get"))), player.global_position, -3.0)
 	_autosave()
 
 
-func _reveal_bridge() -> void:
-	_bridge_col.set_deferred("disabled", false)
-	_bridge_mesh.visible = true
-	var tw := create_tween()
-	tw.tween_property(_bridge_mat, "albedo_color:a", 0.8, 1.5)
-	Audio.play(&"bridge_reveal", Vector3(_bridge_center.x, 2.0, _bridge_center.z))
-
-
-func open_heart_chest() -> void:
-	_open_chest_visual(chest2_it)
-	chests_opened.append("heart")
-	player.add_max_hp(1)
-	player.add_max_stamina(20.0)
-	hud.toast("Cuore di rame: salute massima +1, stamina massima +20.", 5.0)
-	Audio.play(&"chest_open", chest2_it.global_position)
-	Audio.play(&"item_get", player.global_position, -3.0)
-	_autosave()
-
-
-func pull_lever() -> void:
-	if gate_open:
+func pull_lever(id: String) -> void:
+	var lv: Dictionary = _levers[id]
+	var it: Node3D = lv["it"]
+	if keys.has(lv["grants"]):
 		return
-	grant_key("lever")
-	lever_it.set("enabled", false)
-	gate_hint_it.set("enabled", false)
-	var pivot := lever_it.get_parent().get_node("LeverPivot") as Node3D
+	it.set("enabled", false)
+	var pivot := it.get_parent().get_node("LeverPivot") as Node3D
 	create_tween().tween_property(pivot, "rotation_degrees:x", -30.0, 0.3)
-	_gate_col.set_deferred("disabled", true)
-	var tw := create_tween()
-	tw.tween_interval(0.4)
-	tw.tween_property(_gate_body, "position:y", -2.8, 1.4).set_trans(Tween.TRANS_QUAD)
-	hud.toast("Un cancello si apre, lontano.\nUna scorciatoia verso il santuario.", 4.5)
-	Audio.play(&"lever", lever_it.global_position)
-	Audio.play(&"gate_open", _gate_body.global_position, 0.0)
+	Audio.play(&"lever", it.global_position)
+	grant_key(lv["grants"])
+	if str(lv["toast"]) != "":
+		hud.toast(str(lv["toast"]), 4.5)
 	_autosave()
 
 
@@ -562,14 +584,69 @@ func pull_lever() -> void:
 # SALVATAGGIO
 # ===========================================================================
 
-func grant_key(key: String) -> void:
-	if not keys.has(key):
-		keys.append(key)
+## Dona una chiave e ne applica gli effetti sul mondo: ponti che compaiono, cancelli che si aprono,
+## leve che risultano tirate. Con `instant` niente animazioni ne' suoni (ripristino del salvataggio).
+func grant_key(key: String, instant := false) -> void:
+	if keys.has(key):
+		return
+	keys.append(key)
+	if key == "lantern":
+		player.set_lantern(true)
+	for id: String in _bridges:
+		var b: Dictionary = _bridges[id]
+		if b["requires"] == key:
+			_reveal_bridge(b, instant)
+	for id: String in _gates:
+		var g: Dictionary = _gates[id]
+		if g["opened_by"] == key:
+			_open_gate(g, instant)
+	if instant:
+		for id: String in _levers:
+			var lv: Dictionary = _levers[id]
+			if lv["grants"] == key:
+				(lv["it"] as Node3D).set("enabled", false)
+				((lv["it"] as Node3D).get_parent().get_node("LeverPivot") as Node3D).rotation_degrees.x = -30.0
 
 
-## Chiavi che il livello conosce (quelle che chiunque nei dati puo' dare o richiedere).
+func _reveal_bridge(b: Dictionary, instant: bool) -> void:
+	var col: CollisionShape3D = b["col"]
+	var mat: StandardMaterial3D = b["mat"]
+	if instant:
+		col.disabled = false
+		(b["mesh"] as MeshInstance3D).visible = true
+		mat.albedo_color.a = 0.8
+		return
+	col.set_deferred("disabled", false)
+	(b["mesh"] as MeshInstance3D).visible = true
+	create_tween().tween_property(mat, "albedo_color:a", 0.8, 1.5)
+	var c: Vector3 = b["center"]
+	Audio.play(&"bridge_reveal", Vector3(c.x, 2.0, c.z))
+
+
+func _open_gate(g: Dictionary, instant: bool) -> void:
+	var body: StaticBody3D = g["body"]
+	var col: CollisionShape3D = g["col"]
+	if g["hint_it"] != null:
+		(g["hint_it"] as Node3D).set("enabled", false)
+	if instant:
+		col.disabled = true
+		body.position.y = -2.8
+		return
+	col.set_deferred("disabled", true)
+	var tw := create_tween()
+	tw.tween_interval(0.4)
+	tw.tween_property(body, "position:y", -2.8, 1.4).set_trans(Tween.TRANS_QUAD)
+	Audio.play(&"gate_open", body.global_position, 0.0)
+
+
 func _known_keys() -> Array[String]:
-	var known: Array[String] = [str(_props["bridge"]["requires"]), str(_props["gate"]["opened_by"]), str(_props["lever"]["grants"])]
+	var known: Array[String] = []
+	for b: Dictionary in _bridges.values():
+		known.append(b["requires"])
+	for g: Dictionary in _gates.values():
+		known.append(g["opened_by"])
+	for lv: Dictionary in _levers.values():
+		known.append(lv["grants"])
 	for c: Dictionary in _props["chests"]:
 		if c.get("grants") != null:
 			known.append(str(c["grants"]))
@@ -578,7 +655,7 @@ func _known_keys() -> Array[String]:
 
 func get_save_data() -> Dictionary:
 	return {
-		"checkpoint": "shrine",
+		"checkpoint": checkpoint_id,
 		"keys": keys.duplicate(),
 		"chests_opened": chests_opened.duplicate(),
 		"max_hp": player.max_hp,
@@ -604,14 +681,19 @@ func _load_game() -> void:
 ## Robusto ai cambiamenti del livello: chiavi e forzieri sconosciuti vengono ignorati, il checkpoint
 ## e' un id (mai coordinate che un cambio di geometria potrebbe mettere dentro un muro).
 func apply_save_data(d: Dictionary) -> void:
-	checkpoint_pos = LevelData.v3(_props["shrine"]["spawn"])   # unico checkpoint finora: id "shrine"
+	# Il checkpoint e' un id; uno sconosciuto ripiega sul primo santuario (quello di partenza).
+	var cp_id := str(d.get("checkpoint", ""))
+	if not _shrines.has(cp_id):
+		cp_id = str(_props["shrines"][0]["id"])
+	checkpoint_id = cp_id
+	checkpoint_pos = _shrines[cp_id]["spawn"]
 	player.max_hp = clampi(int(d.get("max_hp", player.max_hp)), 1, 40)
 	player.max_stamina = clampf(float(d.get("max_stamina", player.max_stamina)), 10.0, 1000.0)
 	player.max_flasks = clampi(int(d.get("max_flasks", player.max_flasks)), 0, 20)
 	var known := _known_keys()
 	for k: Variant in d.get("keys", []):
 		if known.has(str(k)):
-			_apply_key_instant(str(k))
+			grant_key(str(k), true)
 	for id: Variant in d.get("chests_opened", []):
 		var it: Node3D = chest_its.get(str(id))
 		if it == null:
@@ -623,21 +705,6 @@ func apply_save_data(d: Dictionary) -> void:
 	player.teleport_to(checkpoint_pos)
 	_snap_camera()
 	_sync_hud()
-
-
-func _apply_key_instant(key: String) -> void:
-	grant_key(key)
-	if key == str(_props["bridge"]["requires"]):
-		player.set_lantern(true)
-		_bridge_col.disabled = false
-		_bridge_mesh.visible = true
-		_bridge_mat.albedo_color.a = 0.8
-	if key == str(_props["gate"]["opened_by"]):
-		lever_it.set("enabled", false)
-		gate_hint_it.set("enabled", false)
-		(lever_it.get_parent().get_node("LeverPivot") as Node3D).rotation_degrees.x = -30.0
-		_gate_col.disabled = true
-		_gate_body.position.y = -2.8
 
 
 func _open_chest_instant(it: Node3D) -> void:

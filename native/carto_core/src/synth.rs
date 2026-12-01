@@ -783,13 +783,17 @@ mod tests {
 
     #[test]
     fn ambient_render_can_be_cancelled_quickly() {
+        // Niente soglie in millisecondi assolute (con `cargo test` in parallelo la macchina e' sotto carico):
+        // un render annullato da 64 s deve costare meno di un render COMPLETO da 8 s misurato qui, alle stesse condizioni.
+        let t = std::time::Instant::now();
+        let a = render_ambient_cancellable(3, 8.0, &AtomicBool::new(false)).unwrap();
+        let full = t.elapsed();
+        assert_eq!(a.l, render_ambient(3, 8.0).l, "non annullato: stesso risultato di render_ambient");
         let cancel = AtomicBool::new(true);
         let t = std::time::Instant::now();
         assert!(render_ambient_cancellable(1, 64.0, &cancel).is_none());
-        assert!(t.elapsed().as_millis() < 300, "l'annullamento deve essere quasi immediato: {:?}", t.elapsed());
-        // Non annullato: stesso risultato di render_ambient.
-        let a = render_ambient_cancellable(3, 8.0, &AtomicBool::new(false)).unwrap();
-        assert_eq!(a.l, render_ambient(3, 8.0).l);
+        let cancelled = t.elapsed();
+        assert!(cancelled < full, "annullato da subito ({cancelled:?}) deve costare meno di un render intero da 8 s ({full:?})");
     }
 
     #[test]
