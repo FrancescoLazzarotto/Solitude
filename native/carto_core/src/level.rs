@@ -582,6 +582,76 @@ pub fn analyze(level: &Level) -> Analysis {
     Analysis { stages }
 }
 
+/// Celle da cui si e' "intrappolati": raggiungibili dalla partenza con queste chiavi, ma da cui NON si puo'
+/// arrivare a nessun santuario camminando (le cadute sono a senso unico). Un livello senza trappole: lista vuota.
+/// Ritorna le posizioni (x, quota, z) del centro delle celle intrappolate.
+pub fn trapped_cells(level: &Level, keys: &BTreeSet<String>) -> Vec<V3> {
+    let grid = build_grid(level, keys);
+    let ps = level.props.player_start;
+    let fwd = reach_from(&grid, ps[0], ps[2]);
+    let n = grid.w * grid.h;
+    // Celle "al santuario": entro il raggio di un santuario e a quota compatibile.
+    let mut safe = vec![false; n];
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    for iz in 0..grid.h {
+        for ix in 0..grid.w {
+            let i = grid.idx(ix, iz);
+            if !grid.walkable(i) {
+                continue;
+            }
+            let (cx, cz) = grid.center(ix, iz);
+            for sh in &level.props.shrines {
+                let d = ((cx - sh.pos[0]).powi(2) + (cz - sh.pos[2]).powi(2)).sqrt();
+                if d <= sh.radius && (grid.top[i] - sh.pos[1]).abs() <= INTERACT_DY {
+                    safe[i] = true;
+                    queue.push_back(i);
+                    break;
+                }
+            }
+        }
+    }
+    // Ricerca all'indietro: da `b` si puo' tornare indietro verso ogni `a` con can_step(a, b).
+    while let Some(b) = queue.pop_front() {
+        let (bx, bz) = ((b % grid.w) as i32, (b / grid.w) as i32);
+        for dz in -1i32..=1 {
+            for dx in -1i32..=1 {
+                if dx == 0 && dz == 0 {
+                    continue;
+                }
+                let (ax, az) = (bx + dx, bz + dz);
+                if ax < 0 || az < 0 || ax as usize >= grid.w || az as usize >= grid.h {
+                    continue;
+                }
+                let a = grid.idx(ax as usize, az as usize);
+                if safe[a] || !grid.can_step(a, b) {
+                    continue;
+                }
+                if dx != 0 && dz != 0 {
+                    // Stessa regola degli angoli di `reach_from` (visto da `a` verso `b`).
+                    let n1 = grid.idx(bx as usize, az as usize);
+                    let n2 = grid.idx(ax as usize, bz as usize);
+                    if !grid.can_step(a, n1) || !grid.can_step(a, n2) {
+                        continue;
+                    }
+                }
+                safe[a] = true;
+                queue.push_back(a);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for iz in 0..grid.h {
+        for ix in 0..grid.w {
+            let i = grid.idx(ix, iz);
+            if fwd[i] && !safe[i] {
+                let (cx, cz) = grid.center(ix, iz);
+                out.push([cx, grid.top[i], cz]);
+            }
+        }
+    }
+    out
+}
+
 /// Dal punto `from` si puo' arrivare vicino a `to` (raggio `radius`) con queste chiavi?
 pub fn can_reach(level: &Level, keys: &[&str], from: V3, to: V3, radius: f32) -> bool {
     let keys: BTreeSet<String> = keys.iter().map(|k| k.to_string()).collect();
@@ -869,6 +939,24 @@ mod tests {
         no_ramp.wedges.retain(|w| w.id != "ramp_4" && w.id != "ramp_5");
         assert!(!can_reach(&no_ramp, &all, start, flask.pos, 0.6), "senza rampa la pedana della cisterna e' un muro");
         assert!(!can_reach(&no_ramp, &all, start, edge.pos, 0.6), "e quella della camera dei segni");
+    }
+
+    #[test]
+    fn nobody_can_get_trapped_in_a_pocket_with_any_set_of_keys() {
+        // Per ogni insieme di chiavi della progressione, da ogni cella raggiungibile si arriva a un santuario a piedi.
+        // (Senza questa proprieta' ci sarebbero posti dove un salto o una caduta ti lasciano senza uscita.)
+        let l = slice();
+        let a = analyze(&l);
+        for (n, stage) in a.stages.iter().enumerate() {
+            let t = trapped_cells(&l, &stage.keys);
+            assert!(t.is_empty(), "fase {n}: {} celle senza uscita, ad es. {:?}", t.len(), &t[..t.len().min(4)]);
+        }
+        // Sanity: se nessun santuario fosse raggiungibile (raggio quasi nullo), tutto il livello risulterebbe "senza uscita".
+        let mut broken = slice();
+        for sh in &mut broken.props.shrines {
+            sh.radius = 0.01;
+        }
+        assert!(!trapped_cells(&broken, &a.final_stage().keys).is_empty(), "la funzione sa dire di si");
     }
 
     #[test]

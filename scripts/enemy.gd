@@ -422,8 +422,9 @@ func take_damage(amount: int, from_pos: Vector3) -> void:
 		if away.length_squared() < 0.001:
 			away = Vector3.BACK
 		velocity = away.normalized() * float(_cfg["knockback"])
-	Fx.burst(global_position + Vector3(0, 0.7, 0), Color(1.0, 0.75, 0.4), 12)
-	Fx.add_trauma(0.22)
+	# Scintille azzurre invece che arancioni quando la corazza regge: si capisce che il colpo non lo ha interrotto.
+	Fx.burst(global_position + Vector3(0, 0.7, 0), Color(0.7, 0.88, 1.0) if armored else Color(1.0, 0.75, 0.4), 12)
+	Fx.add_trauma(0.12 if armored else 0.22)
 	if hp <= 0:
 		_die()
 		return
