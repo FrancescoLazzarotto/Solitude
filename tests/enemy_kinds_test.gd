@@ -56,7 +56,8 @@ func _initialize() -> void:
 	check("i primi 5 nemici (cortile, altopiano, terrazza) non sono cambiati", kinds.slice(0, 5) == ["guardian", "guardian", "guardian", "sentinel", "brute"], str(kinds))
 	check("l'archivio aggiunge 2 sentinelle, 2 guardiani e il Custode, in coda", kinds.slice(5, 10) == ["sentinel", "sentinel", "guardian", "guardian", "warden"], str(kinds))
 	check("la cisterna aggiunge 2 sentinelle, un guardiano e un bruto, dopo", kinds.slice(10, 14) == ["sentinel", "sentinel", "guardian", "brute"], str(kinds))
-	check("la fonderia aggiunge 2 guardiani, 2 sentinelle e un bruto, in coda", kinds.slice(14) == ["guardian", "guardian", "sentinel", "sentinel", "brute"], str(kinds))
+	check("la fonderia aggiunge 2 guardiani, 2 sentinelle e un bruto, in coda", kinds.slice(14, 19) == ["guardian", "guardian", "sentinel", "sentinel", "brute"], str(kinds))
+	check("gli scattanti: due nella fonderia e uno nella cisterna, in coda", kinds.slice(19) == ["skitter", "skitter", "skitter"], str(kinds))
 	check("il guardiano e' invariato (3 PV)", main.enemies[0].max_hp == 3)
 
 	print("=== BRUTO ===")

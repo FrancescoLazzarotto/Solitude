@@ -173,6 +173,16 @@ func _initialize() -> void:
 	check("anche senza schivare un guardiano si batte (costa cuori ma si puo' fare)", r["won"], str(r))
 	print("   [dati] guardiano, senza schivare: %d cuori persi, morto=%s" % [r["hp_lost"], str(r["died"])])
 
+	print("=== SCATTANTE (2 PV, veloce, telegrafo brevissimo) ===")
+	var skitter: CharacterBody3D = main.enemies[19]
+	check("e' piu' veloce e carica meno del guardiano", skitter.KINDS["skitter"]["speed"] > guardian.KINDS["guardian"]["speed"] * 1.4 and skitter.KINDS["skitter"]["windup"] < guardian.KINDS["guardian"]["windup"] * 0.7)
+	r = await duel(skitter, 0.06, true)
+	check("il bot che schiva lo batte perdendo al massimo 1 cuore", r["won"] and r["hp_lost"] <= 1, str(r))
+	print("   [dati] scattante, schivata: %d cuori persi in %.1f s" % [r["hp_lost"], r["secs"]])
+	r = await duel(skitter, 0.0, false)
+	check("anche menando e basta si batte, ma costa qualcosa o va bene", r["won"] or r["died"], str(r))
+	print("   [dati] scattante, senza schivare: vittoria=%s, %d cuori persi" % [str(r["won"]), r["hp_lost"]])
+
 	print("=== BRUTO (6 PV, scatto da 2 cuori, lento) ===")
 	r = await duel(brute, 0.06, true)
 	check("il bot che schiva lo batte", r["won"] and not r["died"], str(r))

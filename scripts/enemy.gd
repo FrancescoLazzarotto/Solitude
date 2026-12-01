@@ -26,6 +26,13 @@ const KINDS := {
 		"lunge_speed": 8.0, "lunge_time": 0.3, "recover": 1.4, "stagger": 0.18, "knockback": 3.0,
 		"hit_range": 2.4, "damage": 2, "scale": 1.55, "color": Color(0.38, 0.16, 0.16), "pitch": 0.65, "armor": true,
 	},
+	"skitter": {
+		# Piccolo e veloce: poca vita, telegrafo brevissimo ma lo scatto e' corto e il recupero lungo. Si schiva col
+		# rotolo giusto, o si colpisce per primo quando arriva.
+		"hp": 2, "aggro": 8.0, "deaggro": 12.0, "speed": 4.6, "trigger": 2.1, "windup": 0.38,
+		"lunge_speed": 10.5, "lunge_time": 0.2, "recover": 0.95, "stagger": 0.4, "knockback": 7.0,
+		"hit_range": 1.3, "damage": 1, "scale": 0.7, "color": Color(0.2, 0.36, 0.3), "pitch": 1.7,
+	},
 	"sentinel": {
 		"hp": 2, "aggro": 12.0, "deaggro": 14.0, "speed": 0.0, "trigger": 0.0, "windup": 0.85,
 		"lunge_speed": 0.0, "lunge_time": 0.0, "recover": 1.7, "stagger": 0.3, "knockback": 1.5,

@@ -110,7 +110,7 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 4] = ["guardian", "brute", "sentinel", "warden"];
+pub const ENEMY_KINDS: [&str; 5] = ["guardian", "brute", "sentinel", "warden", "skitter"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
@@ -607,12 +607,12 @@ mod tests {
         assert!(l.solids.len() > 15 && l.wedges.len() == 5);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "core"]);
-        assert_eq!(l.props.enemies.len(), 19);
+        assert_eq!(l.props.enemies.len(), 22);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(
             kinds,
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter"]
         );
         assert_eq!(l.props.shrines.len(), 4);
         assert_eq!(l.props.notes.len(), 11);

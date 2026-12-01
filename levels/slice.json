@@ -206,7 +206,10 @@
       { "pos": [26.5, 0.05, -34.0], "kind": "guardian" },
       { "pos": [28.5, 0.05, -37.0], "kind": "sentinel" },
       { "pos": [18.0, 0.05, -41.0], "kind": "sentinel" },
-      { "pos": [24.5, 0.05, -42.0], "kind": "brute" }
+      { "pos": [24.5, 0.05, -42.0], "kind": "brute" },
+      { "pos": [23.5, 0.05, -28.0], "kind": "skitter" },
+      { "pos": [28.5, 0.05, -28.5], "kind": "skitter" },
+      { "pos": [-16.0, 0.05, -1.5], "kind": "skitter" }
     ]
   }
 }
