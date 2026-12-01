@@ -35,6 +35,8 @@ func _initialize() -> void:
 			main.grant_key(k, true)
 		p.teleport_to(s[1])
 		main._snap_camera()
+		for e in main.enemies:   # con la fisica spenta il culling per distanza non si aggiorna da solo
+			e._model.visible = e.global_position.distance_to(s[1]) < e.CULL_DIST
 		for i in range(25):
 			await process_frame
 		var img := root.get_texture().get_image()

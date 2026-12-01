@@ -14,8 +14,8 @@ const SaveGame := preload("res://scripts/save_game.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 
-const BATCH_CELL := 16.0
-const VIS_RANGE := 34.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
+const BATCH_CELL := 32.0
+const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const LEVEL_PATH := "res://levels/slice.json"
 const MENU_PATH := "res://scenes/menu.tscn"
 
@@ -177,7 +177,7 @@ func _build_environment() -> void:
 	sun.light_color = Color(1.0, 0.9, 0.75)
 	sun.light_energy = 1.0
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
 
 
@@ -492,7 +492,8 @@ func _build_glyphs() -> void:
 		_glyph_mesh(root, str(pd["kind"]), glow, Vector3(0, 0.78, 0.17))
 		var light := OmniLight3D.new()
 		light.light_color = Color(0.3, 0.9, 1.0)
-		light.light_energy = 0.0
+		light.light_energy = 1.4
+		light.visible = false
 		light.omni_range = 3.5
 		light.position = Vector3(0, 1.0, 0.6)
 		root.add_child(light)
@@ -523,7 +524,8 @@ func _glyph_mesh(parent: Node3D, kind: String, mat: Material, pos: Vector3) -> v
 func _light_plate(i: int, on: bool) -> void:
 	var pl: Dictionary = _glyph_plates[i]
 	(pl["mat"] as StandardMaterial3D).emission_energy_multiplier = 3.0 if on else 0.2
-	(pl["light"] as OmniLight3D).light_energy = 1.4 if on else 0.0
+	(pl["light"] as OmniLight3D).light_energy = 1.4
+	(pl["light"] as OmniLight3D).visible = on   # spenta = fuori dal conto delle luci
 
 
 func press_glyph(idx: int) -> void:
@@ -1068,6 +1070,8 @@ func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInsta
 	mi.material_override = mat
 	mi.position = pos
 	mi.visibility_range_end = VIS_RANGE   # oltre la portata della camera: niente draw call, ne' ombra
+	if mat is StandardMaterial3D and ((mat as StandardMaterial3D).emission_enabled or (mat as StandardMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # luci e veli non fanno ombra: una draw call in meno
 	parent.add_child(mi)
 	return mi
 

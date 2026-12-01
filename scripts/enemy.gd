@@ -13,7 +13,8 @@ enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, STAGGER, DEAD }
 const ProjectileScript := preload("res://scripts/projectile.gd")
 
 ## Parametri per tipo. Il guardiano ha esattamente i valori originali.
-const VIS_RANGE := 34.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
+const CULL_DIST := 24.0   # distanza dal giocatore oltre la quale il modello non si disegna
+const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const KINDS := {
 	"guardian": {
 		"hp": 3, "aggro": 7.0, "deaggro": 11.0, "speed": 3.0, "trigger": 2.6, "windup": 0.65,
@@ -69,6 +70,7 @@ var _lock_dir := Vector3.FORWARD
 var _lock_aim := Vector3.FORWARD   ## direzione di tiro in 3D (verso il petto del bersaglio)
 var _hit_done := false
 var _visual: Node3D
+var _cull_t := 0.0
 var _model: Node3D
 var _col: CollisionShape3D
 var _body_mat: StandardMaterial3D
@@ -207,6 +209,11 @@ func _physics_process(delta: float) -> void:
 		_die()   # spinto o caduto nel vuoto: il santuario lo ripristina come tutti gli altri
 		return
 	_t += delta
+	_cull_t -= delta
+	if _cull_t <= 0.0 and target != null:
+		# Lontano dal robot (e quindi fuori dall'inquadratura) il modello non si disegna: niente draw call ne' ombre.
+		_cull_t = 0.25
+		_model.visible = global_position.distance_squared_to(target.global_position) < CULL_DIST * CULL_DIST
 	if is_on_floor():
 		velocity.y = maxf(velocity.y, -1.0)
 	else:
@@ -461,5 +468,7 @@ func _add_mesh(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
 	mi.material_override = mat
 	mi.position = pos
 	mi.visibility_range_end = VIS_RANGE   # oltre la portata della camera: niente draw call, ne' ombra
+	if mat is StandardMaterial3D and (mat as StandardMaterial3D).emission_enabled:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_model.add_child(mi)
 	return mi
