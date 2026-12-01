@@ -6,6 +6,7 @@ const LIFETIME := 2.6
 const HIT_RADIUS := 0.55
 
 var direction := Vector3.FORWARD
+var speed := SPEED
 var damage := 1
 var target: Node3D
 var shooter_rid: RID
@@ -37,7 +38,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var from := global_position
-	var to := from + direction * SPEED * delta
+	var to := from + direction * speed * delta
 	# Muri e ostacoli: un raggio dal vecchio al nuovo punto (niente "tunneling" a velocita' alta).
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.exclude = [shooter_rid]

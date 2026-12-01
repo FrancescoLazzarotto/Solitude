@@ -14,6 +14,10 @@ var _toast_tween: Tween
 var _max_hearts := 0
 var _flasks: HBoxContainer
 var _max_flasks := 0
+var _boss_root: Control
+var _boss_fill: ColorRect
+var _boss_label: Label
+var _ending: Label
 
 
 func _ready() -> void:
@@ -71,11 +75,47 @@ func _ready() -> void:
 	_toast.modulate.a = 0.0
 	add_child(_toast)
 
+	# Barra del boss: in alto al centro, nascosta finche' non serve.
+	_boss_root = Control.new()
+	_boss_root.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_boss_root.offset_left = -240.0
+	_boss_root.offset_right = 240.0
+	_boss_root.offset_top = 16.0
+	_boss_root.offset_bottom = 60.0
+	_boss_root.visible = false
+	add_child(_boss_root)
+	_boss_label = Label.new()
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_boss_label.add_theme_font_size_override("font_size", 18)
+	_boss_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_boss_label.add_theme_constant_override("outline_size", 6)
+	_boss_root.add_child(_boss_label)
+	var boss_bg := ColorRect.new()
+	boss_bg.color = Color(0, 0, 0, 0.6)
+	boss_bg.position = Vector2(0, 28)
+	boss_bg.size = Vector2(480, 14)
+	_boss_root.add_child(boss_bg)
+	_boss_fill = ColorRect.new()
+	_boss_fill.color = Color(0.85, 0.35, 0.25)
+	_boss_fill.position = Vector2(2, 2)
+	_boss_fill.size = Vector2(476, 10)
+	boss_bg.add_child(_boss_fill)
+
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_fade)
+
+	# Schermata finale: sopra la dissolvenza.
+	_ending = Label.new()
+	_ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ending.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_ending.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ending.add_theme_font_size_override("font_size", 30)
+	_ending.visible = false
+	add_child(_ending)
 
 
 func set_hp(current: int, maximum: int) -> void:
@@ -113,6 +153,21 @@ func set_stamina(current: float, maximum: float) -> void:
 	_stamina_bg.size.x = width
 	_stamina_fill.size.x = (width - 4.0) * clampf(current / maximum, 0.0, 1.0)
 	_stamina_fill.color = Color(0.35, 0.85, 0.45) if current > 18.0 else Color(0.9, 0.7, 0.3)
+
+
+func set_boss(title: String, ratio: float) -> void:
+	_boss_root.visible = true
+	_boss_label.text = title
+	_boss_fill.size.x = 476.0 * clampf(ratio, 0.0, 1.0)
+
+
+func hide_boss() -> void:
+	_boss_root.visible = false
+
+
+func show_ending(text: String) -> void:
+	_ending.text = text
+	_ending.visible = true
 
 
 func set_prompt(text: String) -> void:

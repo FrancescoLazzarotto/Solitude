@@ -1,8 +1,10 @@
 extends CharacterBody3D
-## Nemici. Tre tipi, stessa macchina a stati:
+## Nemici. Quattro tipi, stessa macchina a stati:
 ##  - guardian: piccolo automa. Ti nota, ti insegue, carica il colpo (telegrafato) e scatta.
 ##  - brute:    grosso e lento. Carica a lungo, colpisce forte e in ampio raggio; difficile da stordire.
 ##  - sentinel: torretta immobile. Ti mira (linea di tiro), poi spara un proiettile che si schiva.
+##  - warden:   il Custode (boss). Scatto pesante telegrafato; a meta' vita si infuria: e' piu' veloce e ogni
+##              secondo attacco e' una "nova", un anello di proiettili da schivare (rotolo o spazio tra l'uno e l'altro).
 
 signal defeated
 
@@ -27,7 +29,15 @@ const KINDS := {
 		"lunge_speed": 0.0, "lunge_time": 0.0, "recover": 1.7, "stagger": 0.3, "knockback": 1.5,
 		"hit_range": 0.0, "damage": 1, "scale": 1.0, "color": Color(0.25, 0.3, 0.4), "pitch": 1.4,
 	},
+	"warden": {
+		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.8, "trigger": 3.2, "windup": 0.85,
+		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.15, "stagger": 0.1, "knockback": 1.0,
+		"hit_range": 2.3, "damage": 2, "scale": 1.9, "color": Color(0.16, 0.3, 0.36), "pitch": 0.5,
+	},
 }
+const NOVA_SHOTS := 10
+const NOVA_SPEED := 6.0
+const NOVA_TRIGGER := 7.0
 const GRAVITY := 25.0
 ## Dislivello massimo per considerare il giocatore "sullo stesso livello". Deve stare ben sotto i 2 m
 ## dei gradini del livello (altopiano e terrazza): chi sta sotto non va ingaggiato, ma sulla meta' alta
@@ -40,6 +50,8 @@ const PROJECTILE_SPEED := 8.5
 
 ## Va impostato PRIMA di aggiungere il nodo alla scena.
 var kind := "guardian"
+## Chiave che si ottiene sconfiggendolo (dai dati del livello). Va impostato prima di aggiungere il nodo.
+var grants := ""
 var target: Node3D
 var hp := 3
 var max_hp := 3
@@ -47,6 +59,9 @@ var alive := true
 var state: State = State.IDLE
 var spawn_position := Vector3.ZERO
 
+var enraged := false   ## solo il Custode: seconda fase (a meta' vita)
+var _attacks := 0
+var _pattern := "lunge"
 var _cfg: Dictionary
 var _t := 0.0
 var _lock_dir := Vector3.FORWARD
@@ -98,6 +113,9 @@ func _ready() -> void:
 		_build_sentinel_model()
 	else:
 		_build_walker_model()
+	if kind == "warden":
+		_eye_mat.albedo_color = Color(1.0, 0.65, 0.15)
+		_eye_mat.emission = Color(1.0, 0.65, 0.15)
 
 	# Segnale a terra durante la carica: un anello (guardiano, bruto) o una linea di tiro (sentinella).
 	_warn = MeshInstance3D.new()
@@ -139,12 +157,27 @@ func _build_walker_model() -> void:
 		wheel.height = 0.16
 		var mi := _add_mesh(wheel, _body_mat, Vector3(sx, 0.22, 0.0))
 		mi.rotation_degrees.z = 90.0
-	if kind == "brute":
+	if kind == "brute" or kind == "warden":
 		# Punte sulla schiena: si legge a colpo d'occhio che e' quello pericoloso.
 		for sx: float in [-0.22, 0.0, 0.22]:
 			var spike := PrismMesh.new()
 			spike.size = Vector3(0.14, 0.34, 0.14)
 			_add_mesh(spike, _body_mat, Vector3(sx, 1.18, 0.15))
+	if kind == "warden":
+		# Il nucleo luminoso sulla schiena e due piastre sulle spalle: sembra un archivio che cammina.
+		var core_mat := StandardMaterial3D.new()
+		core_mat.albedo_color = Color(0.4, 1.0, 0.9)
+		core_mat.emission_enabled = true
+		core_mat.emission = Color(0.4, 1.0, 0.9)
+		core_mat.emission_energy_multiplier = 3.0
+		var core := SphereMesh.new()
+		core.radius = 0.16
+		core.height = 0.32
+		_add_mesh(core, core_mat, Vector3(0.0, 0.95, 0.5))
+		for sx: float in [-0.55, 0.55]:
+			var plate := BoxMesh.new()
+			plate.size = Vector3(0.12, 0.5, 0.7)
+			_add_mesh(plate, _body_mat, Vector3(sx, 0.85, 0.0))
 
 
 func _build_sentinel_model() -> void:
@@ -206,7 +239,10 @@ func _physics_process(delta: float) -> void:
 				_face(dir, delta)
 				velocity.x = dir.x * float(_cfg["speed"])
 				velocity.z = dir.z * float(_cfg["speed"])
-				if dist < float(_cfg["trigger"]):
+				var trigger := float(_cfg["trigger"])
+				if kind == "warden" and enraged and _attacks % 2 == 1:
+					trigger = NOVA_TRIGGER   # la nova parte anche da lontano
+				if dist < trigger:
 					_enter(State.WINDUP)
 		State.WINDUP:
 			var windup: float = _cfg["windup"]
@@ -225,6 +261,9 @@ func _physics_process(delta: float) -> void:
 			if _t >= windup:
 				if sentinel:
 					_fire()
+					_enter(State.RECOVER)
+				elif _pattern == "nova":
+					_fire_nova()
 					_enter(State.RECOVER)
 				else:
 					_enter(State.ATTACK)
@@ -254,6 +293,10 @@ func _enter(new_state: State) -> void:
 	_hit_done = false
 	_warn.visible = new_state == State.WINDUP
 	if new_state == State.WINDUP:
+		if kind == "warden":
+			_pattern = "nova" if (enraged and _attacks % 2 == 1) else "lunge"
+			_attacks += 1
+			_warn.scale = Vector3.ONE * (2.3 if _pattern == "nova" else 1.0)
 		Audio.play(&"enemy_windup", global_position, -2.0, float(_cfg["pitch"]))
 	elif new_state == State.ATTACK:
 		Audio.play(&"enemy_lunge", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
@@ -303,10 +346,54 @@ func _fire() -> void:
 	Fx.burst(shot.global_position, Color(1.0, 0.6, 0.3), 8, 0.6)
 
 
+## Anello di proiettili in tutte le direzioni (orizzontali). Si schiva col rotolo o passando tra l'uno e l'altro.
+func _fire_nova() -> void:
+	var offset := randf() * TAU
+	for i in range(NOVA_SHOTS):
+		var a := offset + TAU * float(i) / float(NOVA_SHOTS)
+		var dir := Vector3(sin(a), 0.0, cos(a))
+		var shot := Node3D.new()
+		shot.set_script(ProjectileScript)
+		shot.direction = dir
+		shot.speed = NOVA_SPEED
+		shot.damage = 1
+		shot.target = target
+		shot.shooter_rid = get_rid()
+		get_parent().add_child(shot)
+		shot.global_position = global_position + Vector3(0, 0.9, 0) + dir * 1.5
+	Audio.play(&"shot", global_position, 3.0, 0.6)
+	Fx.burst(global_position + Vector3(0, 0.9, 0), Color(1.0, 0.65, 0.2), 20, 1.2)
+	Fx.add_trauma(0.3)
+
+
+func _enrage() -> void:
+	enraged = true
+	_cfg = _cfg.duplicate()
+	_cfg["speed"] = float(_cfg["speed"]) * 1.3
+	_cfg["recover"] = float(_cfg["recover"]) * 0.7
+	_cfg["windup"] = float(_cfg["windup"]) * 0.85
+	_eye_mat.albedo_color = Color(1.0, 0.2, 0.15)
+	_eye_mat.emission = Color(1.0, 0.2, 0.15)
+	Audio.play(&"enemy_windup", global_position, 2.0, 0.4)
+	Fx.add_trauma(0.6)
+	Fx.burst(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.3, 0.2), 30, 1.5)
+
+
+## Sparisce senza effetti (ripristino di un salvataggio in cui e' gia' stato sconfitto).
+func vanish() -> void:
+	alive = false
+	state = State.DEAD
+	_warn.visible = false
+	_col.set_deferred("disabled", true)
+	_visual.visible = false
+
+
 func take_damage(amount: int, from_pos: Vector3) -> void:
 	if not alive:
 		return
 	hp -= amount
+	if kind == "warden" and not enraged and hp > 0 and hp <= max_hp / 2:
+		_enrage()
 	_flash()
 	var away := global_position - from_pos
 	away.y = 0.0
@@ -342,6 +429,12 @@ func reset() -> void:
 	alive = true
 	state = State.IDLE
 	_t = 0.0
+	enraged = false
+	_attacks = 0
+	_cfg = KINDS.get(kind, KINDS["guardian"])
+	_eye_mat.albedo_color = Color(1.0, 0.65, 0.15) if kind == "warden" else Color(1.0, 0.25, 0.2)
+	_eye_mat.emission = _eye_mat.albedo_color
+	_warn.scale = Vector3.ONE
 	velocity = Vector3.ZERO
 	global_position = spawn_position
 	_visual.rotation = Vector3.ZERO

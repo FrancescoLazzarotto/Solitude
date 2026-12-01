@@ -1,0 +1,196 @@
+extends SceneTree
+## La seconda area: porte che si aprono con le chiavi, pagine di lore, secondo santuario, il Custode (boss)
+## e il finale. I nemici NON sono congelati quando serve il loro comportamento reale.
+
+var fails := 0
+var main: Node
+var p: CharacterBody3D
+var boss: CharacterBody3D
+
+
+func check(name: String, cond: bool, extra := "") -> void:
+	if not cond:
+		fails += 1
+	print(("PASS  " if cond else "FAIL  ") + name + ("   " + extra if extra != "" else ""))
+
+
+func phys(n: int) -> void:
+	for i in range(n):
+		await physics_frame
+
+
+func put(pos: Vector3) -> void:
+	p.teleport_to(pos)
+	p.hp = p.max_hp
+	p.stamina = p.max_stamina
+	p.state = p.State.MOVE
+	p._invuln_time = 0.0
+	p._state_time = 0.0
+	p.facing = Vector3(0, 0, -1)
+
+
+## Un raggio orizzontale ad altezza `y` tra due punti: tocca qualcosa (una porta, un muro)?
+func blocked(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b)
+	q.exclude = [p.get_rid()]
+	return not root.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _initialize() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await phys(5)
+	p = main.player
+	boss = main.boss
+	p.max_hp = 40
+	p.hp = 40
+	for e in main.enemies:
+		e.set_physics_process(false)
+
+	print("=== STRUTTURA ===")
+	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
+	check("due santuari", main._shrines.size() == 2 and main._shrines.has("hall"))
+	check("sei pagine di lore", main._notes.size() == 6)
+	check("quattro forzieri (lanterna, cuore, ingranaggio, nucleo)", main.chest_its.size() == 4)
+	check("due porte nuove oltre al cancello-scorciatoia", main._gates.size() == 3)
+	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
+
+	print("=== PORTA DELL'ARCHIVIO ===")
+	var door_a := Vector3(8, 1, -18.5)
+	var door_b := Vector3(8, 1, -21.5)
+	check("senza l'ingranaggio la porta sbarra il passaggio", blocked(door_a, door_b))
+	check("l'ingranaggio e' un forziere con la chiave 'cog'", main.chest_its["cog"].enabled and not main.keys.has("cog"))
+	main.chest_its["cog"].interact()
+	check("aprire il forziere da' la chiave", main.keys.has("cog") and not main.chest_its["cog"].enabled)
+	await phys(8)
+	check("con l'ingranaggio la porta e' aperta", not blocked(door_a, door_b))
+	check("l'indizio della porta sparisce", not main._gates["archive"]["hint_it"].enabled)
+	check("la porta del sacrario resta chiusa", blocked(Vector3(2, 3, -38.5), Vector3(2, 3, -41.5)))
+
+	print("=== PAGINE DI LORE ===")
+	var it: Node3D = main._notes["courtyard"]["it"]
+	check("all'inizio nessuna pagina raccolta", main.notes_found.is_empty())
+	it.interact()
+	check("raccoglierla la registra", main.notes_found == ["courtyard"], str(main.notes_found))
+	check("il prompt diventa 'Rileggi'", str(it.prompt).begins_with("Rileggi"))
+	var pages_text: String = main.notebook._pages.text
+	check("il taccuino la mostra (titolo e testo)", pages_text.contains("Risveglio") and pages_text.contains("unit"), pages_text.left(60))
+	it.interact()
+	check("rileggerla non la duplica", main.notes_found.size() == 1)
+	main._notes["hall"]["it"].interact()
+	check("l'ordine e' quello di raccolta", main.notes_found == ["courtyard", "hall"])
+	check("il taccuino ora elenca due pagine", main.notebook._pages.text.contains("Risveglio") and main.notebook._pages.text.contains("Archivio"))
+
+	print("=== SECONDO SANTUARIO ===")
+	put(Vector3(5.5, 0.05, -23.5))
+	main._shrines["hall"]["it"].interact()
+	check("riposare alla sala cambia il checkpoint", main.checkpoint_id == "hall")
+	check("e la posizione di rinascita", main.checkpoint_pos.distance_to(Vector3(5.5, 0.05, -23.5)) < 0.01, str(main.checkpoint_pos))
+	check("il salvataggio dice quale", main.get_save_data()["checkpoint"] == "hall")
+	put(Vector3(-4, 0.05, -30))
+	main.respawn_at_checkpoint()
+	await phys(3)
+	check("dopo la morte si riparte dalla sala, non dal cortile", p.global_position.distance_to(Vector3(5.5, 0.05, -23.5)) < 0.8, str(p.global_position))
+
+	print("=== IL CUSTODE: fase 1 ===")
+	for e in main.enemies:
+		if e != boss:
+			e.set_physics_process(false)
+	boss.set_physics_process(true)
+	put(Vector3(2, 0.05, -26.5))
+	var saw_windup := false
+	var saw_attack := false
+	var bar_shown := false
+	var hp0: int = p.hp
+	for i in range(240):
+		await physics_frame
+		if boss.state == boss.State.WINDUP:
+			saw_windup = true
+		if boss.state == boss.State.ATTACK:
+			saw_attack = true
+		bar_shown = bar_shown or main.hud._boss_root.visible
+		if p.hp < hp0:
+			break
+	check("il Custode ti nota, carica (telegrafato) e scatta", saw_windup and saw_attack)
+	check("lo scatto fa 2 cuori di danno", hp0 - p.hp == 2, "hp %d -> %d" % [hp0, p.hp])
+	check("la barra della vita compare quando combatte", bar_shown)
+	check("fase 1: non e' ancora infuriato", not boss.enraged)
+
+	print("=== IL CUSTODE: fase 2 ===")
+	boss.set_physics_process(false)
+	boss.reset()
+	boss.global_position = Vector3(2, 0.05, -34)
+	var speed1: float = float(boss._cfg["speed"])
+	boss.take_damage(4, Vector3(2, 0, -28))
+	check("a 6/10 PV non e' ancora infuriato", not boss.enraged and boss.hp == 6)
+	boss.take_damage(1, Vector3(2, 0, -28))
+	check("a meta' vita si infuria", boss.enraged and boss.hp == 5)
+	check("e diventa piu' veloce e piu' svelto a riprendersi", float(boss._cfg["speed"]) > speed1 * 1.25 and float(boss._cfg["recover"]) < 1.15)
+	boss.take_damage(0, Vector3(2, 0, -28))
+	check("non si infuria due volte", float(boss._cfg["speed"]) < speed1 * 1.4)
+	boss.set_physics_process(true)
+	boss._attacks = 1   # il prossimo attacco e' una nova
+	put(Vector3(2, 0.05, -28.5))
+	var pattern_nova := false
+	var shots_max := 0
+	var horizontal := true
+	var spd_ok := true
+	for i in range(300):
+		await physics_frame
+		p.hp = p.max_hp   # qui interessa il comportamento del boss, non sopravvivere
+		if boss.state == boss.State.WINDUP and boss._pattern == "nova":
+			pattern_nova = true
+		var shots := get_nodes_in_group("projectiles")
+		shots_max = maxi(shots_max, shots.size())
+		for s in shots:
+			horizontal = horizontal and absf(s.direction.y) < 0.001
+			spd_ok = spd_ok and s.speed == boss.NOVA_SPEED
+		if shots_max >= boss.NOVA_SHOTS:
+			break
+	check("da infuriato, il secondo attacco e' una nova", pattern_nova)
+	check("la nova spara un anello di %d proiettili" % boss.NOVA_SHOTS, shots_max >= boss.NOVA_SHOTS, str(shots_max))
+	check("orizzontali e piu' lenti di quelli della sentinella", horizontal and spd_ok)
+	boss.set_physics_process(false)
+	for s in get_nodes_in_group("projectiles"):
+		s.queue_free()
+	await phys(2)
+	boss.reset()
+	check("il santuario lo riporta com'era (non infuriato, vita piena)", not boss.enraged and boss.hp == boss.max_hp and float(boss._cfg["speed"]) == speed1)
+
+	print("=== SCONFITTA DEL CUSTODE ===")
+	boss.global_position = Vector3(2, 0.05, -34)
+	put(Vector3(2, 0.05, -29))
+	check("prima: la porta del sacrario e' chiusa e la chiave non c'e'", blocked(Vector3(2, 3, -38.5), Vector3(2, 3, -41.5)) and not main.keys.has("warden"))
+	boss.hp = 1
+	boss.take_damage(1, Vector3(2, 0, -30))
+	check("il Custode e' sconfitto", not boss.alive)
+	check("concede la chiave 'warden'", main.keys.has("warden"))
+	await phys(10)
+	check("la porta del sacrario si apre", not blocked(Vector3(2, 3, -38.5), Vector3(2, 3, -41.5)))
+	check("la barra del boss sparisce", not main.hud._boss_root.visible or not boss.alive)
+	main._update_boss_bar()
+	check("(dopo l'aggiornamento) la barra e' nascosta", not main.hud._boss_root.visible)
+	main._shrines["hall"]["it"].interact()
+	check("il santuario NON lo riporta in vita", not boss.alive)
+	check("e la salvezza ricorda la chiave", main.get_save_data()["keys"].has("warden"))
+	var save: Dictionary = main.get_save_data()
+	check("le pagine raccolte sono nel salvataggio", save["notes"] == ["courtyard", "hall"], str(save["notes"]))
+
+	print("=== NUCLEO E FINALE ===")
+	check("il nucleo e' un forziere raggiungibile", main.chest_its["core"].enabled and not main.ending_reached)
+	main.chest_its["core"].interact()
+	check("aprirlo concede la chiave 'core' e avvia il finale", main.keys.has("core") and main.ending_reached)
+	var t0 := Time.get_ticks_msec()
+	while not main._end_ready and Time.get_ticks_msec() - t0 < 9000:
+		await physics_frame
+	check("dopo la dissolvenza compare la schermata finale", main._end_ready and main.hud._ending.visible, "%d ms" % (Time.get_ticks_msec() - t0))
+	check("il testo dice che e' la fine della prima parte", main.hud._ending.text.contains("PRIMA PARTE"))
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_SPACE
+	ev.pressed = true
+	main._unhandled_input(ev)
+	check("un tasto chiude il finale (in test non cambia scena)", not main._end_ready and root.has_node(NodePath(main.name)))
+
+	print("=== RIEPILOGO ===")
+	print("FALLITI: ", fails)
+	quit(fails)
