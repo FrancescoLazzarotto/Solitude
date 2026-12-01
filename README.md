@@ -36,3 +36,4 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - Q: fiaschetta di cura - E: interagisci - Tab: taccuino. Gamepad mappato (non ancora provato).
 
 Il gioco salva da solo (santuario, forzieri, leva) in `user://save.json`. Per ripartire da zero: avviare con `-- --carto-new-game` oppure cancellare il file.
+Il gioco parte da un menu (Continua / Nuova partita / Esci); `-- --carto-play` lo salta e apre subito la partita.
