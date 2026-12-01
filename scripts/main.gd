@@ -13,6 +13,7 @@ const LevelData := preload("res://scripts/level_data.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
+const MapViewScript := preload("res://scripts/map_view.gd")
 
 const BATCH_CELL := 32.0
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
@@ -31,6 +32,8 @@ var camera: Camera3D
 var hud: CanvasLayer
 var notebook: CanvasLayer
 var pause_menu: CanvasLayer
+var map_view: CanvasLayer
+var _map_t := 0.0
 var touch_controls: Control   ## solo su dispositivi touch
 
 var enemies: Array[CharacterBody3D] = []
@@ -124,6 +127,7 @@ func _setup_input() -> void:
 	_add_action(&"heal", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], [])
 	_add_action(&"toggle_notebook", [KEY_TAB], [JOY_BUTTON_Y], [])
 	_add_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START], [])
+	_add_action(&"toggle_map", [KEY_M], [JOY_BUTTON_BACK], [])
 
 
 func _add_action(action: StringName, keys: Array, buttons: Array, axes: Array, mouse: Array = []) -> void:
@@ -658,15 +662,31 @@ func _build_ui() -> void:
 	notebook = CanvasLayer.new()
 	notebook.set_script(NotebookScript)
 	add_child(notebook)
+	map_view = CanvasLayer.new()
+	map_view.set_script(MapViewScript)
+	add_child(map_view)
+	map_view.setup(FileAccess.get_file_as_string(LEVEL_PATH), _level, func() -> PackedStringArray: return PackedStringArray(keys))
+	map_view.player = player
+	map_view.markers = _map_markers
 	pause_menu = CanvasLayer.new()
 	pause_menu.set_script(PauseMenuScript)
 	pause_menu.can_open = func() -> bool:
-		return not notebook.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
+		return not notebook.visible and not map_view.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
 	pause_menu.menu_requested.connect(go_to_menu)
 	add_child(pause_menu)
 	_sync_hud()
 	if not Paths.is_test():
 		hud.fade_in_from_black(0.35, 1.0)
+
+
+## Segnaposto della mappa: santuari e forzieri (aperti o no).
+func _map_markers() -> Array:
+	var out: Array = []
+	for id: String in _shrines:
+		out.append({"pos": _shrines[id]["pos"], "kind": "shrine"})
+	for id: String in chest_its:
+		out.append({"pos": (chest_its[id] as Node3D).global_position, "kind": "chest_open" if chests_opened.has(id) else "chest"})
+	return out
 
 
 func _sync_hud() -> void:
@@ -680,6 +700,10 @@ func _sync_hud() -> void:
 # ===========================================================================
 
 func _process(delta: float) -> void:
+	_map_t -= delta
+	if _map_t <= 0.0 and map_view != null:
+		_map_t = 0.2
+		map_view.mark(player.global_position)
 	var target_pos := player.get_global_transform_interpolated().origin + Vector3(0, 0.8, 0)
 	_cam_focus = _cam_focus.lerp(target_pos, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	camera.global_position = _cam_focus + _cam_offset + Fx.shake_offset()
@@ -948,6 +972,7 @@ func get_save_data() -> Dictionary:
 		"max_hp": player.max_hp,
 		"max_stamina": player.max_stamina,
 		"max_flasks": player.max_flasks,
+		"explored": map_view.serialize() if map_view != null else "",
 	}
 
 
@@ -999,6 +1024,7 @@ func apply_save_data(d: Dictionary) -> void:
 			notes_found.append(str(id))
 			_mark_note_collected(str(id))
 	_sync_notebook()
+	map_view.deserialize(d.get("explored", ""))
 	if keys.has("core"):
 		ending_reached = true   # la fine l'hai gia' vista: niente replay al caricamento
 	player.heal_full()

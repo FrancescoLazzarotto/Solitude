@@ -1,0 +1,296 @@
+extends CanvasLayer
+## La mappa del Cartografo: si disegna da sola, un pezzo alla volta, man mano che il robot esplora (tasto M / Back).
+## Le quote vengono dal validatore Rust (griglia di altezze del livello, con le chiavi di quel momento: un ponte
+## compare sulla mappa solo dopo averlo scoperto); se l'estensione nativa manca si ripiega sui solidi del livello.
+## Le celle esplorate si salvano (una stringa base64 di bit) e sopravvivono a file rovinati.
+
+signal opened
+signal closed
+
+const CELL := 1.0          ## metri per cella della mappa
+const REVEAL := 7.0        ## raggio di scoperta attorno al robot
+const MAX_CELLS := 40000   ## limite di sicurezza sulle dimensioni
+
+var cols := 0
+var rows := 0
+var x0 := 0.0
+var z0 := 0.0
+var explored := PackedByteArray()
+var player: Node3D
+var markers: Callable = func() -> Array: return []   ## lista di {pos: Vector3, kind: "shrine"|"chest"|"chest_open"}
+
+var _json := ""
+var _keys: Callable = func() -> PackedStringArray: return PackedStringArray()
+var _solids: Array = []
+var _heights := PackedFloat32Array()
+var _validator: RefCounted
+var _b64_re := _make_b64_re()
+var _canvas: Control
+var _title: Label
+
+
+static func _make_b64_re() -> RegEx:
+	var r := RegEx.new()
+	r.compile("^[A-Za-z0-9+/]*={0,2}$")
+	return r
+
+
+## `level_json`: testo di levels/*.json; `level`: lo stesso, gia' letto; `keys`: chiamabile che ritorna le chiavi possedute.
+func setup(level_json: String, level: Dictionary, keys: Callable) -> void:
+	_json = level_json
+	_keys = keys
+	_solids = level.get("solids", [])
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for sd: Dictionary in _solids:
+		if str(sd.get("mat", "")) == "void":
+			continue
+		var a: Array = sd["min"]
+		var b: Array = sd["max"]
+		lo = Vector2(minf(lo.x, float(a[0])), minf(lo.y, float(a[2])))
+		hi = Vector2(maxf(hi.x, float(b[0])), maxf(hi.y, float(b[2])))
+	if lo.x == INF:
+		return
+	x0 = floorf(lo.x / CELL) * CELL
+	z0 = floorf(lo.y / CELL) * CELL
+	cols = int(ceilf((hi.x - x0) / CELL))
+	rows = int(ceilf((hi.y - z0) / CELL))
+	if cols * rows > MAX_CELLS or cols <= 0 or rows <= 0:
+		cols = 0
+		rows = 0
+		return
+	explored.resize(cols * rows)
+	explored.fill(0)
+	if ClassDB.class_exists("CartoLevel"):
+		_validator = ClassDB.instantiate("CartoLevel")
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # si apre a gioco in pausa, come il taccuino
+	layer = 11
+	_build_ui()
+	visible = false
+
+
+func _build_ui() -> void:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.06, 0.95)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	_title = Label.new()
+	_title.add_theme_font_size_override("font_size", 24)
+	_title.position = Vector2(24, 14)
+	root.add_child(_title)
+	_canvas = Control.new()
+	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.draw.connect(_draw_map)
+	root.add_child(_canvas)
+
+
+# ---------------------------------------------------------------------------
+# Esplorazione
+# ---------------------------------------------------------------------------
+
+func cell_index(pos: Vector3) -> int:
+	if cols == 0:
+		return -1
+	var ix := int(floorf((pos.x - x0) / CELL))
+	var iz := int(floorf((pos.z - z0) / CELL))
+	if ix < 0 or iz < 0 or ix >= cols or iz >= rows:
+		return -1
+	return iz * cols + ix
+
+
+## Scopre le celle attorno a `pos`. Ritorna true se ne ha scoperta qualcuna di nuova.
+func mark(pos: Vector3, radius: float = REVEAL) -> bool:
+	if cols == 0:
+		return false
+	var changed := false
+	var r := int(ceilf(radius / CELL))
+	var cx := int(floorf((pos.x - x0) / CELL))
+	var cz := int(floorf((pos.z - z0) / CELL))
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var ix := cx + dx
+			var iz := cz + dz
+			if ix < 0 or iz < 0 or ix >= cols or iz >= rows:
+				continue
+			var center := Vector2(x0 + (ix + 0.5) * CELL, z0 + (iz + 0.5) * CELL)
+			if center.distance_to(Vector2(pos.x, pos.z)) > radius:
+				continue
+			var i := iz * cols + ix
+			if explored[i] == 0:
+				explored[i] = 1
+				changed = true
+	return changed
+
+
+func explored_count() -> int:
+	var n := 0
+	for v in explored:
+		n += v
+	return n
+
+
+func clear() -> void:
+	explored.fill(0)
+
+
+## Celle esplorate come stringa base64 (un bit per cella).
+func serialize() -> String:
+	var bytes := PackedByteArray()
+	bytes.resize((explored.size() + 7) / 8)
+	for i in range(explored.size()):
+		if explored[i] != 0:
+			bytes[i >> 3] = bytes[i >> 3] | (1 << (i & 7))
+	return Marshalls.raw_to_base64(bytes)
+
+
+## Ripristina da `data`; qualunque cosa che non sia una stringa valida della lunghezza giusta si ignora.
+func deserialize(data: Variant) -> void:
+	if not (data is String) or cols == 0:
+		return
+	var s: String = data
+	# Solo base64 ben formato (altrimenti il decodificatore del motore stampa un errore): lunghezza multipla di 4, alfabeto, '=' in coda.
+	if s.length() > MAX_CELLS or s.length() % 4 != 0 or not _b64_re.search(s):
+		return
+	var bytes := Marshalls.base64_to_raw(s)
+	if bytes.size() != (explored.size() + 7) / 8:
+		return
+	for i in range(explored.size()):
+		explored[i] = 1 if (bytes[i >> 3] & (1 << (i & 7))) != 0 else 0
+
+
+# ---------------------------------------------------------------------------
+# Quote e disegno
+# ---------------------------------------------------------------------------
+
+func _compute_heights() -> void:
+	_heights.resize(cols * rows)
+	var pts := PackedVector2Array()
+	for i in range(cols * rows):
+		pts.append(Vector2(x0 + (i % cols + 0.5) * CELL, z0 + (i / cols + 0.5) * CELL))
+	if _validator != null:
+		_heights = _validator.heights(_json, PackedStringArray(_keys.call()), pts)
+		if _heights.size() == pts.size():
+			return
+		_heights.resize(pts.size())
+	# Ripiego senza estensione nativa: la scatola piu' alta sotto il punto (niente rampe, ponti o porte).
+	for i in range(pts.size()):
+		var best := NAN
+		for sd: Dictionary in _solids:
+			if not bool(sd.get("collide", true)):
+				continue
+			var a: Array = sd["min"]
+			var b: Array = sd["max"]
+			if pts[i].x >= float(a[0]) and pts[i].x <= float(b[0]) and pts[i].y >= float(a[2]) and pts[i].y <= float(b[2]):
+				best = float(b[1]) if is_nan(best) else maxf(best, float(b[1]))
+		_heights[i] = best
+
+
+func height_at(pos: Vector3) -> float:
+	var i := cell_index(pos)
+	if i == -1 or _heights.size() != cols * rows:
+		return NAN
+	return _heights[i]
+
+
+func percent() -> int:
+	var walkable := 0
+	var seen := 0
+	for i in range(_heights.size()):
+		if not is_nan(_heights[i]) and _heights[i] < 3.0:
+			walkable += 1
+			if explored[i] != 0:
+				seen += 1
+	return 0 if walkable == 0 else int(round(100.0 * seen / walkable))
+
+
+func _layout() -> Dictionary:
+	var vp := get_viewport().get_visible_rect().size
+	var px := minf((vp.y - 90.0) / maxf(rows, 1), (vp.x - 40.0) / maxf(cols, 1))
+	px = maxf(px, 2.0)
+	var size := Vector2(cols * px, rows * px)
+	return {"px": px, "origin": Vector2((vp.x - size.x) * 0.5, 64.0)}
+
+
+func _draw_map() -> void:
+	if cols == 0 or _heights.size() != cols * rows:
+		return
+	var lay := _layout()
+	var px: float = lay["px"]
+	var o: Vector2 = lay["origin"]
+	_canvas.draw_rect(Rect2(o - Vector2(4, 4), Vector2(cols * px + 8, rows * px + 8)), Color(0.07, 0.09, 0.13), true)
+	for i in range(cols * rows):
+		if explored[i] == 0 or is_nan(_heights[i]):
+			continue
+		var h := _heights[i]
+		var col: Color
+		if h >= 3.0:
+			col = Color(0.22, 0.25, 0.32)             # muri
+		elif h > 0.3:
+			col = Color(0.55, 0.62, 0.7).lerp(Color(0.8, 0.86, 0.92), clampf(h / 2.5, 0.0, 1.0))   # piu' in alto = piu' chiaro
+		else:
+			col = Color(0.36, 0.44, 0.52)             # pianura
+		var cell := Rect2(o + Vector2(i % cols, i / cols) * px, Vector2(px, px))
+		_canvas.draw_rect(cell, col, true)
+	for m: Dictionary in markers.call():
+		var pos: Vector3 = m["pos"]
+		var idx := cell_index(pos)
+		if idx == -1 or explored[idx] == 0:
+			continue
+		var c := o + Vector2((pos.x - x0) / CELL, (pos.z - z0) / CELL) * px
+		match str(m["kind"]):
+			"shrine":
+				_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -px * 1.1), c + Vector2(px * 0.8, 0), c + Vector2(0, px * 1.1), c + Vector2(-px * 0.8, 0)]), Color(0.4, 1.0, 0.9))
+			"chest":
+				_canvas.draw_rect(Rect2(c - Vector2(px * 0.5, px * 0.5), Vector2(px, px)), Color(1.0, 0.8, 0.35), true)
+			"chest_open":
+				_canvas.draw_rect(Rect2(c - Vector2(px * 0.5, px * 0.5), Vector2(px, px)), Color(0.45, 0.4, 0.3), false, 1.5)
+	if player != null:
+		var pp := player.global_position
+		var pc := o + Vector2((pp.x - x0) / CELL, (pp.z - z0) / CELL) * px
+		_canvas.draw_circle(pc, px * 1.0 + 1.0, Color(1, 1, 1))
+		_canvas.draw_circle(pc, px * 0.6 + 1.0, Color(0.2, 0.85, 1.0))
+
+
+# ---------------------------------------------------------------------------
+# Apertura
+# ---------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if event.is_action("toggle_map"):
+		if event.is_action_pressed("toggle_map") and not event.is_echo():
+			if visible:
+				close()
+			else:
+				open()
+		get_viewport().set_input_as_handled()
+	elif visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	if visible or get_tree().paused or cols == 0:
+		return   # gia' aperta, o il gioco e' in pausa per un altro menu
+	_compute_heights()
+	_title.text = "Mappa  ·  %d%% esplorato" % percent()
+	visible = true
+	get_tree().paused = true
+	Audio.play(&"page_open", null, -6.0)
+	_canvas.queue_redraw()
+	opened.emit()
+
+
+func close() -> void:
+	if not visible:
+		return
+	visible = false
+	get_tree().paused = false
+	Audio.play(&"page_close", null, -6.0)
+	closed.emit()

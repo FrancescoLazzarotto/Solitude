@@ -16,6 +16,7 @@ const BUTTONS := [
 	{"action": &"heal", "label": "Cura", "dx": 90.0, "dy": 275.0, "r": 38.0},
 	{"action": &"toggle_notebook", "label": "Taccuino", "dx": 80.0, "dy": -1.0, "r": 34.0},   # dy < 0: in alto
 	{"action": &"pause", "label": "Pausa", "dx": 170.0, "dy": -1.0, "r": 30.0},
+	{"action": &"toggle_map", "label": "Mappa", "dx": 255.0, "dy": -1.0, "r": 30.0},
 ]
 
 var stick_vector := Vector2.ZERO   ## stato corrente dello stick, lunghezza 0..1 (dopo la zona morta)
