@@ -33,7 +33,7 @@ func _initialize() -> void:
 	var env: Environment = main._env
 
 	print("=== ZONE ===")
-	for c: Array in [[Vector3(0, 0, 0), ""], [Vector3(8, 0, -14), ""], [Vector3(2, 0, -30), "hall"], [Vector3(20, 0, -32), "forge"], [Vector3(-20, 0, 0), "cistern"], [Vector3(0, 0, 15), "vault"]]:
+	for c: Array in [[Vector3(0, 0, 0), ""], [Vector3(8, 0, -14), ""], [Vector3(2, 0, -30), "hall"], [Vector3(20, 0, -32), "forge"], [Vector3(-20, 0, 0), "cistern"], [Vector3(0, 0, 15), "vault"], [Vector3(20, 0, 4), "serra"]]:
 		check("zone_at%s = '%s'" % [str(c[0]), c[1]], main.zone_at(c[0]) == c[1], main.zone_at(c[0]))
 
 	print("=== COLORI ===")

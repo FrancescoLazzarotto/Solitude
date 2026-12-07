@@ -12,6 +12,7 @@
     { "id": "forge",   "min": [10.5, -44.5], "max": [30.5, -25.5], "ambient": [0.78, 0.5, 0.38], "sun": [1.0, 0.72, 0.5],  "fog": [0.13, 0.05, 0.03] },
     { "id": "hall",    "min": [-6.5, -44.5], "max": [10.5, -20.0], "ambient": [0.5, 0.44, 0.72],  "sun": [0.88, 0.82, 1.0], "fog": [0.07, 0.05, 0.13] },
     { "id": "cistern", "min": [-28.5, -8.5], "max": [-10.5, 10.5], "ambient": [0.32, 0.58, 0.66], "sun": [0.7, 0.92, 1.0],  "fog": [0.02, 0.09, 0.11] },
+    { "id": "serra",   "min": [10.5, -4.5],   "max": [28.5, 10.5],  "ambient": [0.5, 0.74, 0.42],  "sun": [0.92, 1.0, 0.72], "fog": [0.03, 0.1, 0.04] },
     { "id": "vault",   "min": [-6.5, 10.5],  "max": [6.5, 22.5],   "ambient": [0.66, 0.58, 0.38], "sun": [1.0, 0.86, 0.55], "fog": [0.1, 0.08, 0.03] }
   ],
   "solids": [
@@ -37,7 +38,19 @@
     { "id": "wall_west_b",     "min": [-6.5, -5, -20.5], "max": [-6, 5, -8],        "mat": "wall" },
     { "id": "wall_north_w",    "min": [-6.5, -5, -20.5], "max": [6, 5, -20],        "mat": "wall" },
     { "id": "wall_north_e",    "min": [10, -5, -20.5],   "max": [10.5, 5, -20],     "mat": "wall" },
-    { "id": "wall_east",       "min": [10, -5, -20.5],   "max": [10.5, 0.9, 10.5],  "mat": "wall" },
+    { "id": "wall_east_a",     "min": [10, -5, -20.5],   "max": [10.5, 0.9, 2],     "mat": "wall" },
+    { "id": "wall_east_b",     "min": [10, -5, 6],       "max": [10.5, 0.9, 10.5],  "mat": "wall" },
+    { "id": "serra_floor",     "min": [10, -4, -4],      "max": [28, 0, 10],        "mat": "ground" },
+    { "id": "serra_wall_n",    "min": [10.5, -5, -4.5],  "max": [28.5, 5, -4],      "mat": "wall" },
+    { "id": "serra_wall_s",    "min": [10.5, -5, 10],    "max": [28.5, 0.9, 10.5],  "mat": "wall" },
+    { "id": "serra_wall_e",    "min": [28, -5, -4.5],    "max": [28.5, 0.9, 10.5],  "mat": "wall" },
+    { "id": "serra_dais",      "min": [24, -4, 3],       "max": [28, 0.4, 9],       "mat": "stone" },
+    { "id": "serra_bed_1",     "min": [14, 0, -1],       "max": [17, 0.6, 0.5],     "mat": "stone" },
+    { "id": "serra_bed_2",     "min": [14, 0, 6.5],      "max": [17, 0.6, 8],       "mat": "stone" },
+    { "id": "serra_bed_3",     "min": [19.5, 0, 1.5],    "max": [21, 0.6, 6],       "mat": "stone" },
+    { "id": "serra_pillar_1",  "min": [18.5, 0, -2.5],   "max": [19.5, 2.6, -1.5],  "mat": "stone" },
+    { "id": "serra_pillar_2",  "min": [22.5, 0, 8],      "max": [23.5, 2.6, 9],     "mat": "stone" },
+    { "id": "serra_inlay_a",   "min": [10.5, 0, 3.9],    "max": [24, 0.03, 4.1],    "mat": "inlay", "collide": false },
     { "id": "wall_south_w",    "min": [-10.5, -5, 10],   "max": [-2, 0.9, 10.5],    "mat": "wall" },
     { "id": "wall_south_e",    "min": [2, -5, 10],       "max": [10.5, 0.9, 10.5],  "mat": "wall" },
     { "id": "vault_sill",      "min": [-2, -4, 10],      "max": [2, 0, 10.5],         "mat": "ground" },
@@ -95,6 +108,7 @@
     { "id": "ramp_1", "start": [0, 0, -4],  "end": [0, 2, -8],  "width": 4.0, "mat": "stone" },
     { "id": "ramp_2", "start": [9, 0, -17], "end": [6, 2, -17], "width": 3.0, "mat": "stone" },
     { "id": "ramp_3", "start": [2, 0, -36], "end": [2, 2, -40], "width": 4.0, "mat": "stone" },
+    { "id": "ramp_6", "start": [22.6, 0, 6], "end": [24, 0.4, 6], "width": 3.0, "mat": "stone" },
     { "id": "ramp_4", "start": [-22.6, 0, 0], "end": [-24, 0.4, 0], "width": 3.0, "mat": "stone" },
     { "id": "ramp_5", "start": [0, 0, 15.0], "end": [0, 0.4, 16.5], "width": 3.0, "mat": "stone" }
   ],
@@ -132,6 +146,12 @@
       { "id": "ember",   "pos": [27.0, 0.0, -42.7], "yaw": 0, "radius": 2.0, "grants": "ember",
         "glow": [1.0, 0.5, 0.2], "style": "relic", "sfx": "item_get",
         "toast": "Hai trovato una BRACE VIVA.\nAncora calda, dopo tutto questo tempo. Il sigillo del sacrario ne riconoscera' il calore." },
+      { "id": "bloom",   "pos": [26.5, 0.4, 4.5], "yaw": 90, "radius": 2.0, "grants": null,
+        "glow": [0.7, 1.0, 0.5], "style": "relic", "sfx": "item_get", "bonus": { "max_hp": 1, "max_stamina": 20 },
+        "toast": "Un cuore che ha fatto i fiori: salute massima +1, stamina massima +20." },
+      { "id": "seedpod", "pos": [26.5, 0.4, 7.5], "yaw": 90, "radius": 2.0, "grants": null,
+        "glow": [0.4, 1.0, 0.8], "style": "relic", "sfx": "item_get", "bonus": { "max_flasks": 1, "max_stamina": 20 },
+        "toast": "Un baccello pieno di linfa: fiaschette massime +1, stamina massima +20." },
       { "id": "core",    "pos": [2.0, 2.0, -42.6],  "yaw": 0,  "radius": 2.0, "grants": "core",
         "glow": [0.5, 1.0, 0.9], "style": "relic", "sfx": "item_get", "ending": true,
         "toast": "Il NUCLEO del Cartografo.\nLa mappa non era un luogo: era una memoria.\nFine della prima parte." }
@@ -145,6 +165,8 @@
         "hint_text": "Il portale a sud è sigillato da tre segni.\nSono gli stessi della stele nel cortile." },
       { "id": "cistern", "min": [-10.6, 0, 2], "max": [-9.9, 2.6, 6], "opened_by": "sigil", "hint": [-8.6, 0, 4], "hint_radius": 2.2,
         "hint_text": "Un cancello nel muro ovest. Reca un sigillo rosa che non possiedi ancora." },
+      { "id": "serra", "min": [10, 0, 2], "max": [10.5, 2.6, 6], "opened_by": "ember", "hint": [8.6, 0, 4], "hint_radius": 2.2,
+        "hint_text": "Un cancello nel muro est, coperto di brina.\nSolo un calore antico potrebbe scioglierla." },
       { "id": "seal", "min": [-1, 0, -36.5], "max": [5, 2.6, -35.75], "opened_by": "ember", "hint": [2.0, 0, -34.4], "hint_radius": 2.0,
         "hint_text": "Un sigillo di metallo annerito chiude la rampa.\nSi e' spento da una fucina lontana: serve il suo calore." },
       { "id": "sanctum", "min": [0, 1.0, -40.4], "max": [4, 4.6, -39.6], "opened_by": "warden", "hint": [2.0, 0.4, -37.6], "hint_radius": 2.4,
@@ -177,6 +199,10 @@
         "text": "Qui si forgiavano le copie degli oggetti dell'archivio.\nIl fossato fu scavato perche' nessuna copia potesse uscire con la mappa addosso." },
       { "id": "forge2", "pos": [18.5, 0, -42.0], "radius": 1.8, "title": "Brace",
         "text": "L'ultimo fuoco fu lasciato acceso per chi sarebbe tornato.\nChi lo porta al sigillo dimostra di essere ancora qualcuno, non un'altra copia." },
+      { "id": "serra1", "pos": [13.0, 0, 3.0], "radius": 1.8, "title": "La serra",
+        "text": "Il giardino era l'unica parte della mappa che cresceva da sola.\nNessuno l'ha mai disegnata: per questo e' sopravvissuta." },
+      { "id": "serra2", "pos": [25.4, 0.4, 6.0], "radius": 1.8, "title": "Il giardiniere",
+        "text": "Il giardiniere non ha mai chiesto il permesso a nessuna mappa.\nPiantava dove la luce arrivava, e la luce arrivava dove piantava." },
       { "id": "sanctum", "pos": [7.0, 2.0, -42.2], "radius": 1.8, "title": "Ultima pagina",
         "text": "Il nucleo non contiene la mappa. Contiene chi la disegnava.\nSe stai leggendo questo, la tua memoria è già qui dentro." }
     ],
@@ -215,7 +241,12 @@
       { "pos": [24.5, 0.05, -42.0], "kind": "brute" },
       { "pos": [23.5, 0.05, -28.0], "kind": "skitter" },
       { "pos": [28.5, 0.05, -28.5], "kind": "skitter" },
-      { "pos": [-16.0, 0.05, -1.5], "kind": "skitter" }
+      { "pos": [-16.0, 0.05, -1.5], "kind": "skitter" },
+      { "pos": [15.5, 0.05, 2.5],   "kind": "skitter" },
+      { "pos": [20.5, 0.05, 8.0],   "kind": "skitter" },
+      { "pos": [17.5, 0.05, -2.5],  "kind": "sentinel" },
+      { "pos": [21.5, 0.05, 6.5],   "kind": "brute" },
+      { "pos": [25.5, 0.45, 6.0],   "kind": "guardian" }
     ]
   }
 }

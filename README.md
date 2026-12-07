@@ -10,7 +10,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 
 ## Il gioco in breve
 - **Quattro zone sul percorso principale** (cortile, altopiano e corridoio, archivio con il Custode, fonderia) piu'
-  due zone opzionali (la Cisterna, la camera dei tre segni) e un finale. Progressione a chiavi: lanterna, leva,
+  tre zone opzionali (la Cisterna, la camera dei tre segni, la Serra) e un finale. Progressione a chiavi: lanterna, leva,
   ingranaggio, brace, Custode... dimostrata dal validatore Rust (6 fasi).
 - **Cinque tipi di nemico** (guardiano, bruto, sentinella, scattante, Custode) con telegrafo e punti deboli.
 - **Enigma dei tre segni** (alla maniera della stele), pagine di lore da raccogliere, upgrade di cuori,

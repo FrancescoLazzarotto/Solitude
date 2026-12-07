@@ -35,6 +35,7 @@ func joy_axis(axis: JoyAxis, value: float) -> void:
 	ev.axis = axis
 	ev.axis_value = value
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()   # senza, con tanti passi di fisica per frame un tocco breve puo' perdersi: il test era instabile
 
 
 func joy_button(button: JoyButton, pressed: bool) -> void:
@@ -42,6 +43,7 @@ func joy_button(button: JoyButton, pressed: bool) -> void:
 	ev.button_index = button
 	ev.pressed = pressed
 	Input.parse_input_event(ev)
+	Input.flush_buffered_events()   # senza, con tanti passi di fisica per frame un tocco breve puo' perdersi: il test era instabile
 
 
 func reset_player() -> void:

@@ -674,18 +674,18 @@ mod tests {
     fn slice_json_parses_and_is_well_formed() {
         let l = slice();
         assert_eq!(l.name, "slice");
-        assert!(l.solids.len() > 15 && l.wedges.len() == 5);
+        assert!(l.solids.len() > 15 && l.wedges.len() == 6);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "core"]);
-        assert_eq!(l.props.enemies.len(), 22);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "core"]);
+        assert_eq!(l.props.enemies.len(), 27);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(
             kinds,
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian"]
         );
         assert_eq!(l.props.shrines.len(), 4);
-        assert_eq!(l.props.notes.len(), 11);
+        assert_eq!(l.props.notes.len(), 13);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -887,6 +887,28 @@ mod tests {
         // Il sigillo non e' raggiungibile prima dell'archivio.
         assert!(!can_reach(&l, &["lantern", "lever"], start, sigil.pos, sigil.radius));
         assert!(can_reach(&l, &["lantern", "cog"], start, sigil.pos, sigil.radius));
+    }
+
+    #[test]
+    fn the_greenhouse_is_sealed_until_the_ember_and_has_no_trap() {
+        let l = slice();
+        let a = analyze(&l);
+        assert_eq!(a.first_stage_with("gate_hint:serra"), Some(0), "il cancello di brina si vede dall'inizio");
+        for f in ["chest:bloom", "chest:seedpod", "note:serra1", "note:serra2", "enemy:22", "enemy:23", "enemy:24", "enemy:25", "enemy:26"] {
+            assert_eq!(a.first_stage_with(f), Some(4), "{f}: la serra si apre solo con la brace");
+        }
+        let start = l.props.player_start;
+        let bloom = l.props.chests.iter().find(|c| c.id == "bloom").unwrap();
+        let base = ["lantern", "lever", "cog", "sigil", "warden", "forge", "glyphs", "core"];
+        assert!(!can_reach(&l, &base, start, bloom.pos, bloom.radius), "senza la brace il cancello resta chiuso, anche con tutto il resto");
+        assert!(can_reach(&l, &["ember"], start, bloom.pos, bloom.radius), "la brace basta, dal cortile");
+        assert!(can_reach(&l, &["ember"], bloom.pos, start, 1.0), "dalla serra si torna al cortile");
+        let mut no_ramp = slice();
+        no_ramp.wedges.retain(|w| w.id != "ramp_6");
+        assert!(!can_reach(&no_ramp, &["ember"], start, bloom.pos, 0.6), "senza rampa la pedana della serra e' un muro");
+        let mut broken = slice();
+        broken.props.gates.retain(|g| g.id != "serra");
+        assert_eq!(analyze(&broken).first_stage_with("chest:bloom"), Some(0), "senza cancello la serra e' aperta dall'inizio");
     }
 
     #[test]

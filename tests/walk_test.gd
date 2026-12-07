@@ -307,6 +307,18 @@ func _initialize() -> void:
 		main.chest_its["edge"].interact()
 		check("apre la camera dei segni", main.chests_opened.has("edge"))
 
+	print("=== LA SERRA ===")
+	main.grant_key("ember", true)
+	await physics_frame
+	var bloom: Node3D = main.chest_its["bloom"]
+	if await walk_to("dalla camera dei segni alla serra, sulla pedana del fiore (cancello di brina sciolto)", bloom.global_position):
+		check("e' sulla pedana (0.4 m)", p.global_position.y > 0.3, str(p.global_position.y))
+		bloom.interact()
+		check("prende il cuore: un cuore in piu'", main.chests_opened.has("bloom") and p.max_hp >= 5)
+	if await walk_to("dal fiore al baccello", main.chest_its["seedpod"].global_position):
+		main.chest_its["seedpod"].interact()
+		check("prende il baccello", main.chests_opened.has("seedpod"))
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

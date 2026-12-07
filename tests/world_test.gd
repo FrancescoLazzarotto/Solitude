@@ -50,9 +50,9 @@ func _initialize() -> void:
 	print("=== STRUTTURA ===")
 	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
 	check("quattro santuari (cortile, sala, cisterna, fonderia)", main._shrines.size() == 4 and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
-	check("undici pagine di lore", main._notes.size() == 11)
-	check("nove forzieri (lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, nucleo)", main.chest_its.size() == 9)
-	check("cinque porte oltre al cancello-scorciatoia (archivio, cisterna, portale dei segni, sigillo, sacrario)", main._gates.size() == 6)
+	check("tredici pagine di lore", main._notes.size() == 13)
+	check("undici forzieri (lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, nucleo)", main.chest_its.size() == 11)
+	check("sei porte oltre al cancello-scorciatoia (archivio, cisterna, portale dei segni, sigillo, serra, sacrario)", main._gates.size() == 7)
 	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
 
 	print("=== PORTA DELL'ARCHIVIO ===")
