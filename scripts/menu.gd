@@ -7,6 +7,7 @@ signal start_requested(new_game: bool)
 const Paths := preload("res://scripts/paths.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
+const TitleBackdrop := preload("res://scripts/title_backdrop.gd")
 const GAME_PATH := "res://scenes/main.tscn"
 
 var _continue: Button
@@ -33,9 +34,8 @@ func has_save() -> bool:
 
 func _build_ui() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.03, 0.04, 0.07)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := TitleBackdrop.new()
+	bg.reduced = Paths.is_test()   # nei test niente animazione
 	add_child(bg)
 
 	var center := CenterContainer.new()

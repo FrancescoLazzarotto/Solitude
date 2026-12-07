@@ -66,6 +66,27 @@ func _initialize() -> void:
 	m = await open_menu()
 	check("un file rotto vale 'nessun salvataggio': niente 'Continua'", not m._continue.visible)
 	m.queue_free()
+
+	print("=== SFONDO ===")
+	var Bd := load("res://scripts/title_backdrop.gd")
+	m = await open_menu()
+	var bd: Control = null
+	for c in m.get_children():
+		if c.get_script() == Bd:
+			bd = c
+	check("il menu ha lo sfondo animato (fermo nei test)", bd != null and bd.reduced)
+	var inside := true
+	var moved := false
+	for mote: Dictionary in bd._motes:
+		for t in [0.0, 13.7, 500.0, 99999.0]:
+			var q: Vector2 = Bd.mote_pos(mote, t)
+			if q.y < 0.0 or q.y >= 1.0 or q.x < -0.05 or q.x > 1.05 or not is_finite(q.x):
+				inside = false
+		if Bd.mote_pos(mote, 0.0).distance_to(Bd.mote_pos(mote, 20.0)) > 0.01:
+			moved = true
+	check("le particelle restano nello schermo per sempre e si muovono", inside and moved and bd._motes.size() == Bd.MOTES)
+	m.queue_free()
+	await phys(2)
 	SaveGame.delete()
 
 	print("=== RIEPILOGO ===")
