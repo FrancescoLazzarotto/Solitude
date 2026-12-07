@@ -8,6 +8,8 @@ signal hit_landed
 
 enum State { MOVE, ATTACK, ROLL, HURT, DEAD, DRINK }
 
+const Settings := preload("res://scripts/settings.gd")
+
 # ---------------------------------------------------------------------------
 # VALORI DI "FEELING": cambiali per modificare la sensazione di gioco.
 # ---------------------------------------------------------------------------
@@ -387,6 +389,8 @@ func is_dead() -> bool:
 func take_damage(amount: int, from_pos: Vector3) -> bool:
 	if state == State.DEAD or is_invulnerable():
 		return false
+	if bool(Settings.get_value("assist")):
+		amount = mini(amount, 1)   # modalita' assistita: nessun colpo toglie piu' di un cuore
 	hp = maxi(0, hp - amount)
 	var away := global_position - from_pos
 	away.y = 0.0

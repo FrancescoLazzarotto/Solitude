@@ -48,7 +48,7 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 
 ## Controlli
 WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - Q: fiaschetta di cura - E: interagisci -
-Tab: taccuino - M: mappa - Esc: pausa e opzioni. Gamepad mappato (A, X, B, RB, Y, Back, Start; non ancora
+Tab: taccuino - M: mappa - Esc: pausa e opzioni (volumi, schermo intero, modalita' assistita: i colpi tolgono al massimo 1 cuore). Gamepad mappato (A, X, B, RB, Y, Back, Start; non ancora
 provato con un pad vero). Su mobile (o con `-- --carto-touch`) compaiono lo stick virtuale e i pulsanti a schermo.
 
 Il gioco salva da solo (santuari, forzieri, chiavi, pagine, mappa) in `user://save.json`; le opzioni stanno in

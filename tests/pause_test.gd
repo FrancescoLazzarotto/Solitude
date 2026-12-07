@@ -35,8 +35,8 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var d := Settings.load_settings()
 	check("senza file: predefiniti", d == Settings.DEFAULTS, str(d))
-	var bad := Settings.sanitize({"master": 5.0, "music": -2, "sfx": "forte", "fullscreen": "si"})
-	check("valori fuori scala o di tipo sbagliato vengono ricondotti", bad["master"] == 1.0 and bad["music"] == 0.0 and bad["sfx"] == 1.0 and bad["fullscreen"] == false, str(bad))
+	var bad := Settings.sanitize({"master": 5.0, "music": -2, "sfx": "forte", "fullscreen": "si", "assist": 3})
+	check("valori fuori scala o di tipo sbagliato vengono ricondotti", bad["master"] == 1.0 and bad["music"] == 0.0 and bad["sfx"] == 1.0 and bad["fullscreen"] == false and bad["assist"] == false, str(bad))
 	check("NaN e infinito ignorati", Settings.sanitize({"master": NAN, "music": INF})["master"] == 1.0 and Settings.sanitize({"music": INF})["music"] == 1.0)
 	check("un non-dizionario da' i predefiniti", Settings.sanitize([1, 2]) == Settings.DEFAULTS and Settings.sanitize(null) == Settings.DEFAULTS)
 	Settings.set_value("music", 0.4)
@@ -75,6 +75,10 @@ func _initialize() -> void:
 	check("il cursore aggiorna le impostazioni", is_equal_approx(float(Settings.get_value("sfx")), 0.35))
 	panel.fullscreen.button_pressed = true
 	check("e lo schermo intero", Settings.get_value("fullscreen") == true)
+	check("la modalita' assistita e' spenta di default", panel.assist != null and not panel.assist.button_pressed and Settings.get_value("assist") == false)
+	panel.assist.button_pressed = true
+	check("e si accende dal pannello", Settings.get_value("assist") == true)
+	panel.assist.button_pressed = false
 	panel.back.pressed.emit()
 	check("Indietro salva e chiude", closed_flag[0] and FileAccess.file_exists(path))
 	Settings.current = {}
@@ -135,6 +139,25 @@ func _initialize() -> void:
 	p.state = p.State.DEAD
 	pm._unhandled_input(key(KEY_ESCAPE))
 	check("da morti la pausa non si apre", not pm.is_open())
+	print("=== MODALITA' ASSISTITA ===")
+	p.state = p.State.MOVE
+	p._invuln_time = 0.0
+	p.hp = p.max_hp
+	p.take_damage(2, p.global_position + Vector3(1, 0, 0))
+	check("senza assistenza un colpo da 2 toglie 2 cuori", p.hp == p.max_hp - 2, str(p.hp))
+	Settings.set_value("assist", true)
+	p.state = p.State.MOVE
+	p._invuln_time = 0.0
+	p.hp = p.max_hp
+	p.take_damage(2, p.global_position + Vector3(1, 0, 0))
+	check("con l'assistenza lo stesso colpo ne toglie 1", p.hp == p.max_hp - 1, str(p.hp))
+	p.state = p.State.MOVE
+	p._invuln_time = 0.0
+	p.hp = 1
+	p.take_damage(1, p.global_position + Vector3(1, 0, 0))
+	check("l'assistenza non rende immortali: l'ultimo cuore si perde", p.hp == 0)
+	Settings.set_value("assist", false)
+
 	main.queue_free()
 	await process_frame
 

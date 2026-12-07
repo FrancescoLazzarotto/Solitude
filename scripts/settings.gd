@@ -1,11 +1,11 @@
 extends RefCounted
-## Opzioni del giocatore (user://settings.json): volumi (generale, musica, effetti) e schermo intero.
+## Opzioni del giocatore (user://settings.json): volumi (generale, musica, effetti), schermo intero e modalita' assistita.
 ## Valori ostili o di tipo sbagliato vengono ricondotti a valori sensati; un file illeggibile significa "predefiniti".
 ## Nei test (--carto-test) il file sta in user://test/, come gli altri.
 
 const Paths := preload("res://scripts/paths.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "assist": false}
 const VOLUME_KEYS := ["master", "music", "sfx"]
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
 
@@ -27,6 +27,8 @@ static func sanitize(d: Variant) -> Dictionary:
 			out[k] = clampf(float(v), 0.0, 1.0)
 	var fs: Variant = (d as Dictionary).get("fullscreen", false)
 	out["fullscreen"] = fs if fs is bool else false
+	var asv: Variant = (d as Dictionary).get("assist", false)
+	out["assist"] = asv if asv is bool else false
 	return out
 
 

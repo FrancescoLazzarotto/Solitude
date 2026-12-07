@@ -14,6 +14,7 @@ const ROWS := [
 
 var sliders: Dictionary = {}
 var fullscreen: CheckButton
+var assist: CheckButton
 var back: Button
 var _labels: Dictionary = {}
 
@@ -55,6 +56,11 @@ func _ready() -> void:
 	fullscreen.button_pressed = bool(Settings.get_value("fullscreen"))
 	fullscreen.toggled.connect(func(on: bool) -> void: Settings.set_value("fullscreen", on))
 	add_child(fullscreen)
+	assist = CheckButton.new()
+	assist.text = "Modalità assistita (ogni colpo toglie al massimo 1 cuore)"
+	assist.button_pressed = bool(Settings.get_value("assist"))
+	assist.toggled.connect(func(on: bool) -> void: Settings.set_value("assist", on))
+	add_child(assist)
 	back = Button.new()
 	back.text = "Indietro"
 	back.custom_minimum_size = Vector2(0, 44)
