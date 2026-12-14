@@ -674,18 +674,18 @@ mod tests {
     fn slice_json_parses_and_is_well_formed() {
         let l = slice();
         assert_eq!(l.name, "slice");
-        assert!(l.solids.len() > 15 && l.wedges.len() == 6);
+        assert!(l.solids.len() > 15 && l.wedges.len() == 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "core"]);
-        assert_eq!(l.props.enemies.len(), 27);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "core"]);
+        assert_eq!(l.props.enemies.len(), 35);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(
             kinds,
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter"]
         );
-        assert_eq!(l.props.shrines.len(), 4);
-        assert_eq!(l.props.notes.len(), 13);
+        assert_eq!(l.props.shrines.len(), 5);
+        assert_eq!(l.props.notes.len(), 15);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -741,7 +741,7 @@ mod tests {
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
         assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge"]));
         assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs"]));   // brace e tre segni arrivano nella fase 3
-        assert_eq!(a.stages[5].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "core"]));
+        assert_eq!(a.stages[5].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core"]));
     }
 
     #[test]
@@ -909,6 +909,31 @@ mod tests {
         let mut broken = slice();
         broken.props.gates.retain(|g| g.id != "serra");
         assert_eq!(analyze(&broken).first_stage_with("chest:bloom"), Some(0), "senza cancello la serra e' aperta dall'inizio");
+    }
+
+    #[test]
+    fn the_observatory_needs_the_lens_from_the_greenhouse_and_the_sigil_for_the_cistern() {
+        let l = slice();
+        let a = analyze(&l);
+        assert_eq!(a.first_stage_with("chest:lens"), Some(4), "la lente sta nella serra: serve la brace");
+        assert_eq!(a.first_stage_with("gate_hint:obs"), Some(3), "il cancello sta nella cisterna: serve il sigillo per vederlo");
+        for f in ["shrine:obs", "chest:star", "note:obs1", "note:obs2", "enemy:27", "enemy:30", "enemy:34"] {
+            assert_eq!(a.first_stage_with(f), Some(5), "{f}: l'osservatorio si apre solo con la lente");
+        }
+        let start = l.props.player_start;
+        let star = l.props.chests.iter().find(|c| c.id == "star").unwrap();
+        let obs = l.props.shrines.iter().find(|s| s.id == "obs").unwrap();
+        let base = ["lantern", "lever", "cog", "sigil", "warden", "forge", "glyphs", "ember", "core"];
+        assert!(!can_reach(&l, &base, start, star.pos, star.radius), "senza la lente il cancello resta chiuso, anche con tutto il resto");
+        assert!(!can_reach(&l, &["lens"], start, star.pos, star.radius), "senza il sigillo non si arriva neanche al cancello");
+        assert!(can_reach(&l, &["sigil", "lens"], start, star.pos, star.radius), "sigillo e lente bastano, dal cortile");
+        assert!(can_reach(&l, &["sigil", "lens"], obs.spawn, start, 1.0), "dall'osservatorio si torna al cortile");
+        let mut no_ramp = slice();
+        no_ramp.wedges.retain(|w| w.id != "ramp_7");
+        assert!(!can_reach(&no_ramp, &["sigil", "lens"], start, star.pos, 0.6), "senza rampa la pedana dell'osservatorio e' un muro");
+        let mut broken = slice();
+        broken.props.gates.retain(|g| g.id != "obs");
+        assert_eq!(analyze(&broken).first_stage_with("chest:star"), Some(3), "senza cancello l'osservatorio e' aperto con la cisterna");
     }
 
     #[test]
@@ -1106,7 +1131,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "core"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));

@@ -87,9 +87,12 @@ func _initialize() -> void:
 	main.grant_key("ember", true)
 	await phys(10)
 	await _compare("con la brace (sigillo della rampa aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember"]), avoid)
+	main.grant_key("lens", true)
+	await phys(10)
+	await _compare("con la lente (cancello dell'osservatorio aperto)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "lens"]), avoid)
 	main.grant_key("warden", true)
 	await phys(10)
-	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "warden"]), avoid)
+	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "lens", "warden"]), avoid)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
@@ -112,7 +115,7 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 		if not near:
 			points.append(pt)
 	# Punti mirati: le porte (poche celle: a caso non le colpirebbe quasi mai) e la cima della rampa del sacrario.
-	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5), Rect2(-2.0, -37.5, 8.0, 2.0), Rect2(9.0, -34.5, 8.0, 6.0), Rect2(20.0, -41.0, 6.0, 4.0), Rect2(9.0, 1.0, 3.0, 6.0), Rect2(22.0, 2.0, 6.0, 8.0)]:
+	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5), Rect2(-2.0, -37.5, 8.0, 2.0), Rect2(9.0, -34.5, 8.0, 6.0), Rect2(20.0, -41.0, 6.0, 4.0), Rect2(9.0, 1.0, 3.0, 6.0), Rect2(22.0, 2.0, 6.0, 8.0), Rect2(-21.0, -15.0, 6.0, 8.0), Rect2(-22.0, -28.0, 8.0, 8.0)]:
 		var zx := zone.position.x + CELL * 0.5
 		while zx < zone.end.x:
 			var zz := zone.position.y + CELL * 0.5

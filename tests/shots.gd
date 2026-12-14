@@ -37,6 +37,9 @@ func _initialize() -> void:
 		["20_cancello_serra", Vector3(7.0, 0.05, 4.0), []],
 		["21_serra_ingresso", Vector3(13.0, 0.05, 4.0), ["ember"]],
 		["22_serra_pedana", Vector3(22.0, 0.05, 6.0), ["ember"]],
+		["23_cancello_osservatorio", Vector3(-18.0, 0.05, -5.0), ["sigil"]],
+		["24_osservatorio_ingresso", Vector3(-18.0, 0.05, -16.5), ["sigil", "lens"]],
+		["25_osservatorio_pedana", Vector3(-18.0, 0.05, -19.5), ["sigil", "lens"]],
 	]
 	for s: Array in spots:
 		for k: String in s[2]:

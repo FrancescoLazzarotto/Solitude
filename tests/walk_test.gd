@@ -318,6 +318,16 @@ func _initialize() -> void:
 	if await walk_to("dal fiore al baccello", main.chest_its["seedpod"].global_position):
 		main.chest_its["seedpod"].interact()
 		check("prende il baccello", main.chests_opened.has("seedpod"))
+	if await walk_to("dal baccello alla lente (angolo nord-est della serra)", main.chest_its["lens"].global_position):
+		main.chest_its["lens"].interact()
+		check("prende la lente", main.keys.has("lens"))
+
+	print("=== L'OSSERVATORIO ===")
+	var star: Node3D = main.chest_its["star"]
+	if await walk_to("dalla serra alla stella (cisterna, cancello nord, osservatorio, pedana)", star.global_position):
+		check("e' sulla pedana (0.4 m)", p.global_position.y > 0.3, str(p.global_position.y))
+		star.interact()
+		check("prende la stella", main.chests_opened.has("star"))
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
