@@ -42,6 +42,10 @@ var deaths := 0
 var tips := TipsScript.new()
 var decor_nodes: Array[MultiMeshInstance3D] = []
 var _tips_t := 0.0
+var _zone_shown := ""        # ultima stanza annunciata
+var _zone_pending := ""      # stanza in cui si e' appena entrati (si annuncia se si resta un attimo)
+var _zone_pending_t := 0.0
+var _zone_outside_t := 0.0   # da quanto si e' fuori da ogni stanza (dopo un po' si puo' riannunciare la stessa)
 var play_time := 0.0   # secondi di gioco (a gioco fermo non conta)
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -712,6 +716,42 @@ func zone_at(pos: Vector3) -> String:
 	return ""
 
 
+## Nome da mostrare entrando in una stanza ("" = il cortile e i corridoi: nessun titolo).
+static func zone_title(id: String) -> String:
+	match id:
+		"hall": return "L'Archivio"
+		"forge": return "La Fucina"
+		"cistern": return "La Cisterna"
+		"vault": return "La Camera dei Segni"
+		"serra": return "La Serra"
+		"obs": return "L'Osservatorio"
+	return ""
+
+
+## Annuncia la stanza in cui si entra: serve un attimo di permanenza (niente titoli se si sfiora un bordo)
+## e la stessa stanza non si ripete finche' non si e' stati fuori per qualche secondo.
+func _update_zone_title(delta: float) -> void:
+	var id := zone_at(player.global_position)
+	if zone_title(id) == "":
+		_zone_outside_t += delta
+		_zone_pending = ""
+		if _zone_outside_t > 4.0:
+			_zone_shown = ""
+		return
+	_zone_outside_t = 0.0
+	if id == _zone_shown:
+		_zone_pending = ""
+		return
+	if id != _zone_pending:
+		_zone_pending = id
+		_zone_pending_t = 0.0
+	_zone_pending_t += delta
+	if _zone_pending_t >= 0.7:
+		_zone_shown = id
+		_zone_pending = ""
+		hud.show_zone(zone_title(id))
+
+
 ## Luce e nebbia cambiano dolcemente da una zona all'altra (ogni stanza ha un suo colore: ricordare dove si e').
 func _update_tint(delta: float, instant := false) -> void:
 	if _env == null:
@@ -801,6 +841,8 @@ func _process(delta: float) -> void:
 	_update_tint(delta)
 	if not ending_reached:
 		play_time += delta
+	if not ending_reached and not _dying:
+		_update_zone_title(delta)
 	_tips_t -= delta
 	if _tips_t <= 0.0 and not ending_reached and not _dying:
 		_tips_t = 0.5

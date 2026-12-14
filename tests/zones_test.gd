@@ -60,6 +60,38 @@ func _initialize() -> void:
 	check("dopo qualche secondo e' arrivata", near(env.ambient_light_color, forge_amb))
 	check("anche la luce del sole si e' scaldata", main._sun.light_color.g < 0.8)
 
+	print("=== TITOLO DELLA STANZA ===")
+	var Main = load("res://scripts/main.gd")
+	check("ogni stanza dei dati ha un nome da mostrare", ["hall", "forge", "cistern", "vault", "serra", "obs"].all(func(z): return Main.zone_title(z) != ""))
+	check("il cortile e i corridoi non hanno titolo", Main.zone_title("") == "")
+	var hud = main.hud
+	p.teleport_to(Vector3(0, 0.05, 0))
+	main._zone_shown = ""
+	main._zone_outside_t = 0.0
+	hud._zone.modulate.a = 0.0
+	for i in range(60):
+		main._update_zone_title(0.016)
+	check("restare nel cortile non mostra nulla", hud._zone.text == "" or hud._zone.modulate.a == 0.0)
+	p.global_position = Vector3(20, 0.05, -32)
+	for i in range(20):
+		main._update_zone_title(0.016)
+	check("sfiorare una stanza per un attimo non fa comparire il titolo", main._zone_shown == "")
+	for i in range(40):
+		main._update_zone_title(0.016)
+	check("restando, compare il titolo della fonderia", main._zone_shown == "forge" and hud._zone.text == "La Fucina")
+	hud._zone.text = "-"
+	for i in range(200):
+		main._update_zone_title(0.016)
+	check("restare nella stessa stanza non lo ripete", hud._zone.text == "-")
+	p.global_position = Vector3(0, 0.05, 0)
+	for i in range(300):
+		main._update_zone_title(0.016)
+	check("dopo qualche secondo fuori dalle stanze si puo' riannunciare", main._zone_shown == "")
+	p.global_position = Vector3(-20, 0.05, 0)
+	for i in range(60):
+		main._update_zone_title(0.016)
+	check("e entrando in un'altra stanza cambia il titolo", hud._zone.text == "La Cisterna")
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

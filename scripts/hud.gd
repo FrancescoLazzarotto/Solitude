@@ -15,6 +15,8 @@ var _toast: Label
 var _toast_until_ms := 0
 var _fade: ColorRect
 var _toast_tween: Tween
+var _zone: Label
+var _zone_tween: Tween
 var _max_hearts := 0
 var _flasks: HBoxContainer
 var _max_flasks := 0
@@ -85,6 +87,21 @@ func _ready() -> void:
 	_toast.add_theme_constant_override("outline_size", 8)
 	_toast.modulate.a = 0.0
 	add_child(_toast)
+
+	# Titolo della stanza: grande, trasparente, compare e svanisce da solo (non e' un messaggio da leggere).
+	_zone = Label.new()
+	_zone.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zone.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_zone.offset_left = -300.0
+	_zone.offset_right = 300.0
+	_zone.offset_top = 196.0
+	_zone.offset_bottom = 250.0
+	_zone.add_theme_font_size_override("font_size", 34)
+	_zone.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_zone.add_theme_constant_override("outline_size", 10)
+	_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zone.modulate.a = 0.0
+	add_child(_zone)
 
 	# Barra del boss: in alto al centro, nascosta finche' non serve.
 	_boss_root = Control.new()
@@ -208,6 +225,18 @@ func set_prompt(text: String) -> void:
 ## Vero finche' un messaggio e' ancora a schermo (serve ai suggerimenti, che non devono coprirne un altro).
 func toast_active() -> bool:
 	return Time.get_ticks_msec() < _toast_until_ms
+
+
+## Titolo di una stanza: sale piano, resta un po', svanisce. Un nuovo titolo sostituisce il precedente.
+func show_zone(title: String) -> void:
+	_zone.text = title
+	if _zone_tween != null and _zone_tween.is_valid():
+		_zone_tween.kill()
+	_zone.modulate.a = 0.0
+	_zone_tween = create_tween()
+	_zone_tween.tween_property(_zone, "modulate:a", 0.9, 0.7)
+	_zone_tween.tween_interval(2.0)
+	_zone_tween.tween_property(_zone, "modulate:a", 0.0, 1.2)
 
 
 func toast(text: String, duration := 4.0) -> void:
