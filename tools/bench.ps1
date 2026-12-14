@@ -1,12 +1,12 @@
 # Benchmark: N giri (default 3) di tests/bench.gd, riporta la MEDIANA (il PC e' rumoroso).
-param([int]$Runs = 3)
+param([int]$Runs = 3, [string[]]$Extra = @())
 . "$PSScriptRoot\common.ps1"
 $ErrorActionPreference = 'Continue'
 
 $godot = Get-GodotExe -Console
 $avg = @(); $low = @(); $dc = @(); $worst = @()
 for ($i = 1; $i -le $Runs; $i++) {
-    $out = & $godot --path $script:Root --resolution 1280x720 --script (Join-Path $script:Root 'tests\bench.gd') -- --carto-test 2>&1 | ForEach-Object { "$_" }
+    $out = & $godot --path $script:Root --resolution 1280x720 --script (Join-Path $script:Root 'tests\bench.gd') -- --carto-test @Extra 2>&1 | ForEach-Object { "$_" }
     $l = $out | Where-Object { $_ -match '^BENCH frames' } | Select-Object -First 1
     $d = $out | Where-Object { $_ -match '^BENCH draw_calls' } | Select-Object -First 1
     if (-not $l) { Write-Host "giro $i fallito:"; $out | Select-Object -Last 8; continue }

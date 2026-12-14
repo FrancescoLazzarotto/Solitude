@@ -181,7 +181,8 @@ func _build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.8
-	env.adjustment_enabled = true   # correzione colore leggera: piu' carattere senza cambiare le tinte delle zone
+	env.adjustment_enabled = not OS.get_cmdline_user_args().has("--carto-nopost")   # (--carto-nopost: per misurare il costo dei post-effetti)
+	# correzione colore leggera: piu' carattere senza cambiare le tinte delle zone
 	env.adjustment_contrast = 1.07
 	env.adjustment_saturation = 1.12
 	env.fog_enabled = true
@@ -243,7 +244,8 @@ func _build_props() -> void:
 	_build_glyphs()
 	_build_bridges()
 	_build_notes()
-	decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
+	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)
+		decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
 
 
 func _build_shrines() -> void:
@@ -734,10 +736,11 @@ func _snap_camera() -> void:
 
 
 func _build_ui() -> void:
-	var vignette := CanvasLayer.new()
-	vignette.set_script(preload("res://scripts/vignette.gd"))
-	vignette.name = "Vignette"
-	add_child(vignette)
+	if not OS.get_cmdline_user_args().has("--carto-nopost"):
+		var vignette := CanvasLayer.new()
+		vignette.set_script(preload("res://scripts/vignette.gd"))
+		vignette.name = "Vignette"
+		add_child(vignette)
 	hud = CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
