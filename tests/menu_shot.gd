@@ -14,4 +14,9 @@ func _initialize() -> void:
 	for i in range(20):
 		await process_frame
 	root.get_texture().get_image().save_png(out + "/menu_opzioni.png")
+	m._options._show_controls(true)   # e quello dei comandi
+	m._options._start_capture("roll")
+	for i in range(10):
+		await process_frame
+	root.get_texture().get_image().save_png(out + "/menu_comandi.png")
 	quit(0)

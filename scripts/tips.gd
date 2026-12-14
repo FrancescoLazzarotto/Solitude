@@ -2,6 +2,8 @@ extends RefCounted
 ## Suggerimenti discreti, mostrati una volta sola nel momento in cui servono (niente tutorial a muro di testo).
 ## Non interrompono un messaggio gia' in corso; quelli visti si salvano nel file di salvataggio.
 
+const Bindings := preload("res://scripts/bindings.gd")
+
 const TIPS := {
 	"dodge": {"text": "Un nemico si sta caricando: rotola di lato ({roll}) prima che colpisca.\nIl rotolo ti rende invulnerabile per un attimo.", "secs": 5.0},
 	"armor": {"text": "Il bruto ha la corazza: i tuoi colpi non lo fermano mentre carica.\nSchiva, poi colpiscilo quando recupera.", "secs": 5.5},
@@ -15,6 +17,9 @@ const LABELS := {
 	"pad": {"roll": "B", "heal": "RB", "map": "Back", "notebook": "Y"},
 	"touch": {"roll": "il pulsante di rotolo", "heal": "il pulsante della fiaschetta", "map": "il pulsante della mappa", "notebook": "Il pulsante del taccuino"},
 }
+
+## Azione di gioco dietro ogni nome (per leggere i tasti scelti dal giocatore).
+const ACTION_OF := {"roll": "roll", "heal": "heal", "map": "toggle_map", "notebook": "toggle_notebook"}
 
 ## "kb" | "pad" | "touch": l'ultimo dispositivo usato (su mobile sempre touch).
 var device := "kb"
@@ -35,7 +40,12 @@ func text_for(id: String) -> String:
 	var t: String = str(TIPS[id]["text"])
 	var labels: Dictionary = LABELS[device]
 	for k: String in labels.keys():
-		t = t.replace("{" + k + "}", str(labels[k]))
+		var shown: String = str(labels[k])
+		if device == "kb" and ACTION_OF.has(k):
+			var live := Bindings.current_label(str(ACTION_OF[k]))   # i tasti scelti dal giocatore
+			if live != "":
+				shown = live
+		t = t.replace("{" + k + "}", shown)
 	return t
 
 var seen: Array[String] = []

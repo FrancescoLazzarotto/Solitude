@@ -4,8 +4,9 @@ extends RefCounted
 ## Nei test (--carto-test) il file sta in user://test/, come gli altri.
 
 const Paths := preload("res://scripts/paths.gd")
+const Bindings := preload("res://scripts/bindings.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "bindings": {}}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 const VOLUME_KEYS := ["master", "music", "sfx"]
@@ -30,6 +31,7 @@ static func sanitize(d: Variant) -> Dictionary:
 			out[k] = clampf(float(v), 0.0, 1.0)
 	var fs: Variant = (d as Dictionary).get("fullscreen", false)
 	out["fullscreen"] = fs if fs is bool else false
+	out["bindings"] = Bindings.sanitize((d as Dictionary).get("bindings", {}))
 	var vg: Variant = (d as Dictionary).get("vignette", true)
 	out["vignette"] = vg if vg is bool else true
 	var diff: Variant = (d as Dictionary).get("difficulty", null)
@@ -111,6 +113,7 @@ static func apply() -> void:
 		var idx := AudioServer.get_bus_index(BUS_OF[k])
 		if idx != -1:
 			AudioServer.set_bus_volume_db(idx, to_db(float(current[k])))
+	Bindings.apply(current["bindings"])
 	if not Paths.is_test() and DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(current["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:

@@ -26,7 +26,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 ```powershell
 .\tools\build.ps1                    # compila l'estensione nativa (profilo "fast") e copia la DLL in bin/
 .\tools\build.ps1 -Profile release   # con LTO
-.\tools\test.ps1                     # cargo test + 19 suite headless di Godot + controllo salvataggi (~3 min)
+.\tools\test.ps1                     # cargo test + 20 suite headless di Godot + controllo salvataggi (~3 min)
 .\tools\test.ps1 -SkipNative         # solo Godot (se il Rust non e' cambiato)
 .\tools\bench.ps1                    # benchmark (mediana su 3 giri)
 .\tools\export.ps1                   # esporta la versione Windows in build\ (servono i template di Godot)
@@ -49,7 +49,7 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 
 ## Controlli
 WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - Q: fiaschetta di cura - E: interagisci -
-Tab: taccuino - M: mappa - Esc: pausa e opzioni (volumi, scuotimento camera, schermo intero, vignettatura, difficolta': Facile / Normale / Difficile). Gamepad mappato (A, X, B, RB, Y, Back, Start; non ancora
+Tab: taccuino - M: mappa - Esc: pausa e opzioni (volumi, scuotimento camera, comandi, schermo intero, vignettatura, difficolta': Facile / Normale / Difficile). Gamepad mappato (A, X, B, RB, Y, Back, Start; non ancora
 provato con un pad vero). Su mobile (o con `-- --carto-touch`) compaiono lo stick virtuale e i pulsanti a schermo.
 
 Il gioco salva da solo (santuari, forzieri, chiavi, pagine, mappa) in `user://save.json`; le opzioni stanno in

@@ -16,6 +16,8 @@ const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 const MapViewScript := preload("res://scripts/map_view.gd")
 const TipsScript := preload("res://scripts/tips.gd")
 const DecorScript := preload("res://scripts/decor.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Bindings := preload("res://scripts/bindings.gd")
 
 const BATCH_CELL := 32.0
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
@@ -140,6 +142,7 @@ func _setup_input() -> void:
 	_add_action(&"toggle_notebook", [KEY_TAB], [JOY_BUTTON_Y], [])
 	_add_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START], [])
 	_add_action(&"toggle_map", [KEY_M], [JOY_BUTTON_BACK], [])
+	Bindings.apply(Settings.get_value("bindings"))   # tasti scelti dal giocatore (Opzioni > Comandi)
 
 
 func _add_action(action: StringName, keys: Array, buttons: Array, axes: Array, mouse: Array = []) -> void:

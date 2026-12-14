@@ -1,6 +1,9 @@
 extends CanvasLayer
 ## Interfaccia di gioco: cuori, stamina, suggerimenti, messaggi e dissolvenza.
 
+const Settings := preload("res://scripts/settings.gd")
+const Bindings := preload("res://scripts/bindings.gd")
+
 const HEART_SIZE := 22.0
 const STAMINA_PER_POINT := 2.2   ## pixel per punto di stamina massima
 
@@ -16,6 +19,7 @@ var _max_hearts := 0
 var _flasks: HBoxContainer
 var _max_flasks := 0
 var _help: Label
+var _help_sig := ""
 var _boss_root: Control
 var _boss_fill: ColorRect
 var _boss_label: Label
@@ -48,7 +52,7 @@ func _ready() -> void:
 
 	var help := Label.new()
 	_help = help
-	help.text = "WASD muovi  ·  J / click attacca  ·  Spazio rotola  ·  Q cura  ·  E interagisci  ·  Tab taccuino  ·  M mappa  ·  Esc pausa"
+	help.text = help_text()
 	help.position = Vector2(16.0, 692.0)
 	help.modulate = Color(1, 1, 1, 0.45)
 	help.add_theme_font_size_override("font_size", 14)
@@ -156,6 +160,22 @@ func set_stamina(current: float, maximum: float) -> void:
 	_stamina_bg.size.x = width
 	_stamina_fill.size.x = (width - 4.0) * clampf(current / maximum, 0.0, 1.0)
 	_stamina_fill.color = Color(0.35, 0.85, 0.45) if current > 18.0 else Color(0.9, 0.7, 0.3)
+
+
+## La riga dei comandi con i tasti attuali (cambiano dalle Opzioni).
+static func help_text() -> String:
+	var l := func(a: String, fallback: String) -> String:
+		var s := Bindings.current_label(a)
+		return s if s != "" else fallback
+	return "WASD muovi  ·  %s / click attacca  ·  %s rotola  ·  %s cura  ·  %s interagisci  ·  %s taccuino  ·  %s mappa  ·  Esc pausa" % [
+		l.call("attack", "J"), l.call("roll", "Spazio"), l.call("heal", "Q"), l.call("interact", "E"), l.call("toggle_notebook", "Tab"), l.call("toggle_map", "M")]
+
+
+func _process(_delta: float) -> void:
+	var sig := str(Settings.get_value("bindings"))
+	if sig != _help_sig:
+		_help_sig = sig
+		_help.text = help_text()
 
 
 func set_help_visible(on: bool) -> void:
