@@ -118,6 +118,8 @@ func _ready() -> void:
 	_add_mesh(_rig, antenna, dark_mat, Vector3(0.0, 0.73, 0.0))
 	_add_mesh(_rig, _sphere(0.06), glow_mat, Vector3(0.0, 0.88, 0.0))
 
+	_build_details(dark_mat, glow_mat)
+
 	# Spada: il perno è la "mano", la lama punta verso -Z.
 	_sword_pivot = Node3D.new()
 	_sword_pivot.position = Vector3(0.38, -0.05, -0.1)
@@ -136,6 +138,44 @@ func _ready() -> void:
 	_light.omni_range = 5.0
 	_light.position.y = 1.2
 	add_child(_light)
+
+
+## Dettagli che raccontano il mestiere: un rotolo di carta sulla schiena (e' il Cartografo), spalline, una cintura
+## luminosa, due piccoli piedi e due "orecchie" laterali. Tutto primitivo e senza ombre proprie: pochi poligoni.
+func _build_details(dark_mat: StandardMaterial3D, glow_mat: StandardMaterial3D) -> void:
+	var paper := _material(Color(0.93, 0.86, 0.68), 0.0)
+	var scroll := CylinderMesh.new()
+	scroll.top_radius = 0.075
+	scroll.bottom_radius = 0.075
+	scroll.height = 0.5
+	var tube := _add_mesh(_rig, scroll, paper, Vector3(0.0, 0.02, 0.27))
+	tube.rotation_degrees = Vector3(0.0, 0.0, 62.0)   # in diagonale, come uno zaino da viaggio
+	var cap := CylinderMesh.new()
+	cap.top_radius = 0.085
+	cap.bottom_radius = 0.085
+	cap.height = 0.04
+	for sgn in [-1.0, 1.0]:
+		var c := _add_mesh(tube, cap, dark_mat, Vector3(0.0, 0.25 * sgn, 0.0))
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Cintura luminosa (anello sottile attorno al busto).
+	var belt := TorusMesh.new()
+	belt.inner_radius = 0.285
+	belt.outer_radius = 0.325
+	var b := _add_mesh(_rig, belt, glow_mat, Vector3(0.0, -0.2, 0.0))
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Spalline e orecchie.
+	for sgn in [-1.0, 1.0]:
+		var shoulder := _sphere(0.1)
+		_add_mesh(_rig, shoulder, dark_mat, Vector3(0.3 * sgn, 0.08, 0.0))
+		var ear := CylinderMesh.new()
+		ear.top_radius = 0.07
+		ear.bottom_radius = 0.07
+		ear.height = 0.05
+		var e := _add_mesh(_rig, ear, dark_mat, Vector3(0.26 * sgn, 0.38, 0.0))
+		e.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		var foot := _sphere(0.11)
+		var fm := _add_mesh(_rig, foot, dark_mat, Vector3(0.14 * sgn, -0.52, -0.04))
+		fm.scale = Vector3(1.0, 0.55, 1.4)
 
 
 # --- Ciclo fisico ----------------------------------------------------------
