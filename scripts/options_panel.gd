@@ -14,7 +14,7 @@ const ROWS := [
 
 var sliders: Dictionary = {}
 var fullscreen: CheckButton
-var assist: CheckButton
+var difficulty_btn: Button
 var back: Button
 var _labels: Dictionary = {}
 
@@ -56,11 +56,16 @@ func _ready() -> void:
 	fullscreen.button_pressed = bool(Settings.get_value("fullscreen"))
 	fullscreen.toggled.connect(func(on: bool) -> void: Settings.set_value("fullscreen", on))
 	add_child(fullscreen)
-	assist = CheckButton.new()
-	assist.text = "Modalità assistita (ogni colpo toglie al massimo 1 cuore)"
-	assist.button_pressed = bool(Settings.get_value("assist"))
-	assist.toggled.connect(func(on: bool) -> void: Settings.set_value("assist", on))
-	add_child(assist)
+	difficulty_btn = Button.new()
+	difficulty_btn.custom_minimum_size = Vector2(0, 40)
+	difficulty_btn.pressed.connect(_cycle_difficulty)
+	add_child(difficulty_btn)
+	_update_difficulty_text()
+	var note := Label.new()
+	note.text = "Facile: colpi da 1 cuore al massimo, nemici piu' fragili.\nDifficile: nemici piu' resistenti. Si applica ai nemici al prossimo riposo."
+	note.modulate = Color(1, 1, 1, 0.55)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(note)
 	back = Button.new()
 	back.text = "Indietro"
 	back.custom_minimum_size = Vector2(0, 44)
@@ -70,6 +75,16 @@ func _ready() -> void:
 
 func focus_first() -> void:
 	(sliders["master"] as Control).grab_focus()
+
+
+func _cycle_difficulty() -> void:
+	var i := Settings.DIFFICULTIES.find(Settings.difficulty())
+	Settings.set_value("difficulty", Settings.DIFFICULTIES[(i + 1) % Settings.DIFFICULTIES.size()])
+	_update_difficulty_text()
+
+
+func _update_difficulty_text() -> void:
+	difficulty_btn.text = "Difficoltà: " + str(Settings.DIFFICULTY_NAMES[Settings.difficulty()])
 
 
 func _on_slider(value: float, key: String) -> void:

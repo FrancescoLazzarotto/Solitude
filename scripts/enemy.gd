@@ -11,6 +11,7 @@ signal defeated
 enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, STAGGER, DEAD }
 
 const ProjectileScript := preload("res://scripts/projectile.gd")
+const Settings := preload("res://scripts/settings.gd")
 
 ## Parametri per tipo. Il guardiano ha esattamente i valori originali.
 const CULL_DIST := 24.0   # distanza dal giocatore oltre la quale il modello non si disegna
@@ -89,7 +90,7 @@ var _body_color := Color(0.32, 0.3, 0.36)
 
 func _ready() -> void:
 	_cfg = KINDS.get(kind, KINDS["guardian"])
-	max_hp = int(_cfg["hp"])
+	max_hp = Settings.enemy_hp(int(_cfg["hp"]))
 	hp = max_hp
 	_body_color = _cfg["color"]
 	add_to_group("enemies")
@@ -448,7 +449,8 @@ func _die() -> void:
 
 
 func reset() -> void:
-	## Chiamato dal santuario: il nemico torna com'era all'inizio.
+	## Chiamato dal santuario: il nemico torna com'era all'inizio (con i punti vita della difficolta' attuale).
+	max_hp = Settings.enemy_hp(int(_cfg["hp"]))
 	hp = max_hp
 	alive = true
 	state = State.IDLE

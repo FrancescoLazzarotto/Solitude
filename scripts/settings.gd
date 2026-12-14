@@ -1,11 +1,13 @@
 extends RefCounted
-## Opzioni del giocatore (user://settings.json): volumi (generale, musica, effetti), schermo intero e modalita' assistita.
+## Opzioni del giocatore (user://settings.json): volumi (generale, musica, effetti), schermo intero e difficolta' (facile / normale / difficile).
 ## Valori ostili o di tipo sbagliato vengono ricondotti a valori sensati; un file illeggibile significa "predefiniti".
 ## Nei test (--carto-test) il file sta in user://test/, come gli altri.
 
 const Paths := preload("res://scripts/paths.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "assist": false}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal"}
+const DIFFICULTIES := ["easy", "normal", "hard"]
+const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 const VOLUME_KEYS := ["master", "music", "sfx"]
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
 
@@ -27,9 +29,32 @@ static func sanitize(d: Variant) -> Dictionary:
 			out[k] = clampf(float(v), 0.0, 1.0)
 	var fs: Variant = (d as Dictionary).get("fullscreen", false)
 	out["fullscreen"] = fs if fs is bool else false
-	var asv: Variant = (d as Dictionary).get("assist", false)
-	out["assist"] = asv if asv is bool else false
+	var diff: Variant = (d as Dictionary).get("difficulty", null)
+	if diff is String and DIFFICULTIES.has(diff):
+		out["difficulty"] = diff
+	elif (d as Dictionary).get("assist", false) == true:
+		out["difficulty"] = "easy"   # migrazione: la vecchia "modalita' assistita" diventa il livello facile
 	return out
+
+
+## Difficolta' in uso ("easy" | "normal" | "hard").
+static func difficulty() -> String:
+	return str(get_value("difficulty"))
+
+
+## Danno massimo che un singolo colpo toglie al robot (facile: 1 cuore; altrimenti nessun limite).
+static func damage_cap() -> int:
+	return 1 if difficulty() == "easy" else 99
+
+
+## Punti vita di un nemico alla difficolta' in uso (facile: circa due terzi, difficile: una volta e mezza; sempre almeno 1).
+static func enemy_hp(base: int) -> int:
+	match difficulty():
+		"easy":
+			return maxi(1, int(ceil(base * 0.66)))
+		"hard":
+			return maxi(1, int(ceil(base * 1.5)))
+	return base
 
 
 static func load_settings() -> Dictionary:

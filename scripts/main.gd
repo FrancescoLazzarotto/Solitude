@@ -948,8 +948,23 @@ func _trigger_ending() -> void:
 	ending_reached = true
 	await get_tree().create_timer(4.0).timeout
 	await hud.fade(1.0, 1.6)
-	hud.show_ending("FINE DELLA PRIMA PARTE" + "\n" + "\n" + ending_summary() + "\n" + "\n" + "Grazie per aver giocato." + "\n" + "\n" + "[ premi un tasto ]")
+	hud.show_ending(ending_text(ending_kind() == "full", ending_summary()))
 	_end_ready = true
+
+
+## "full" se ogni pagina e ogni forziere sono stati trovati (finale completo), altrimenti "base".
+func ending_kind() -> String:
+	var all_notes := _notes.size() > 0 and notes_found.size() >= _notes.size()
+	var all_chests := chest_its.size() > 0 and chests_opened.size() >= chest_its.size()
+	return "full" if (all_notes and all_chests) else "base"
+
+
+## Testo della schermata finale (due finali: quello base lascia intuire che resta qualcosa da trovare).
+static func ending_text(full: bool, summary: String) -> String:
+	var head := "LA MAPPA E' COMPLETA" if full else "FINE DELLA PRIMA PARTE"
+	var body := "Ogni pagina e' al suo posto, ogni stanza e' stata disegnata.\nIl Cartografo puo' finalmente smettere di cercare." if full \
+		else "La mappa ha ancora dei vuoti: qualche pagina e qualche stanza\nnon sono state trovate. Forse e' meglio cosi'. Forse no."
+	return head + "\n\n" + summary + "\n\n" + body + "\n\n" + "Grazie per aver giocato." + "\n\n" + "[ premi un tasto ]"
 
 
 ## Riepilogo mostrato nel finale: pagine, forzieri, mappa, tempo e cadute.
