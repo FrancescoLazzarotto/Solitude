@@ -15,6 +15,7 @@ const TouchControls := preload("res://scripts/touch_controls.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 const MapViewScript := preload("res://scripts/map_view.gd")
 const TipsScript := preload("res://scripts/tips.gd")
+const DecorScript := preload("res://scripts/decor.gd")
 
 const BATCH_CELL := 32.0
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
@@ -37,6 +38,7 @@ var map_view: CanvasLayer
 var motes: GPUParticles3D
 var deaths := 0
 var tips := TipsScript.new()
+var decor_nodes: Array[MultiMeshInstance3D] = []
 var _tips_t := 0.0
 var play_time := 0.0   # secondi di gioco (a gioco fermo non conta)
 var _env: Environment
@@ -241,6 +243,7 @@ func _build_props() -> void:
 	_build_glyphs()
 	_build_bridges()
 	_build_notes()
+	decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
 
 
 func _build_shrines() -> void:

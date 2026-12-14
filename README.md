@@ -26,7 +26,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 ```powershell
 .\tools\build.ps1                    # compila l'estensione nativa (profilo "fast") e copia la DLL in bin/
 .\tools\build.ps1 -Profile release   # con LTO
-.\tools\test.ps1                     # cargo test + 18 suite headless di Godot + controllo salvataggi (~3 min)
+.\tools\test.ps1                     # cargo test + 19 suite headless di Godot + controllo salvataggi (~3 min)
 .\tools\test.ps1 -SkipNative         # solo Godot (se il Rust non e' cambiato)
 .\tools\bench.ps1                    # benchmark (mediana su 3 giri)
 .\tools\export.ps1                   # esporta la versione Windows in build\ (servono i template di Godot)
