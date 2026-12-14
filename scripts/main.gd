@@ -13,6 +13,7 @@ const LevelData := preload("res://scripts/level_data.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
+const ObjectivesScript := preload("res://scripts/objectives.gd")
 const MapViewScript := preload("res://scripts/map_view.gd")
 const TipsScript := preload("res://scripts/tips.gd")
 const DecorScript := preload("res://scripts/decor.gd")
@@ -813,6 +814,8 @@ func _build_ui() -> void:
 	pause_menu.set_script(PauseMenuScript)
 	pause_menu.can_open = func() -> bool:
 		return not notebook.visible and not map_view.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
+	pause_menu.objective_text = func() -> String:
+		return ObjectivesScript.next_step(keys, Vector2i(chests_opened.size(), chest_its.size()), Vector2i(notes_found.size(), _notes.size()), ending_reached)
 	pause_menu.menu_requested.connect(go_to_menu)
 	add_child(pause_menu)
 	_sync_hud()

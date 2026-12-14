@@ -9,7 +9,11 @@ const OptionsPanel := preload("res://scripts/options_panel.gd")
 ## Impostata da chi lo possiede: dice se in questo momento si puo' aprire (taccuino aperto, finale, morte...).
 var can_open: Callable = func() -> bool: return true
 
+## Chi lo possiede dice cosa fare dopo (testo del promemoria); vuoto = nessun promemoria.
+var objective_text: Callable = func() -> String: return ""
+
 var _box: VBoxContainer
+var _objective: Label
 var _resume: Button
 var _options_btn: Button
 var _menu_btn: Button
@@ -52,6 +56,13 @@ func _build() -> void:
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color(0.75, 0.95, 0.9))
 	_box.add_child(title)
+	_objective = Label.new()
+	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_objective.custom_minimum_size = Vector2(420, 0)
+	_objective.add_theme_font_size_override("font_size", 16)
+	_objective.add_theme_color_override("font_color", Color(0.78, 0.86, 0.9, 0.85))
+	_box.add_child(_objective)
 	_resume = _button("Riprendi", close)
 	_options_btn = _button("Opzioni", _show_options)
 	_menu_btn = _button("Torna al menu", func() -> void: menu_requested.emit())
@@ -78,6 +89,9 @@ func open() -> void:
 		return
 	visible = true
 	_hide_options()
+	var hint: String = str(objective_text.call())
+	_objective.text = ("Prossimo passo: " + hint) if hint != "" else ""
+	_objective.visible = hint != ""
 	get_tree().paused = true
 	Audio.play(&"page_open", null, -6.0)
 	_resume.grab_focus.call_deferred()
