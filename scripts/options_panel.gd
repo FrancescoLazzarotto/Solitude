@@ -10,11 +10,13 @@ const ROWS := [
 	["master", "Volume generale"],
 	["music", "Musica"],
 	["sfx", "Effetti"],
+	["shake", "Scuotimento"],
 ]
 
 var sliders: Dictionary = {}
 var fullscreen: CheckButton
 var difficulty_btn: Button
+var vignette: CheckButton
 var back: Button
 var _labels: Dictionary = {}
 
@@ -56,13 +58,18 @@ func _ready() -> void:
 	fullscreen.button_pressed = bool(Settings.get_value("fullscreen"))
 	fullscreen.toggled.connect(func(on: bool) -> void: Settings.set_value("fullscreen", on))
 	add_child(fullscreen)
+	vignette = CheckButton.new()
+	vignette.text = "Vignettatura (bordi scuri)"
+	vignette.button_pressed = bool(Settings.get_value("vignette"))
+	vignette.toggled.connect(func(on: bool) -> void: Settings.set_value("vignette", on))
+	add_child(vignette)
 	difficulty_btn = Button.new()
 	difficulty_btn.custom_minimum_size = Vector2(0, 40)
 	difficulty_btn.pressed.connect(_cycle_difficulty)
 	add_child(difficulty_btn)
 	_update_difficulty_text()
 	var note := Label.new()
-	note.text = "Facile: colpi da 1 cuore al massimo, nemici piu' fragili.\nDifficile: nemici piu' resistenti. Si applica ai nemici al prossimo riposo."
+	note.text = "Facile: colpi da 1 cuore al massimo, nemici più fragili.\nDifficile: nemici più resistenti. Si applica ai nemici al prossimo riposo."
 	note.modulate = Color(1, 1, 1, 0.55)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(note)

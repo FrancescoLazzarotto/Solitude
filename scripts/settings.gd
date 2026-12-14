@@ -5,10 +5,11 @@ extends RefCounted
 
 const Paths := preload("res://scripts/paths.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal"}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 const VOLUME_KEYS := ["master", "music", "sfx"]
+const UNIT_KEYS := ["master", "music", "sfx", "shake"]   # valori 0..1 (volumi e scuotimento della camera)
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
 
 static var current: Dictionary = {}
@@ -23,12 +24,14 @@ static func sanitize(d: Variant) -> Dictionary:
 	var out := DEFAULTS.duplicate()
 	if not (d is Dictionary):
 		return out
-	for k: String in VOLUME_KEYS:
+	for k: String in UNIT_KEYS:
 		var v: Variant = (d as Dictionary).get(k, out[k])
 		if (v is float or v is int) and is_finite(float(v)):
 			out[k] = clampf(float(v), 0.0, 1.0)
 	var fs: Variant = (d as Dictionary).get("fullscreen", false)
 	out["fullscreen"] = fs if fs is bool else false
+	var vg: Variant = (d as Dictionary).get("vignette", true)
+	out["vignette"] = vg if vg is bool else true
 	var diff: Variant = (d as Dictionary).get("difficulty", null)
 	if diff is String and DIFFICULTIES.has(diff):
 		out["difficulty"] = diff

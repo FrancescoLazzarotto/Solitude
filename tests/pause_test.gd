@@ -68,13 +68,26 @@ func _initialize() -> void:
 	var panel: VBoxContainer = OptionsPanel.new()
 	root.add_child(panel)
 	await process_frame
-	check("tre cursori e lo schermo intero", panel.sliders.size() == 3 and panel.fullscreen != null)
+	check("quattro cursori (volumi e scuotimento), schermo intero e vignettatura", panel.sliders.size() == 4 and panel.fullscreen != null and panel.vignette != null)
 	var closed_flag := [false]
 	panel.closed.connect(func() -> void: closed_flag[0] = true)
 	(panel.sliders["sfx"] as HSlider).value = 35.0
 	check("il cursore aggiorna le impostazioni", is_equal_approx(float(Settings.get_value("sfx")), 0.35))
 	panel.fullscreen.button_pressed = true
 	check("e lo schermo intero", Settings.get_value("fullscreen") == true)
+	panel.vignette.button_pressed = false
+	check("la vignettatura si spegne dal pannello", Settings.get_value("vignette") == false)
+	panel.vignette.button_pressed = true
+	(panel.sliders["shake"] as HSlider).value = 0.0
+	check("lo scuotimento va a zero", is_equal_approx(float(Settings.get_value("shake")), 0.0))
+	var fxn: Node = root.get_node("Fx")
+	fxn.trauma = 1.0
+	check("a zero la camera non trema", fxn.shake_offset() == Vector3.ZERO)
+	(panel.sliders["shake"] as HSlider).value = 100.0
+	fxn.trauma = 1.0
+	check("a 100% trema", fxn.shake_offset() != Vector3.ZERO)
+	fxn.trauma = 0.0
+	check("valori ostili: scuotimento e vignettatura ricondotti", Settings.sanitize({"shake": 9, "vignette": "no"})["shake"] == 1.0 and Settings.sanitize({"shake": "x", "vignette": 3})["vignette"] == true)
 	check("la difficolta' parte su Normale", panel.difficulty_btn != null and Settings.difficulty() == "normal" and panel.difficulty_btn.text.ends_with("Normale"), panel.difficulty_btn.text)
 	panel.difficulty_btn.pressed.emit()
 	check("il pulsante la cambia in Difficile", Settings.difficulty() == "hard" and panel.difficulty_btn.text.ends_with("Difficile"))

@@ -10,4 +10,8 @@ func _initialize() -> void:
 	for i in range(90):
 		await process_frame
 	root.get_texture().get_image().save_png(out + "/menu.png")
+	m._show_options()   # anche il pannello delle opzioni
+	for i in range(20):
+		await process_frame
+	root.get_texture().get_image().save_png(out + "/menu_opzioni.png")
 	quit(0)

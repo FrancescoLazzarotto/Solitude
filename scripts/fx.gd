@@ -2,6 +2,7 @@ extends Node
 ## Effetti visivi di impatto (autoload "Fx"): scintille e scuotimento della camera.
 ## Poche CPUParticles3D riusate a rotazione: nessuna allocazione durante il gioco.
 
+const Settings := preload("res://scripts/settings.gd")
 const POOL_SIZE := 8
 const TRAUMA_DECAY := 1.8          ## quanto in fretta passa lo scuotimento (1/s)
 const SHAKE_AMPLITUDE := 0.32      ## metri di spostamento massimo della camera
@@ -77,5 +78,5 @@ func _process(delta: float) -> void:
 func shake_offset() -> Vector3:
 	if trauma <= 0.0:
 		return Vector3.ZERO
-	var a := trauma * trauma * SHAKE_AMPLITUDE
+	var a := trauma * trauma * SHAKE_AMPLITUDE * float(Settings.get_value("shake"))   # opzione: 0 = camera ferma (accessibilita')
 	return Vector3(sin(_time * 53.0), sin(_time * 71.0 + 1.3), sin(_time * 47.0 + 2.1)) * a

@@ -13,6 +13,8 @@ void fragment() {
 }
 """
 
+const Settings := preload("res://scripts/settings.gd")
+
 var rect: ColorRect
 
 
@@ -31,3 +33,7 @@ func _ready() -> void:
 
 func set_enabled(on: bool) -> void:
 	visible = on
+
+
+func _process(_delta: float) -> void:
+	visible = bool(Settings.get_value("vignette"))   # opzione (Opzioni > Vignettatura)
