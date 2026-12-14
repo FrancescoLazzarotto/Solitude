@@ -14,6 +14,7 @@ const SaveGame := preload("res://scripts/save_game.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 const MapViewScript := preload("res://scripts/map_view.gd")
+const TipsScript := preload("res://scripts/tips.gd")
 
 const BATCH_CELL := 32.0
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
@@ -35,6 +36,8 @@ var pause_menu: CanvasLayer
 var map_view: CanvasLayer
 var motes: GPUParticles3D
 var deaths := 0
+var tips := TipsScript.new()
+var _tips_t := 0.0
 var play_time := 0.0   # secondi di gioco (a gioco fermo non conta)
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -787,6 +790,10 @@ func _process(delta: float) -> void:
 	_update_tint(delta)
 	if not ending_reached:
 		play_time += delta
+	_tips_t -= delta
+	if _tips_t <= 0.0 and not ending_reached and not _dying:
+		_tips_t = 0.5
+		tips.update(hud, player, enemies, play_time)
 	_map_t -= delta
 	if _map_t <= 0.0 and map_view != null:
 		_map_t = 0.2
@@ -1095,6 +1102,7 @@ func get_save_data() -> Dictionary:
 		"explored": map_view.serialize() if map_view != null else "",
 		"deaths": deaths,
 		"play_time": play_time,
+		"tips": tips.serialize(),
 	}
 
 
@@ -1147,6 +1155,7 @@ func apply_save_data(d: Dictionary) -> void:
 			_mark_note_collected(str(id))
 	_sync_notebook()
 	map_view.deserialize(d.get("explored", ""))
+	tips.deserialize(d.get("tips", []))
 	var dv: Variant = d.get("deaths", 0)
 	deaths = clampi(int(dv), 0, 99999) if ((dv is int or dv is float) and is_finite(float(dv))) else 0
 	var pt: Variant = d.get("play_time", 0.0)

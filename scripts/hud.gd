@@ -9,6 +9,7 @@ var _stamina_bg: ColorRect
 var _stamina_fill: ColorRect
 var _prompt: Label
 var _toast: Label
+var _toast_until_ms := 0
 var _fade: ColorRect
 var _toast_tween: Tween
 var _max_hearts := 0
@@ -180,7 +181,13 @@ func set_prompt(text: String) -> void:
 	_prompt.text = text
 
 
+## Vero finche' un messaggio e' ancora a schermo (serve ai suggerimenti, che non devono coprirne un altro).
+func toast_active() -> bool:
+	return Time.get_ticks_msec() < _toast_until_ms
+
+
 func toast(text: String, duration := 4.0) -> void:
+	_toast_until_ms = Time.get_ticks_msec() + int((duration + 0.8) * 1000.0)
 	_toast.text = text
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
