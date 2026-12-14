@@ -29,6 +29,11 @@ func _initialize() -> void:
 	tips.update(hud, p, main.enemies, 1.0)
 	check("all'inizio, lontano dai nemici, nessun suggerimento", tips.seen.is_empty())
 
+	print("=== HUD ===")
+	check("la riga dei comandi e' ancorata al bordo basso (non a un pixel fisso)", hud._help.anchor_top == 1.0 and hud._help.anchor_bottom == 1.0 and hud._help.offset_top < 0.0)
+	var vp := root.get_visible_rect().size
+	check("e sta dentro lo schermo (qualunque sia la finestra)", hud._help.get_global_rect().end.y <= vp.y + 1.0 and hud._help.get_global_rect().position.y >= vp.y - 60.0, str(hud._help.get_global_rect()))
+
 	print("=== SCHIVATA ===")
 	var g: CharacterBody3D = main.enemies[0]
 	g.global_position = p.global_position + Vector3(3, 0, 0)
