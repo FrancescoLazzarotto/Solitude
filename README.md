@@ -45,6 +45,7 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 | `tests/` | Suite headless (`*_test.gd`): logica, livello, salvataggio, input, **partita simulata a piedi**, **duelli simulati**; piu' `bench.gd` e `shots.gd` (schermate) |
 | `tools/` | Script di build, test, benchmark ed export |
 | `docs/PROGRESS.md` | Stato del lavoro, numeri, lezioni imparate, prossimi passi |
+| `docs/GUIDA.md` | Percorso di prova con le posizioni di santuari, forzieri, porte, pagine e nemici (si rigenera con `python tools/make_guide.py`) |
 
 ## Controlli
 WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - Q: fiaschetta di cura - E: interagisci -

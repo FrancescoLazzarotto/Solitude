@@ -1,0 +1,87 @@
+"""Genera docs/GUIDA.md (percorso di prova e posizioni) dai dati del livello: levels/slice.json.
+Uso: python tools/make_guide.py   (le coordinate sono x, z in metri; il cortile di partenza e' a (0, 7.5))."""
+import json, os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+d = json.load(open(os.path.join(ROOT, 'levels', 'slice.json'), encoding='utf-8'))
+p = d['props']
+
+
+def at(a):
+    return "(%g, %g)" % (a[0], a[2])
+
+
+def region(x, z):
+    for zn in d['zones']:
+        if zn['min'][0] <= x <= zn['max'][0] and zn['min'][1] <= z <= zn['max'][1]:
+            return zn['id']
+    return 'cortile/altopiano'
+
+
+NAMES = {'serra': 'Serra', 'obs': 'Osservatorio', 'forge': 'Fonderia', 'hall': 'Archivio', 'cistern': 'Cisterna',
+         'vault': 'Camera dei segni', 'cortile/altopiano': 'Cortile e altopiano'}
+KEYS = {'lantern': 'lanterna', 'lever': 'leva', 'cog': 'ingranaggio', 'sigil': 'sigillo', 'warden': 'Custode sconfitto',
+        'forge': 'ponte della fonderia', 'ember': 'brace', 'glyphs': 'tre segni', 'lens': 'lente', 'core': 'nucleo'}
+
+out = []
+w = out.append
+w("# Guida di prova (generata da `tools/make_guide.py`)\n")
+w("Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinate in metri (x, z). Si parte nel cortile (0, 7.5); "
+  "il nord e' z negativo. Premi M per la mappa.\n")
+w("## Percorso consigliato\n")
+route = [
+    "**Cortile**: pagina a sinistra, stele dei tre segni (anello, triangolo, rombo), placca dell'**anello** a (7.8, 3). Il santuario e' a (0, 6).",
+    "**Altopiano a nord** (rampa a (0, -4)): la **lanterna** a (-5, -10.8) apre i sentieri nascosti e un ponte. Il cuore a (0, -17.5).",
+    "**Corridoio a est** (6..10, -8..-20): la leva a (8, -10.5) apre il cancello-scorciatoia; l'**ingranaggio** a (7, -19) apre la porta dell'archivio.",
+    "**Archivio** (a nord): sala con il **Custode** (boss) a (2, -34). Il sigillo (forziere rosa) a (-4.4, -38.8) e la placca del **triangolo** a (-4.6, -30.2).",
+    "**Fonderia** (porta a est dell'archivio): la leva a (18, -35.5) estende il ponte sul fossato; la **brace** a (27, -42.7) e' dietro un Bruto.",
+    "**Sacrario**: il sigillo di brace chiude la rampa (si apre con la brace); la porta del sacrario si apre sconfiggendo il Custode. Il **nucleo** (finale) e' a (2, -42.6).",
+    "**Cisterna** (ovest del cortile, cancello col sigillo): placca del **rombo** a (-22, -6.4), cuore, fiaschetta e un Bruto a guardia della pedana.",
+    "**Camera dei segni** (sud del cortile): si apre quando le tre placche sono premute (anello, triangolo, rombo).",
+    "**Serra** (est del cortile): il cancello di brina si apre con la **brace**; la **lente** e' nell'angolo nord-est (26, -1.5); sulla pedana, cuore e baccello.",
+    "**Osservatorio** (a nord della Cisterna): il cancello si apre con la **lente**; sulla pedana la stella.",
+]
+for i, r in enumerate(route, 1):
+    w("%d. %s" % (i, r))
+w("\n## Santuari (checkpoint)\n")
+w("| id | zona | posizione |\n|---|---|---|")
+for s in p['shrines']:
+    w("| %s | %s | %s |" % (s['id'], NAMES.get(region(s['pos'][0], s['pos'][2]), '?'), at(s['pos'])))
+w("\n## Forzieri e ricompense\n")
+w("| id | zona | posizione | contenuto |\n|---|---|---|---|")
+for c in p['chests']:
+    cont = []
+    if c.get('grants'):
+        cont.append("chiave: " + KEYS.get(c['grants'], c['grants']))
+    b = c.get('bonus', {})
+    for k, lab in (('max_hp', 'cuori'), ('max_stamina', 'stamina'), ('max_flasks', 'fiaschette')):
+        if k in b:
+            cont.append("%s +%g" % (lab, b[k]))
+    if c.get('ending'):
+        cont.append("finale")
+    w("| %s | %s | %s | %s |" % (c['id'], NAMES.get(region(c['pos'][0], c['pos'][2]), '?'), at(c['pos']), ", ".join(cont)))
+w("\n## Porte e cancelli\n")
+w("| id | si apre con | posizione |\n|---|---|---|")
+for g in p['gates']:
+    k = g['opened_by']
+    w("| %s | %s | %s |" % (g['id'], KEYS.get(k, k), at(g['min'])))
+w("\n## Pagine di lore\n")
+w("| id | titolo | posizione |\n|---|---|---|")
+for n in p['notes']:
+    w("| %s | %s | %s |" % (n['id'], n['title'], at(n['pos'])))
+w("\n## Nemici per zona\n")
+counts = {}
+for e in p['enemies']:
+    z = NAMES.get(region(e['pos'][0], e['pos'][2]), '?')
+    counts.setdefault(z, {}).setdefault(e['kind'], 0)
+    counts[z][e['kind']] += 1
+KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti'}
+for z, c in counts.items():
+    w("- **%s**: %s" % (z, ", ".join("%d %s" % (n, KN.get(k, k)) for k, n in c.items())))
+w("\nTotali: %d santuari, %d forzieri, %d pagine, %d porte, %d nemici.\n" % (len(p['shrines']), len(p['chests']), len(p['notes']), len(p['gates']), len(p['enemies'])))
+w("## Opzioni utili per provare\n")
+w("- Opzioni > **Difficolta' Facile**: colpi da 1 cuore al massimo, nemici piu' fragili.")
+w("- Avvio con `-- --carto-play --carto-new-game` salta il menu e riparte da zero.")
+w("- Finale **completo**: serve ogni pagina e ogni forziere.\n")
+open(os.path.join(ROOT, 'docs', 'GUIDA.md'), 'w', encoding='utf-8', newline='\n').write("\n".join(out))
+print("ok", len(out))
