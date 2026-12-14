@@ -34,6 +34,32 @@ func _initialize() -> void:
 	for e in main.enemies:
 		e.set_physics_process(false)
 
+	print("=== ACUSTICA DELLE STANZE ===")
+	audio.set_space("")
+	audio.update_space(0.0, true)
+	var dry_wet: float = audio.space_now["wet"]
+	var dry_cut: float = audio.space_now["cutoff"]
+	audio.set_space("cistern")
+	audio.update_space(0.016)
+	check("entrando in cisterna l'acustica si muove piano, non a scatto", audio.space_now["wet"] > dry_wet and audio.space_now["wet"] < 0.1, str(audio.space_now["wet"]))
+	for i in range(600):
+		audio.update_space(0.016)
+	check("dopo qualche secondo e' arrivata: riverbero forte e musica ovattata", absf(audio.space_now["wet"] - 0.32) < 0.01 and audio.space_now["cutoff"] < 7000.0 and audio.space_now["cutoff"] > 6000.0, str(audio.space_now))
+	check("il filtro e il riverbero reali dei bus seguono", audio._lowpass.cutoff_hz < 7000.0 and absf(audio._reverb.wet - 0.32) < 0.01)
+	audio.set_space("zona-che-non-esiste")
+	check("una zona sconosciuta ripiega sul cortile", audio.space == "")
+	audio.update_space(0.0, true)
+	check("e il teletrasporto e' istantaneo", absf(audio.space_now["wet"] - dry_wet) < 0.001 and absf(audio.space_now["cutoff"] - dry_cut) < 1.0)
+	var ok := true
+	for z: String in audio.SPACES:
+		var s: Dictionary = audio.SPACES[z]
+		ok = ok and s["room"] >= 0.0 and s["room"] <= 1.0 and s["damp"] >= 0.0 and s["damp"] <= 1.0 and s["wet"] >= 0.0 and s["wet"] <= 0.5 and s["cutoff"] >= 1000.0 and s["cutoff"] <= 20500.0
+	check("tutte le acustiche hanno valori sensati", ok)
+	var zones_ok := true
+	for z: Dictionary in main._level.get("zones", []):
+		zones_ok = zones_ok and audio.SPACES.has(str(z["id"]))
+	check("ogni zona del livello ha la sua acustica", zones_ok)
+
 	print("=== ESTENSIONE NATIVA ===")
 	check("la classe CartoAudio e' registrata", ClassDB.class_exists("CartoAudio"))
 	var n: RefCounted = ClassDB.instantiate("CartoAudio")

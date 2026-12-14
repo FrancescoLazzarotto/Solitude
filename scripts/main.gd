@@ -758,6 +758,9 @@ func _update_tint(delta: float, instant := false) -> void:
 		return
 	var target := _tint_default
 	var id := zone_at(player.global_position)
+	Audio.set_space(id)
+	if instant:
+		Audio.update_space(0.0, true)
 	if id != "":
 		for z: Dictionary in _level.get("zones", []):
 			if str(z["id"]) == id:
