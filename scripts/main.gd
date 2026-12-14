@@ -176,6 +176,9 @@ func _build_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.8
+	env.adjustment_enabled = true   # correzione colore leggera: piu' carattere senza cambiare le tinte delle zone
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.12
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.05, 0.07, 0.11)
 	env.fog_density = 0.012
@@ -725,6 +728,10 @@ func _snap_camera() -> void:
 
 
 func _build_ui() -> void:
+	var vignette := CanvasLayer.new()
+	vignette.set_script(preload("res://scripts/vignette.gd"))
+	vignette.name = "Vignette"
+	add_child(vignette)
 	hud = CanvasLayer.new()
 	hud.set_script(HudScript)
 	add_child(hud)
