@@ -980,9 +980,9 @@ func ending_kind() -> String:
 
 ## Testo della schermata finale (due finali: quello base lascia intuire che resta qualcosa da trovare).
 static func ending_text(full: bool, summary: String) -> String:
-	var head := "LA MAPPA E' COMPLETA" if full else "FINE DELLA PRIMA PARTE"
-	var body := "Ogni pagina e' al suo posto, ogni stanza e' stata disegnata.\nIl Cartografo puo' finalmente smettere di cercare." if full \
-		else "La mappa ha ancora dei vuoti: qualche pagina e qualche stanza\nnon sono state trovate. Forse e' meglio cosi'. Forse no."
+	var head := "LA MAPPA È COMPLETA" if full else "FINE DELLA PRIMA PARTE"
+	var body := "Ogni pagina è al suo posto, ogni stanza è stata disegnata.\nIl Cartografo può finalmente smettere di cercare." if full \
+		else "La mappa ha ancora dei vuoti: qualche pagina e qualche stanza\nnon sono state trovate. Forse è meglio così. Forse no."
 	return head + "\n\n" + summary + "\n\n" + body + "\n\n" + "Grazie per aver giocato." + "\n\n" + "[ premi un tasto ]"
 
 
