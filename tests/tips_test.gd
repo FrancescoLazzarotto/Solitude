@@ -69,6 +69,33 @@ func _initialize() -> void:
 	tips.update(hud, p, main.enemies, 100.0)
 	check("ma dopo un po' di gioco si", tips.has_seen("map"))
 
+	print("=== DISPOSITIVO ===")
+	tips.device = "kb"
+	check("da tastiera: Spazio e Q", tips.text_for("dodge").contains("Spazio") and tips.text_for("heal").contains("Q"))
+	var jb := InputEventJoypadButton.new()
+	jb.button_index = JOY_BUTTON_A
+	jb.pressed = true
+	tips.note_event(jb)
+	check("un tasto del pad cambia i testi: B e RB, niente {segnaposto}", tips.device == "pad" and tips.text_for("dodge").contains("(B)") and tips.text_for("heal").contains("RB") and not tips.text_for("map").contains("{"), tips.text_for("map"))
+	var k := InputEventKey.new()
+	k.keycode = KEY_W
+	k.pressed = true
+	tips.note_event(k)
+	check("e un tasto della tastiera li riporta", tips.device == "kb")
+	var jm := InputEventJoypadMotion.new()
+	jm.axis_value = 0.1
+	tips.note_event(jm)
+	check("un tremolio dello stick (sotto la zona morta) non cambia dispositivo", tips.device == "kb")
+	tips.device = "touch"
+	check("su touch: i nomi dei pulsanti a schermo", tips.text_for("heal").contains("pulsante della fiaschetta"))
+	tips.device = "kb"
+	for id: String in tips.TIPS.keys():
+		for dev: String in tips.LABELS.keys():
+			tips.device = dev
+			if tips.text_for(id).contains("{"):
+				check("nessun segnaposto rimasto (%s/%s)" % [id, dev], false)
+	tips.device = "kb"
+
 	print("=== SALVATAGGIO ===")
 	var data: Dictionary = main.get_save_data()
 	check("i suggerimenti visti stanno nel salvataggio", data.has("tips") and (data["tips"] as Array).size() == 4, str(data.get("tips")))

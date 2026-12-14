@@ -751,6 +751,8 @@ func _build_ui() -> void:
 		touch_controls = Control.new()
 		touch_controls.set_script(TouchControls)
 		touch_layer.add_child(touch_controls)
+	if touch_controls != null:
+		tips.device = "touch"
 	hud.set_help_visible(touch_controls == null)   # la riga dei tasti non serve sul touch
 	notebook = CanvasLayer.new()
 	notebook.set_script(NotebookScript)
@@ -826,6 +828,7 @@ func _update_boss_bar() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	tips.note_event(event)
 	if _end_ready and event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):
 		_return_to_menu()
 		return

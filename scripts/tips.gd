@@ -3,11 +3,40 @@ extends RefCounted
 ## Non interrompono un messaggio gia' in corso; quelli visti si salvano nel file di salvataggio.
 
 const TIPS := {
-	"dodge": {"text": "Un nemico si sta caricando: rotola di lato (Spazio) prima che colpisca.\nIl rotolo ti rende invulnerabile per un attimo.", "secs": 5.0},
+	"dodge": {"text": "Un nemico si sta caricando: rotola di lato ({roll}) prima che colpisca.\nIl rotolo ti rende invulnerabile per un attimo.", "secs": 5.0},
 	"armor": {"text": "Il bruto ha la corazza: i tuoi colpi non lo fermano mentre carica.\nSchiva, poi colpiscilo quando recupera.", "secs": 5.5},
-	"heal": {"text": "Ti resta un cuore. Premi Q per bere una fiaschetta e curarti:\nci vuole un attimo, meglio farlo lontano dai nemici.", "secs": 5.5},
-	"map": {"text": "Premi M per aprire la mappa: si disegna da sola mentre esplori.\nTab apre il taccuino con le pagine trovate.", "secs": 6.0},
+	"heal": {"text": "Ti resta un cuore. Usa {heal} per bere una fiaschetta e curarti:\nci vuole un attimo, meglio farlo lontano dai nemici.", "secs": 5.5},
+	"map": {"text": "Usa {map} per aprire la mappa: si disegna da sola mentre esplori.\n{notebook} apre il taccuino con le pagine trovate.", "secs": 6.0},
 }
+
+## Nomi dei comandi per dispositivo (l'ultimo usato): tastiera, pad, touch.
+const LABELS := {
+	"kb": {"roll": "Spazio", "heal": "Q", "map": "M", "notebook": "Tab"},
+	"pad": {"roll": "B", "heal": "RB", "map": "Back", "notebook": "Y"},
+	"touch": {"roll": "il pulsante di rotolo", "heal": "il pulsante della fiaschetta", "map": "il pulsante della mappa", "notebook": "Il pulsante del taccuino"},
+}
+
+## "kb" | "pad" | "touch": l'ultimo dispositivo usato (su mobile sempre touch).
+var device := "kb"
+
+
+## Da chiamare con ogni evento di input: tiene traccia del dispositivo in uso.
+func note_event(event: InputEvent) -> void:
+	if device == "touch":
+		return   # con i controlli a schermo il mouse emulato dal tocco non e' una tastiera
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.5):
+		device = "pad"
+	elif event is InputEventKey or event is InputEventMouseButton:
+		device = "kb"
+
+
+## Il testo con i nomi dei comandi del dispositivo in uso.
+func text_for(id: String) -> String:
+	var t: String = str(TIPS[id]["text"])
+	var labels: Dictionary = LABELS[device]
+	for k: String in labels.keys():
+		t = t.replace("{" + k + "}", str(labels[k]))
+	return t
 
 var seen: Array[String] = []
 
@@ -35,7 +64,7 @@ func show_once(id: String, hud: Node) -> bool:
 	if not TIPS.has(id) or id in seen or hud.toast_active():
 		return false
 	seen.append(id)
-	hud.toast(str(TIPS[id]["text"]), float(TIPS[id]["secs"]))
+	hud.toast(text_for(id), float(TIPS[id]["secs"]))
 	return true
 
 
