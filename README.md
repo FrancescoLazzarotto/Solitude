@@ -16,7 +16,8 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 - **Sei tipi di nemico** (guardiano, bruto, sentinella, scattante, il Custode e l'altro Cartografo) con telegrafo e punti deboli.
 - **Combattimento**: fendente, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili), rotolo.
 - **Strumenti**: bombe (muri crepati, nemici corazzati) e rampino (anelli oltre il vuoto, trascina i nemici leggeri).
-- **Personaggi**: nove, da Bussola a Calco Tre, parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
+- **Musica** generata da codice: un tema per quartiere e uno per boss, tutti sullo stesso motivo.
+- **Personaggi**: nove, da Bussola a Calco Tre, piu' nove abitanti della citta', parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
 - **Enigma del raggio**: quattro specchi da orientare. **Enigma dei tre segni** (alla maniera della stele), pagine di lore da raccogliere, upgrade di cuori,
   stamina e fiaschette.
 - Luce, nebbia e pulviscolo cambiano da stanza a stanza.

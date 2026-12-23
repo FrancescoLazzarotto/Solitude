@@ -43,6 +43,9 @@ def floor(x0, z0, x1, z1):
     solid([x0, -4, z0], [x1, 0, z1], 'ground', 'floor')
 
 
+DOORS = []
+
+
 def wall(axis, line, a, b, openings=(), h=1.7, half=0.25):
     """Muro lungo x (axis='x', z=line) o lungo z (axis='z', x=line). openings: (inizio, fine, 'door'|'window')."""
     def seg(p, q, top, bottom=-5):
@@ -57,6 +60,8 @@ def wall(axis, line, a, b, openings=(), h=1.7, half=0.25):
         seg(at, o0, h)
         if kind == 'window':
             seg(o0, o1, 0.6)
+        else:
+            DOORS.append((axis, line, o0, o1))
         at = o1
     seg(at, b, h)
 
@@ -326,6 +331,235 @@ for x, z in ((-13.2, 39.0), (-13.2, 49.1), (13.2, 39.0), (13.2, 49.1), (-13.2, 6
         deco('plant', x + random.uniform(-.3, .3), z + random.uniform(-.3, .3), random.uniform(.7, 1.1), GREEN)
 for x, z in ((-12.9, 32.0), (-5.0, 27.0), (12.6, 45.6), (-20.0, 64.0), (-16.5, 65.0), (12.8, 54.5), (1.2, 55.0), (16.0, 69.0), (20.8, 73.2), (12.9, 34.6), (1.1, 33.8), (22.5, 27.0), (27.0, 50.9), (19.8, 52.0), (-9.4, 15.5), (-2.0, 54.5)):
     deco('rubble', x, z, random.uniform(.8, 1.35), ROCK)
+
+
+# --- Arredi -----------------------------------------------------------------------------------------------------------------
+# Ingombro (larghezza x, altezza, profondita' z) con il davanti verso +z. None = niente collisione.
+FOOT = {'table': (1.5, 0.8, 0.75), 'desk': (1.5, 0.8, 0.75), 'bench': (1.5, 0.5, 0.5), 'stall': (2.0, 0.94, 1.0), 'lamp': (0.25, 2.5, 0.25),
+        'statue': (0.75, 1.5, 0.75), 'mold': (0.75, 1.3, 0.75), 'shelf': (2.0, 1.8, 0.5), 'press': (2.0, 1.9, 1.5), 'kiln': (1.5, 2.0, 1.5),
+        'planter': (1.5, 0.75, 0.5), 'cart': (1.5, 0.75, 1.0), 'machine': (2.0, 1.7, 1.5), 'crate': (0.75, 0.65, 0.75), 'crates': (1.5, 1.1, 0.75),
+        'barrel': (0.5, 0.7, 0.5), 'sacks': (0.75, 0.7, 0.75), 'scaffold': (2.5, 2.4, 1.0), 'easel': (1.0, 1.4, 0.75), 'sign': (0.25, 1.3, 0.25),
+        'bookpile': None, 'pipe': None, 'rug': None, 'banner': None}
+d['materials']['prop'] = [0.5, 0.5, 0.5]
+P['furniture'] = []
+props = []
+
+
+def region(x, z):
+    for zn in d['zones']:
+        if zn.get('city') and zn['min'][0] <= x <= zn['max'][0] and zn['min'][1] <= z <= zn['max'][1]:
+            return zn['id']
+    return 'city'
+
+
+def put(kind, x, z, yaw=0, size=None, color=None):
+    """Mette un arredo. Il centro si aggiusta di pochi centimetri perche' i bordi cadano sulla griglia da 25 cm."""
+    foot = size if kind == 'house' else FOOT[kind]
+    if foot:
+        w, h, dep = foot
+        if yaw % 180 == 90:
+            w, dep = dep, w
+        x0, z0 = round((x - w / 2) * 4) / 4, round((z - dep / 2) * 4) / 4
+        x, z = x0 + w / 2, z0 + dep / 2
+        n_solid[0] += 1
+        d['solids'].append({'id': 'city_prop_%s_%d' % (kind, n_solid[0]), 'min': [x0, 0, z0], 'max': [x0 + w, h, z0 + dep], 'mat': 'prop'})
+        props.append((kind, x0, z0, x0 + w, z0 + dep, h))
+    it = {'kind': kind, 'pos': [round(x, 3), 0.0, round(z, 3)], 'yaw': yaw, 'zone': region(x, z)}
+    if size:
+        it['size'] = list(size)
+    if color:
+        it['color'] = color
+    P['furniture'].append(it)
+
+
+CREAM, ROSE, SAGE, SKY, OCHRE, LILAC = [0.78, 0.7, 0.56], [0.72, 0.5, 0.44], [0.52, 0.6, 0.48], [0.46, 0.58, 0.68], [0.76, 0.58, 0.32], [0.6, 0.52, 0.72]
+
+# Corridoio e ingresso: un cantiere mai chiuso.
+for z in (13.0, 19.25):
+    put('lamp', -9.5, z)
+put('house', -12.75, 30.5, 90, (3.0, 2.5, 2.0), CREAM)
+put('house', -4.6, 27.25, 0, (2.5, 2.4, 2.0), ROSE)
+put('scaffold', -11.0, 26.9)
+put('lamp', -6.6, 27.4)
+put('table', -0.75, 31.6, 270)
+put('easel', -1.2, 33.4, 270)
+put('crates', -13.1, 35.0, 90)
+put('barrel', -3.0, 36.9)
+put('barrel', -3.7, 37.2)
+put('cart', -4.9, 33.0)
+put('sign', -10.75, 36.9)
+put('banner', -12.0, 26.0, 0, None, [0.55, 0.3, 0.26])
+put('banner', -1.4, 26.0, 0, None, [0.55, 0.3, 0.26])
+
+# Piazza: mercato, case, panchine attorno al quadrante.
+put('house', -12.4, 39.0, 0, (2.5, 2.8, 1.5), SAGE)
+put('house', 2.6, 39.25, 0, (3.0, 2.6, 2.0), OCHRE)
+put('stall', 10.6, 38.9, 0, None, [0.75, 0.32, 0.28])
+put('stall', 13.2, 41.75, 270, None, [0.3, 0.5, 0.62])
+put('barrel', 12.4, 38.6)
+put('sacks', 13.2, 39.2)
+put('bench', 0.0, 47.0)
+put('bench', -2.4, 44.5, 90)
+put('bench', 2.4, 44.5, 270)
+put('planter', -1.6, 49.4)
+put('planter', 1.6, 49.4, 0, None, [0.95, 0.7, 0.3])
+put('planter', -12.6, 49.4, 0, None, [0.7, 0.5, 0.95])
+for x, z in ((-4.9, 47.25), (4.9, 46.4), (-5.4, 43.0), (4.9, 43.4)):
+    put('lamp', x, z)
+put('statue', 9.2, 46.0, 225)
+put('cart', 12.6, 48.9, 0)
+put('sign', -10.5, 42.4)
+put('rug', 0.0, 41.9, 0, (2.2, 0.0, 1.4), [0.5, 0.24, 0.22])
+
+# Chiuse: tubi, macchine, la casa del guardiano.
+put('machine', -18.0, 27.2)
+put('pipe', -16.5, 37.45, 0, (1.5, 0, 0))
+put('pipe', -14.55, 34.5, 90, (5.5, 0, 0))
+put('barrel', -14.6, 30.4)
+put('barrel', -14.6, 31.1)
+put('house', -26.9, 31.5, 90, (3.0, 2.5, 2.0), SKY)
+put('barrel', -27.4, 35.3)
+put('crate', -24.4, 37.2)
+put('bench', -14.6, 41.6, 270)
+put('lamp', -14.5, 49.4)
+put('machine', -27.2, 46.0, 90)
+put('pipe', -27.6, 42.0, 90, (3.5, 0, 0))
+put('crate', -24.0, 38.8)
+put('barrel', -24.0, 49.3)
+put('crates', -14.7, 52.0, 90)
+put('table', -14.7, 57.5, 270)
+put('pipe', -14.55, 54.7, 90, (3.0, 0, 0))
+put('house', -26.9, 55.25, 90, (2.5, 2.4, 2.0), SAGE)
+put('lamp', -23.6, 60.9)
+put('sacks', -18.4, 61.2)
+
+# Lanternai: botteghe, banchi da ottico, lampioni.
+put('house', 21.0, 27.0, 0, (3.0, 2.6, 1.5), OCHRE)
+put('shelf', 14.5, 31.6, 90, None, [0.8, 0.6, 0.3])
+put('desk', 14.75, 34.2, 90)
+put('crates', 27.4, 33.4, 90)
+put('lamp', 23.0, 36.75)
+put('bench', 27.5, 30.0, 270)
+put('banner', 17.6, 26.0, 0, None, [0.7, 0.45, 0.15])
+put('banner', 25.6, 26.0, 0, None, [0.7, 0.45, 0.15])
+put('house', 26.4, 39.25, 0, (3.0, 2.6, 2.0), CREAM)
+put('lamp', 20.4, 45.4)
+put('lamp', 14.6, 49.0)
+put('desk', 21.0, 49.4, 180)
+put('shelf', 18.8, 49.5, 180, None, [0.8, 0.6, 0.3])
+put('barrel', 27.4, 49.3)
+put('crate', 27.4, 44.7)
+put('house', 15.25, 57.0, 90, (3.0, 2.5, 2.0), ROSE)
+put('lamp', 14.6, 53.7)
+put('bench', 27.5, 55.6, 270)
+put('stall', 20.6, 51.0, 0, None, [0.85, 0.6, 0.2])
+put('barrel', 22.6, 51.0)
+put('crate', 14.7, 60.9)
+
+# Campane: il forno, le case, lo scrittoio.
+put('house', -12.75, 57.5, 90, (3.5, 2.7, 2.0), LILAC)
+put('kiln', -1.1, 55.9, 270)
+put('table', -0.7, 53.8, 270)
+put('sacks', -0.8, 61.2)
+put('lamp', -9.6, 51.2)
+put('bench', -10.6, 61.3, 180)
+put('planter', -3.6, 61.35, 0, None, [0.75, 0.5, 0.95])
+put('house', -3.0, 63.25, 0, (3.5, 2.6, 2.0), SAGE)
+put('house', -10.6, 63.0, 0, (2.0, 2.4, 1.5), ROSE)
+put('lamp', -9.0, 65.4)
+put('cart', -9.6, 73.0)
+put('bench', -4.6, 73.3, 180)
+put('barrel', -13.4, 70.4)
+put('shelf', -21.5, 62.5)
+put('shelf', -19.25, 62.5)
+put('desk', -21.4, 64.6)
+put('desk', -18.6, 64.6)
+put('easel', -16.6, 63.0)
+put('bookpile', -23.4, 62.8, 20)
+put('bookpile', -17.4, 65.6, 50)
+put('rug', -20.0, 64.7, 0, (5.0, 0.0, 2.6), [0.36, 0.28, 0.5])
+put('statue', -15.0, 70.6, 270)
+put('lamp', -21.4, 68.0)
+
+# Calchi: statue, stampi, presse. Le arene restano sgombre al centro.
+for x, z, yaw in ((0.8, 53.8, 90), (0.8, 56.0, 90), (13.2, 53.0, 270), (13.2, 56.0, 270), (13.2, 58.2, 270)):
+    put('statue', x, z, yaw)
+put('mold', 0.8, 58.2, 90)
+put('shelf', 3.4, 50.5, 0, None, [0.8, 0.76, 0.7])
+put('shelf', 10.6, 50.5, 0, None, [0.8, 0.76, 0.7])
+put('crates', 3.4, 61.35, 180)
+put('sacks', 11.0, 61.3)
+put('mold', 3.6, 62.75)
+put('mold', 10.0, 62.75)
+put('kiln', 9.8, 72.9, 180)
+put('statue', 10.6, 69.6, 200)
+put('press', 24.4, 63.1)
+put('machine', 15.4, 65.4, 90)
+put('mold', 27.4, 66.6, 270)
+put('statue', 22.9, 62.75)
+put('statue', 17.0, 62.75)
+put('crates', 18.4, 73.35, 180)
+put('sacks', 16.6, 73.3)
+
+# Torre: la stanza di chi disegna.
+put('shelf', 1.6, 26.6)
+put('shelf', 4.0, 26.6)
+put('desk', 2.4, 28.4)
+put('easel', 12.6, 28.9, 225)
+put('bookpile', 5.4, 28.7, 10)
+put('bookpile', 1.0, 28.9, 70)
+put('banner', 5.4, 26.0, 0, None, [0.3, 0.3, 0.55])
+put('banner', 9.2, 26.0, 0, None, [0.3, 0.3, 0.55])
+put('rug', 7.0, 33.6, 0, (2.4, 0.0, 7.4), [0.34, 0.26, 0.5])
+put('statue', 1.0, 36.9, 135)
+put('statue', 13.0, 32.6, 270)
+
+# Controlli: nessun arredo addosso a muri, altri arredi, porte, oggetti, nemici o al percorso della luce.
+errors = []
+for i, (k, x0, z0, x1, z1, h) in enumerate(props):
+    who = '%s (%.2f, %.2f)' % (k, (x0 + x1) / 2, (z0 + z1) / 2)
+    for (k2, a0, b0, a1, b1, _) in props[i + 1:]:
+        if x0 < a1 and a0 < x1 and z0 < b1 and b0 < z1:
+            errors.append('%s sopra %s (%.2f, %.2f)' % (who, k2, (a0 + a1) / 2, (b0 + b1) / 2))
+    for s in d['solids']:
+        if s['mat'] in ('wall', 'stone') and s['max'][1] > 0.3 and x0 < s['max'][0] and s['min'][0] < x1 and z0 < s['max'][2] and s['min'][2] < z1:
+            errors.append('%s dentro il muro %s' % (who, s['id']))
+    if not any(s['mat'] == 'ground' and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
+        errors.append('%s esce dal pavimento' % who)
+
+    def dist(px, pz):
+        return (max(x0 - px, 0, px - x1) ** 2 + max(z0 - pz, 0, pz - z1) ** 2) ** 0.5
+    pts = [('forziere ' + c['id'], c['pos'], 0.75) for c in P['chests']] + [('santuario ' + c['id'], c['pos'], 1.05) for c in P['shrines']]
+    pts += [('arrivo ' + c['id'], c['spawn'], 0.8) for c in P['shrines']] + [('leva ' + c['id'], c['pos'], 0.75) for c in P['levers']]
+    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double') else 0.6) for e in P['enemies']]
+    pts += [('specchio ' + m['id'], m['pos'], 0.9) for b in P['beams'] for m in b['mirrors']] + [('cristallo', b[q] if q == 'receiver' else b[q]['pos'], 0.8) for b in P['beams'] for q in ('receiver', 'emitter')]
+    pts += [('campana ' + b['id'], b['pos'], 1.2) for p_ in P['bells'] for b in p_['bells']]
+    pts += [('anello ' + q['id'], q[k3], 0.7) for q in P['hooks'] for k3 in ('pos', 'land')]
+    story = json.load(open(os.path.join(os.path.dirname(PATH), 'story.json'), encoding='utf-8'))
+    for n in story['npcs']:
+        pts += [('personaggio ' + n['id'], q, 0.75) for q in [n['pos']] + [m['pos'] for m in n.get('moves', [])]]
+        for a, b in zip(n.get('walk', []), n.get('walk', [])[1:]):
+            pts += [('passeggiata ' + n['id'], [a[0] + (b[0] - a[0]) * t / 20, 0, a[1] + (b[1] - a[1]) * t / 20], 0.4) for t in range(21)]
+    for name, q, r in pts:
+        if dist(q[0], q[2]) < r:
+            errors.append('%s troppo vicino a %s (%.2f m)' % (who, name, dist(q[0], q[2])))
+    for g in P['gates']:   # un metro libero davanti e dietro ogni porta
+        if x0 < g['max'][0] + 1.0 and g['min'][0] - 1.0 < x1 and z0 < g['max'][2] + 1.0 and g['min'][2] - 1.0 < z1:
+            errors.append('%s ostruisce la porta %s' % (who, g['id']))
+    for (ax, line, o0, o1) in DOORS:
+        lo, hi = ((o0, line - 1.0), (o1, line + 1.0)) if ax == 'x' else ((line - 1.0, o0), (line + 1.0, o1))
+        if x0 < hi[0] and lo[0] < x1 and z0 < hi[1] and lo[1] < z1:
+            errors.append('%s ostruisce il varco %s=%s %s-%s' % (who, ax, line, o0, o1))
+    if h >= 0.95:
+        for b in P['beams']:
+            path = [b['emitter']['pos']] + [m['pos'] for m in b['mirrors']] + [b['receiver']]
+            for p, q in zip(path, path[1:]):
+                if min(p[0], q[0]) - 0.2 < x1 and x0 < max(p[0], q[0]) + 0.2 and min(p[2], q[2]) - 0.2 < z1 and z0 < max(p[2], q[2]) + 0.2:
+                    errors.append('%s sul raggio' % who)
+# Le macerie sparse lasciano il posto agli arredi.
+d['decor'] = [x for x in d['decor'] if not x.get('city') or not any(x0 - 0.35 < x['pos'][0] < x1 + 0.35 and z0 - 0.35 < x['pos'][2] < z1 + 0.35 for (_, x0, z0, x1, z1, _h) in props)]
+if errors:
+    raise SystemExit('ARREDI DA SPOSTARE:\n  ' + '\n  '.join(sorted(set(errors))))
 
 
 # --- Scrittura: una riga per elemento, come il resto del file -------------------------------------------------------------

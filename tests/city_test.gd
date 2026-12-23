@@ -144,7 +144,7 @@ func _initialize() -> void:
 
 	print("=== L'ALTRO CARTOGRAFO ===")
 	var other: CharacterBody3D = main._bosses[1]
-	check("e' il secondo boss, con 14 PV", other.kind == "double" and other.max_hp == 14)
+	check("e' il secondo boss, con 12 PV", other.kind == "double" and other.max_hp == 12)
 	p.max_hp = 40
 	p.heal_full()
 	p.teleport_to(Vector3(7.0, 0.05, 35.0))
@@ -244,6 +244,28 @@ func _initialize() -> void:
 	old_bits[100] = 255
 	m.deserialize(Marshalls.raw_to_base64(old_bits))
 	check("la mappa di un salvataggio di prima della citta' si conserva", m.explored_count() == 8, str(m.explored_count()))
+
+	print("=== ARREDI E ABITANTI ===")
+	var Furniture: GDScript = load("res://scripts/furniture.gd")
+	var items: Array = w._props["furniture"]
+	var kinds := {}
+	for it: Dictionary in items:
+		kinds[it["kind"]] = true
+	check("piu' di cento arredi, di almeno venti tipi, tutti noti", items.size() > 100 and kinds.size() >= 20 and kinds.keys().all(func(k: String) -> bool: return k in Furniture.KINDS), "%d arredi, %d tipi" % [items.size(), kinds.size()])
+	var meshes: int = w.get_children().filter(func(n: Node) -> bool: return str(n.name).begins_with("Furniture_")).size()
+	check("ma poche mesh (fusi per riquadro)", meshes < 60, str(meshes))
+	check("i quartieri con il sigillo sono di nuovo illuminati", w._lamps["locks"].emission_energy_multiplier > 1.5 and w._lamps["plaza"].emission_energy_multiplier > 1.5)
+	var walker: Node3D = w._npcs["cz_posta"]["node"]
+	w.player.teleport_to(Vector3(0, 0.05, 4))
+	var from := walker.position
+	for i in range(240):
+		walker._process(1.0 / 60.0)
+	check("il postino passeggia", walker.position.distance_to(from) > 1.0)
+	w.player.global_position = walker.global_position + Vector3(1, 0, 0)
+	from = walker.position
+	for i in range(60):
+		walker._process(1.0 / 60.0)
+	check("e si ferma se ti avvicini", walker.position.distance_to(from) < 0.01)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

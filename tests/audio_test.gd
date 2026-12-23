@@ -109,6 +109,47 @@ func _initialize() -> void:
 	check("i suoni vengono generati in background e diventano disponibili", audio.available, "%d ms di rendering" % audio.load_ms)
 	check("la musica parte", audio._music.playing)
 
+	print("=== TEMI MUSICALI ===")
+	check("otto temi composti in Rust", audio._native.theme_names().size() == 8)
+	var all_themes := true
+	for z: String in audio.ZONE_THEME:
+		all_themes = all_themes and audio.ZONE_THEME[z] in audio._native.theme_names()
+	for k: String in main.BOSS_NAMES:
+		all_themes = all_themes and k in audio._native.theme_names()
+	check("ogni quartiere e ogni boss hanno un tema che esiste", all_themes)
+	check("nel cortile suona la musica d'ambiente", audio.theme == "ambient")
+	main.set_process(false)   # qui il tema lo decide il test
+	audio.set_music("locks")
+	check("la musica non cambia di colpo", audio.theme == "ambient" and audio.theme_wanted == "locks")
+	audio.set_music("")
+	await create_timer(1.6).timeout
+	check("sfiorare un quartiere e tornare indietro non cambia nulla", audio.theme == "ambient")
+	audio.set_music("locks")
+	var t1 := Time.get_ticks_msec()
+	while audio.theme != "locks" and Time.get_ticks_msec() - t1 < 12000:
+		await process_frame
+	check("restandoci, entra il suo tema mentre l'altro svanisce", audio.theme == "locks" and audio._music.playing and audio._music_out.playing, "%d ms" % (Time.get_ticks_msec() - t1))
+	audio.prepare_theme("double")
+	t1 = Time.get_ticks_msec()
+	while not audio._themes.has("double") and Time.get_ticks_msec() - t1 < 12000:
+		await process_frame
+	audio.set_music("", "double")
+	await process_frame
+	await process_frame
+	check("il tema del boss, gia' pronto, parte subito", audio.theme == "double")
+	audio.set_music("locks")
+	await process_frame
+	await process_frame
+	check("finito il combattimento torna quello del quartiere, da dove era rimasto", audio.theme == "locks" and audio._theme_pos.has("double"))
+	for z: String in ["plaza", "lights", "bells", "works", "tower"]:
+		audio.prepare_theme(z)
+	t1 = Time.get_ticks_msec()
+	while not audio._theme_queue.is_empty() and Time.get_ticks_msec() - t1 < 30000:
+		await process_frame
+	check("in memoria restano pochi temi, e quello che suona c'e' sempre", audio._theme_order.size() <= audio.MAX_THEMES and audio._themes.has("locks") and audio._themes.has("ambient"), str(audio._theme_order))
+	audio.set_music("")
+	main.set_process(true)
+
 	print("=== EVENTI -> SUONI ===")
 	var before: Dictionary = audio.stats.duplicate()
 	p.teleport_to(Vector3(4, 0.05, 5))

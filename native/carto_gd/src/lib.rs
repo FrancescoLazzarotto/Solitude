@@ -1,7 +1,7 @@
 //! Involucro GDExtension: espone `carto_core` a Godot. Qui NON c'e' logica di gioco,
 //! solo conversioni di tipo e un po' di parallelismo.
 
-use carto_core::{dsp::SAMPLE_RATE, level, synth, wav};
+use carto_core::{dsp::SAMPLE_RATE, level, music, synth, wav};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -31,6 +31,9 @@ unsafe impl ExtensionLibrary for CartoExtension {}
 struct CartoAudio {
     base: Base<RefCounted>,
     job: Option<std::thread::JoinHandle<Option<Rendered>>>,
+    /// Un tema musicale alla volta, chiesto quando si cambia zona.
+    theme_job: Option<std::thread::JoinHandle<Option<Vec<u8>>>>,
+    theme_name: String,
     /// Segnala al thread di rendering di fermarsi (quando l'oggetto viene distrutto).
     cancel: Arc<AtomicBool>,
 }
@@ -41,6 +44,9 @@ impl Drop for CartoAudio {
     fn drop(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
         if let Some(job) = self.job.take() {
+            let _ = job.join();
+        }
+        if let Some(job) = self.theme_job.take() {
             let _ = job.join();
         }
     }
@@ -111,7 +117,7 @@ impl CartoAudio {
         if pcm.is_empty() {
             return None;
         }
-        Some(make_stream(pcm.as_slice(), stereo, looped))
+        Some(stream_from(&pcm, stereo, looped))
     }
 
     /// Avvia in background (thread di Rust) il rendering di tutti gli effetti e della musica.
@@ -165,6 +171,49 @@ impl CartoAudio {
         out
     }
 
+    /// Nomi dei temi (uno per quartiere e uno per boss).
+    #[func]
+    fn theme_names(&self) -> PackedStringArray {
+        music::THEMES.iter().map(|n| GString::from(*n)).collect()
+    }
+
+    /// Comincia a comporre un tema in background. False se il nome non esiste o se ne sta gia' preparando un altro.
+    #[func]
+    fn start_theme(&mut self, name: GString, seed: i64) -> bool {
+        let name = name.to_string();
+        if self.theme_job.is_some() || !music::THEMES.contains(&name.as_str()) {
+            return false;
+        }
+        self.theme_name = name.clone();
+        let cancel = Arc::clone(&self.cancel);
+        self.theme_job = Some(std::thread::spawn(move || {
+            carto_core::sys::background_priority();
+            let m = music::render_theme(&name, seed as u64, &cancel)?;
+            Some(wav::pcm16_stereo(&m.l, &m.r))
+        }));
+        true
+    }
+
+    #[func]
+    fn is_theme_done(&self) -> bool {
+        self.theme_job.as_ref().is_some_and(|j| j.is_finished())
+    }
+
+    /// Ritira il tema pronto: `{name, pcm}`; vuoto se non ce n'e' uno. Lo stream lo crea
+    /// `audio.gd` in un thread: insieme, le copie da ~8 MB farebbero saltare un paio di fotogrammi.
+    #[func]
+    fn take_theme(&mut self) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        if !self.is_theme_done() {
+            return out;
+        }
+        if let Some(Ok(Some(pcm))) = self.theme_job.take().map(|j| j.join()) {
+            out.set(&"name".to_variant(), &GString::from(self.theme_name.as_str()).to_variant());
+            out.set(&"pcm".to_variant(), &PackedByteArray::from(pcm.as_slice()).to_variant());
+        }
+        out
+    }
+
     /// Musica pronta, in modo sincrono (blocca ~0.8 s: in gioco usa start_render).
     #[func]
     fn render_music(&self, seed: i64, loop_secs: f64) -> Option<Gd<AudioStreamWav>> {
@@ -196,13 +245,17 @@ fn render_bank_pcm(seed: u64) -> Vec<(&'static str, Vec<u8>)> {
 }
 
 fn make_stream(pcm: &[u8], stereo: bool, looped: bool) -> Gd<AudioStreamWav> {
+    stream_from(&PackedByteArray::from(pcm), stereo, looped)
+}
+
+fn stream_from(pcm: &PackedByteArray, stereo: bool, looped: bool) -> Gd<AudioStreamWav> {
     let bytes_per_frame = if stereo { 4 } else { 2 };
     let frames = (pcm.len() / bytes_per_frame) as i32;
     let mut s = AudioStreamWav::new_gd();
     s.set_format(Format::FORMAT_16_BITS);
     s.set_mix_rate(SAMPLE_RATE as i32);
     s.set_stereo(stereo);
-    s.set_data(&PackedByteArray::from(pcm));
+    s.set_data(pcm);
     if looped {
         s.set_loop_mode(LoopMode::FORWARD);
         s.set_loop_begin(0);

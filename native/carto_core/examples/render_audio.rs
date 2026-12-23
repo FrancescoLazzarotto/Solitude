@@ -26,4 +26,11 @@ fn main() {
     let pcm = wav::pcm16_stereo(&m.l, &m.r);
     fs::write(dir.join("music_ambient.wav"), wav::wav_file(&pcm, 2, SAMPLE_RATE)).unwrap();
     println!("music_ambient  {music_secs:.0} s  render {:.0} ms", t.elapsed().as_secs_f32() * 1000.0);
+    for name in carto_core::music::THEMES {
+        let t = Instant::now();
+        let m = carto_core::music::render_theme(name, 2024, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        fs::write(dir.join(format!("theme_{name}.wav")), wav::wav_file(&wav::pcm16_stereo(&m.l, &m.r), 2, SAMPLE_RATE)).unwrap();
+        println!("theme_{name:<8} {:>5.1} s  render {:.0} ms", m.l.len() as f32 / SAMPLE_RATE as f32, t.elapsed().as_secs_f32() * 1000.0);
+    }
+    println!("rms ambient {:.3}", carto_core::dsp::rms(&m.l));
 }

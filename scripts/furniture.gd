@@ -1,0 +1,322 @@
+extends RefCounted
+## Arredi della citta' (`props.furniture` nei dati, generati da tools/make_city.py): case, banchi, scaffali, macchine...
+## Solo aspetto: l'ingombro sta nei solidi con materiale "prop", gli stessi che vedono fisica e validatore.
+## Tutti gli arredi di un riquadro finiscono in UNA mesh opaca, piu' una per le luci: decine di oggetti, due draw call.
+
+const MeshKit := preload("res://scripts/mesh_kit.gd")
+const LevelArt := preload("res://scripts/level_art.gd")
+const CELL := 14.0
+
+const WOOD := Color(0.42, 0.29, 0.19)
+const DARK := Color(0.25, 0.18, 0.14)
+const IRON := Color(0.27, 0.28, 0.32)
+const BRASS := Color(0.75, 0.56, 0.26)
+const PLASTER := Color(0.78, 0.74, 0.68)
+const PAPER := Color(0.88, 0.8, 0.6)
+const STONE := Color(0.46, 0.46, 0.5)
+const LEAF := Color(0.2, 0.42, 0.2)
+const KINDS := ["house", "barrel", "crate", "crates", "table", "desk", "bench", "stall", "lamp", "statue", "mold", "shelf", "press", "kiln",
+	"planter", "cart", "machine", "pipe", "sacks", "rug", "banner", "sign", "scaffold", "bookpile", "easel"]
+
+
+## Ritorna {quartiere: materiale delle sue luci}: si ravvivano quando il quartiere torna in funzione.
+static func build(parent: Node3D, items: Array, paint: Material) -> Dictionary:
+	var solid := {}
+	var glow := {}
+	var lamps := {}
+	for it: Dictionary in items:
+		var kind := str(it.get("kind", ""))
+		if kind not in KINDS:
+			continue
+		var pos := Vector3(float(it["pos"][0]), float(it["pos"][1]), float(it["pos"][2]))
+		var zone := str(it.get("zone", ""))
+		var key := "%s|%d|%d" % [zone, floori(pos.x / CELL), floori(pos.z / CELL)]
+		if not solid.has(key):
+			solid[key] = MeshKit.new()
+			glow[key] = MeshKit.new()
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(it.get("yaw", 0.0)))), pos)
+		(solid[key] as RefCounted).base = xf
+		(glow[key] as RefCounted).base = xf
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(it["pos"]))
+		_draw(kind, solid[key], glow[key], it, rng)
+	for key: String in solid:
+		var zone := key.get_slice("|", 0)
+		if not lamps.has(zone):
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.vertex_color_is_srgb = true
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.72, 0.38)
+			m.emission_energy_multiplier = 0.25
+			lamps[zone] = m
+		for part: Array in [[solid[key], paint, true], [glow[key], lamps[zone], false]]:
+			if (part[0] as RefCounted).faces == 0:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.name = "Furniture_" + key.replace("|", "_").replace("-", "m") + ("" if part[2] else "_glow")
+			mi.mesh = part[0].mesh()
+			mi.material_override = part[1]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(mi)
+	return lamps
+
+
+## Un arredo, con il davanti verso +z e la base a quota 0. `s` = pezzi opachi, `g` = pezzi luminosi.
+static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rng: RandomNumberGenerator) -> void:
+	var c := Color.WHITE
+	if it.has("color"):
+		c = Color(float(it["color"][0]), float(it["color"][1]), float(it["color"][2]))
+	var size: Array = it.get("size", [1.0, 1.0, 1.0])
+	var w := float(size[0])
+	var h := float(size[1])
+	var d := float(size[2])
+	match kind:
+		"house": _house(s, g, w, h, d, c, rng)
+		"barrel":
+			_barrel(s, Vector3.ZERO, rng)
+		"crate":
+			_crate(s, Vector3.ZERO, 0.66, rng)
+		"crates":
+			_crate(s, Vector3(-0.34, 0, -0.05), 0.62, rng)
+			_crate(s, Vector3(0.36, 0, 0.04), 0.6, rng)
+			_crate(s, Vector3(-0.02, 0.62, -0.02), 0.52, rng)
+		"table", "desk":
+			s.box(Vector3(1.42, 0.08, 0.68), 0.03, Vector3(0, 0.74, 0), WOOD)
+			for x: float in [-0.6, 0.6]:
+				for z: float in [-0.24, 0.24]:
+					s.box(Vector3(0.09, 0.7, 0.09), 0.02, Vector3(x, 0.35, z), DARK)
+			for i in range(4):   # carte e un paio di libri
+				s.box(Vector3(rng.randf_range(0.2, 0.34), 0.012, rng.randf_range(0.22, 0.3)), 0.0, Vector3(rng.randf_range(-0.5, 0.5), 0.79 + 0.008 * i, rng.randf_range(-0.16, 0.16)), PAPER, Basis(Vector3.UP, rng.randf_range(-0.6, 0.6)))
+			s.box(Vector3(0.2, 0.07, 0.28), 0.01, Vector3(0.5, 0.83, 0.05), Color(0.45, 0.2, 0.2), Basis(Vector3.UP, 0.3))
+			if kind == "desk":   # leggio, calamaio e candela
+				s.box(Vector3(0.5, 0.04, 0.36), 0.01, Vector3(-0.2, 0.92, -0.08), PAPER, Basis(Vector3.RIGHT, 0.5))
+				s.frustum(0.05, 0.04, 0.08, 6, Vector3(0.22, 0.78, 0.2), IRON)
+				s.frustum(0.03, 0.03, 0.14, 6, Vector3(-0.58, 0.78, 0.18), Color(0.9, 0.86, 0.75))
+				g.frustum(0.03, 0.0, 0.1, 5, Vector3(-0.58, 0.92, 0.18), Color(1.0, 0.8, 0.45))
+		"bench":
+			s.box(Vector3(1.42, 0.08, 0.42), 0.03, Vector3(0, 0.44, 0), WOOD)
+			for x: float in [-0.52, 0.52]:
+				s.box(Vector3(0.12, 0.42, 0.36), 0.03, Vector3(x, 0.21, 0), STONE)
+		"stall":
+			s.box(Vector3(1.9, 0.85, 0.7), 0.04, Vector3(0, 0.42, 0.1), WOOD)
+			s.box(Vector3(1.98, 0.07, 0.86), 0.02, Vector3(0, 0.88, 0.1), DARK)
+			for x: float in [-0.92, 0.92]:
+				s.box(Vector3(0.08, 2.0, 0.08), 0.02, Vector3(x, 1.0, -0.4), DARK)
+				s.box(Vector3(0.08, 1.75, 0.08), 0.02, Vector3(x, 0.87, 0.42), DARK)
+			for i in range(6):   # tenda a strisce
+				s.box(Vector3(0.335, 0.05, 1.1), 0.01, Vector3(-0.835 + 0.334 * i, 1.92, 0.05), c if i % 2 == 0 else PLASTER, Basis(Vector3.RIGHT, 0.26))
+			for i in range(5):   # merce
+				var p := Vector3(-0.7 + 0.35 * i, 0.92, 0.1 + rng.randf_range(-0.12, 0.12))
+				if i % 2 == 0:
+					s.frustum(0.12, 0.09, 0.16, 7, p, c.lerp(BRASS, 0.5))
+				else:
+					s.box(Vector3(0.2, 0.12, 0.2), 0.03, p + Vector3(0, 0.06, 0), PAPER)
+		"lamp":
+			s.frustum(0.13, 0.1, 0.12, 6, Vector3.ZERO, IRON)
+			s.frustum(0.045, 0.035, 2.1, 6, Vector3(0, 0.1, 0), IRON)
+			s.box(Vector3(0.34, 0.04, 0.05), 0.01, Vector3(0, 1.95, 0), IRON)
+			s.frustum(0.2, 0.03, 0.16, 6, Vector3(0, 2.5, 0), IRON)
+			s.frustum(0.08, 0.15, 0.08, 6, Vector3(0, 2.16, 0), IRON)
+			g.frustum(0.12, 0.17, 0.28, 6, Vector3(0, 2.23, 0), Color(1.0, 0.86, 0.55))
+		"statue", "mold":
+			# Calchi del Cartografo: interi sul piedistallo, o ancora a meta' nello stampo.
+			var body := PLASTER if kind == "statue" else PLASTER.darkened(0.12)
+			var y := 0.34
+			s.box(Vector3(0.72, 0.34, 0.72), 0.06, Vector3(0, 0.17, 0), STONE if kind == "statue" else WOOD)
+			s.frustum(0.2, 0.31, 0.22, 9, Vector3(0, y, 0), body)
+			s.frustum(0.31, 0.23, 0.32, 9, Vector3(0, y + 0.22, 0), body)
+			if kind == "statue":
+				s.frustum(0.15, 0.25, 0.13, 9, Vector3(0, y + 0.56, 0), body)
+				s.frustum(0.25, 0.11, 0.19, 9, Vector3(0, y + 0.69, 0), body)
+				s.box(Vector3(0.32, 0.07, 0.06), 0.02, Vector3(0, y + 0.71, 0.21), body.darkened(0.45))
+				for sx: float in [-1.0, 1.0]:
+					s.frustum(0.1, 0.07, 0.13, 6, Vector3(0.32 * sx, y + 0.4, 0), body.darkened(0.08))
+				if rng.randf() < 0.6:   # la crepa sulla spalla
+					s.box(Vector3(0.03, 0.34, 0.03), 0.0, Vector3(0.2, y + 0.4, 0.2), body.darkened(0.6), Basis(Vector3.BACK, 0.5))
+			else:
+				for sx: float in [-1.0, 1.0]:
+					s.box(Vector3(0.1, 0.95, 0.66), 0.03, Vector3(0.33 * sx, 0.8, 0), DARK)
+					s.box(Vector3(0.14, 0.08, 0.7), 0.02, Vector3(0.33 * sx, 1.05, 0), IRON)
+		"shelf":
+			s.box(Vector3(1.94, 1.78, 0.1), 0.02, Vector3(0, 0.89, -0.18), DARK)
+			for x: float in [-0.94, 0.94]:
+				s.box(Vector3(0.08, 1.8, 0.44), 0.02, Vector3(x, 0.9, 0), WOOD)
+			for row in range(4):
+				s.box(Vector3(1.88, 0.05, 0.42), 0.01, Vector3(0, 0.08 + 0.56 * row, 0), WOOD)
+				if row == 3:
+					break
+				var x := -0.86
+				while x < 0.8:
+					var bw := rng.randf_range(0.07, 0.15)
+					if rng.randf() < 0.18:
+						x += 0.16
+						continue
+					var bh := rng.randf_range(0.28, 0.44)
+					var bc: Color = LevelArt.BOOK_COLORS[rng.randi() % LevelArt.BOOK_COLORS.size()] if not it.has("color") else c.lerp(PAPER, rng.randf_range(0.0, 0.6))
+					s.box(Vector3(bw * 0.92, bh, 0.28), 0.01, Vector3(x + bw * 0.5, 0.11 + 0.56 * row + bh * 0.5, 0.03), bc)
+					x += bw
+		"press":
+			s.box(Vector3(1.9, 0.5, 1.36), 0.08, Vector3(0, 0.25, 0), IRON)
+			for x: float in [-0.78, 0.78]:
+				s.box(Vector3(0.2, 1.6, 0.3), 0.04, Vector3(x, 0.95, -0.2), IRON.darkened(0.2))
+			s.box(Vector3(1.9, 0.3, 0.44), 0.06, Vector3(0, 1.72, -0.2), IRON)
+			s.frustum(0.12, 0.12, 0.7, 8, Vector3(0, 1.0, -0.2), BRASS)
+			s.box(Vector3(0.9, 0.16, 0.8), 0.04, Vector3(0, 1.0, -0.05), BRASS.darkened(0.3))
+			_gear(s, Vector3(0.98, 1.2, 0.2), 0.34, BRASS)
+			g.box(Vector3(0.8, 0.04, 0.6), 0.01, Vector3(0, 0.52, 0.1), Color(1.0, 0.45, 0.2))
+		"kiln":
+			s.frustum(0.72, 0.62, 0.8, 9, Vector3.ZERO, Color(0.5, 0.3, 0.24))
+			s.frustum(0.62, 0.26, 0.6, 9, Vector3(0, 0.8, 0), Color(0.44, 0.27, 0.22))
+			s.frustum(0.2, 0.17, 0.7, 7, Vector3(0, 1.4, 0), STONE)
+			s.box(Vector3(0.62, 0.52, 0.14), 0.05, Vector3(0, 0.46, 0.64), STONE)
+			g.box(Vector3(0.4, 0.32, 0.06), 0.04, Vector3(0, 0.44, 0.7), Color(1.0, 0.5, 0.18))
+		"planter":
+			s.box(Vector3(1.42, 0.42, 0.44), 0.05, Vector3(0, 0.21, 0), STONE)
+			s.box(Vector3(1.26, 0.04, 0.3), 0.0, Vector3(0, 0.42, 0), DARK)
+			for i in range(9):
+				var p := Vector3(rng.randf_range(-0.56, 0.56), 0.42, rng.randf_range(-0.1, 0.1))
+				s.frustum(0.09, 0.0, rng.randf_range(0.22, 0.42), 4, p, LEAF.lightened(rng.randf_range(0.0, 0.2)), Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), 0.35))
+				if i % 3 == 0:
+					s.frustum(0.06, 0.03, 0.06, 5, p + Vector3(0, 0.34, 0), c)
+		"cart":
+			s.box(Vector3(1.3, 0.1, 0.8), 0.02, Vector3(0, 0.46, 0), WOOD)
+			for z: float in [-0.38, 0.38]:
+				s.box(Vector3(1.3, 0.24, 0.06), 0.02, Vector3(0, 0.62, z), WOOD.lightened(0.08))
+				s.frustum(0.32, 0.32, 0.07, 10, Vector3(-0.2, 0.32, z * 1.12 - 0.035), DARK, Basis(Vector3.RIGHT, PI * 0.5))
+			for z: float in [-0.3, 0.3]:
+				s.box(Vector3(0.7, 0.06, 0.06), 0.02, Vector3(0.9, 0.5, z), DARK)
+			_sack(s, Vector3(-0.3, 0.52, 0.05), rng)
+			_sack(s, Vector3(0.2, 0.52, -0.08), rng)
+		"machine":
+			s.box(Vector3(1.86, 0.9, 1.2), 0.1, Vector3(0, 0.45, -0.1), IRON)
+			s.frustum(0.5, 0.42, 0.7, 10, Vector3(-0.35, 0.9, -0.1), BRASS.darkened(0.25))
+			s.frustum(0.44, 0.1, 0.24, 10, Vector3(-0.35, 1.6, -0.1), BRASS)
+			_gear(s, Vector3(0.55, 1.0, 0.52), 0.36, BRASS)
+			_gear(s, Vector3(0.12, 0.62, 0.52), 0.26, IRON.lightened(0.2))
+			s.frustum(0.1, 0.1, 1.0, 7, Vector3(0.62, 0.9, -0.3), IRON.lightened(0.1))
+			g.frustum(0.13, 0.13, 0.05, 10, Vector3(-0.35, 1.2, 0.4), Color(0.6, 0.95, 1.0), Basis(Vector3.RIGHT, PI * 0.5))
+		"pipe":   # corre lungo il muro per `size.x` metri
+			s.frustum(0.12, 0.12, w, 8, Vector3(-w * 0.5, 0.5, 0), BRASS.darkened(0.3), Basis(Vector3.BACK, -PI * 0.5))
+			var n := maxi(2, int(w / 1.5))
+			for i in range(n):
+				var x := -w * 0.5 + w * (i + 0.5) / n
+				s.frustum(0.17, 0.17, 0.12, 8, Vector3(x - 0.06, 0.5, 0), BRASS, Basis(Vector3.BACK, -PI * 0.5))
+				s.box(Vector3(0.1, 0.42, 0.12), 0.02, Vector3(x, 0.21, 0), IRON)
+		"sacks":
+			for p: Vector3 in [Vector3(-0.2, 0, 0.1), Vector3(0.22, 0, 0.05), Vector3(0, 0, -0.22), Vector3(0.02, 0.34, 0.0)]:
+				_sack(s, p, rng)
+		"rug":
+			s.box(Vector3(w, 0.02, d), 0.0, Vector3(0, 0.012, 0), c)
+			for k: float in [0.92, 0.72]:
+				s.box(Vector3(w * k, 0.004, d - w * (1.0 - k)), 0.0, Vector3(0, 0.024 + (1.0 - k) * 0.02, 0), c.lightened(0.25) if k > 0.8 else c.darkened(0.15))
+		"banner":   # appeso al muro, a 3.6 m
+			s.box(Vector3(1.1, 0.07, 0.07), 0.02, Vector3(0, 3.7, 0.08), DARK)
+			s.box(Vector3(0.92, 1.9, 0.03), 0.0, Vector3(0, 2.72, 0.07), c)
+			s.box(Vector3(0.7, 0.06, 0.04), 0.0, Vector3(0, 3.35, 0.08), c.lightened(0.35))
+			s.frustum(0.24, 0.24, 0.03, 4, Vector3(0, 2.75, 0.08), BRASS, Basis(Vector3.RIGHT, PI * 0.5))
+			for x: float in [-0.23, 0.23]:
+				s.frustum(0.32, 0.0, 0.4, 4, Vector3(x, 1.78, 0.07), c, Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3(1, 1, 0.08)))
+		"sign":
+			s.box(Vector3(0.09, 1.3, 0.09), 0.02, Vector3(0, 0.65, 0), DARK)
+			for i in range(2):
+				var y := 1.18 - 0.3 * i
+				s.box(Vector3(0.72, 0.2, 0.06), 0.02, Vector3(0.12 * (1 - 2 * i), y, 0.05), WOOD.lightened(0.1), Basis(Vector3.UP, 0.25 * (1 - 2 * i)))
+		"scaffold":
+			for x: float in [-1.15, 1.15]:
+				for z: float in [-0.4, 0.4]:
+					s.box(Vector3(0.09, 2.5, 0.09), 0.02, Vector3(x, 1.25, z), WOOD)
+			for y: float in [1.2, 2.3]:
+				s.box(Vector3(2.45, 0.07, 0.95), 0.01, Vector3(0, y, 0), WOOD.lightened(0.1))
+			s.box(Vector3(2.7, 0.07, 0.05), 0.01, Vector3(0, 0.62, 0.42), DARK, Basis(Vector3.BACK, 0.42))
+			_crate(s, Vector3(0.6, 1.24, 0), 0.4, rng)
+			_barrel(s, Vector3(-0.6, 0, 0), rng)
+		"bookpile":
+			var y := 0.0
+			for i in range(rng.randi_range(4, 8)):
+				var t := rng.randf_range(0.05, 0.1)
+				s.box(Vector3(0.36, t, 0.27), 0.01, Vector3(rng.randf_range(-0.04, 0.04), y + t * 0.5, 0), LevelArt.BOOK_COLORS[rng.randi() % LevelArt.BOOK_COLORS.size()], Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)))
+				y += t
+		"easel":   # un cavalletto con una mappa iniziata
+			for x: float in [-0.34, 0.34]:
+				s.box(Vector3(0.06, 1.7, 0.06), 0.01, Vector3(x, 0.82, 0.02), WOOD, Basis(Vector3.BACK, x * 0.25) * Basis(Vector3.RIGHT, -0.12))
+			s.box(Vector3(0.06, 1.6, 0.06), 0.01, Vector3(0, 0.78, -0.3), WOOD, Basis(Vector3.RIGHT, 0.25))
+			var tilt := Basis(Vector3.RIGHT, -0.12)
+			s.box(Vector3(1.0, 0.76, 0.04), 0.01, Vector3(0, 1.12, 0.06), PAPER, tilt)
+			for i in range(5):
+				s.box(Vector3(rng.randf_range(0.15, 0.5), 0.02, 0.01), 0.0, Vector3(rng.randf_range(-0.2, 0.2), 0.88 + 0.12 * i, 0.12 - 0.014 * i), Color(0.3, 0.3, 0.4), tilt * Basis(Vector3.BACK, PI * 0.5 * (i % 2)))
+
+
+static func _house(s: RefCounted, g: RefCounted, w: float, h: float, d: float, c: Color, rng: RandomNumberGenerator) -> void:
+	s.box(Vector3(w, 0.3, d), 0.02, Vector3(0, 0.15, 0), STONE)
+	s.box(Vector3(w - 0.12, h, d - 0.12), 0.02, Vector3(0, h * 0.5, 0), c)
+	for x: float in [-1.0, 1.0]:   # travi a vista
+		for z: float in [-1.0, 1.0]:
+			s.box(Vector3(0.14, h, 0.14), 0.02, Vector3(x * (w * 0.5 - 0.09), h * 0.5, z * (d * 0.5 - 0.09)), DARK)
+	s.box(Vector3(w, 0.13, 0.08), 0.02, Vector3(0, h * 0.56, d * 0.5 - 0.05), DARK)
+	# Tetto a due falde lungo x, con la gronda che sporge.
+	var ry := h
+	var rise := minf(1.0, d * 0.42)
+	var e := 0.18
+	var roof := Color(0.42, 0.22, 0.2).lerp(c, 0.2)
+	var a := PackedVector3Array([Vector3(-w * 0.5 - e, ry, d * 0.5 + e), Vector3(w * 0.5 + e, ry, d * 0.5 + e), Vector3(w * 0.5 + e, ry + rise, 0), Vector3(-w * 0.5 - e, ry + rise, 0)])
+	var b := PackedVector3Array([Vector3(-w * 0.5 - e, ry, -d * 0.5 - e), Vector3(w * 0.5 + e, ry, -d * 0.5 - e), Vector3(w * 0.5 + e, ry + rise, 0), Vector3(-w * 0.5 - e, ry + rise, 0)])
+	var mid := Vector3(0, ry, 0)
+	s.poly(a, mid, Transform3D.IDENTITY, roof)
+	s.poly(b, mid, Transform3D.IDENTITY, roof.darkened(0.15))
+	for x: float in [-1.0, 1.0]:
+		s.poly(PackedVector3Array([Vector3(x * (w * 0.5 + e), ry, d * 0.5 + e), Vector3(x * (w * 0.5 + e), ry, -d * 0.5 - e), Vector3(x * (w * 0.5 + e), ry + rise, 0)]), mid, Transform3D.IDENTITY, c.darkened(0.1))
+	s.box(Vector3(w + e * 2.0, 0.1, 0.16), 0.02, Vector3(0, ry + rise, 0), DARK)
+	s.box(Vector3(0.36, 0.8, 0.36), 0.04, Vector3(w * 0.28, ry + rise * 0.8, -d * 0.14), STONE)
+	# Porta e finestre: davanti e sul fianco che la camera vede.
+	var door := -w * 0.5 + 0.62 if rng.randf() < 0.5 else w * 0.5 - 0.62
+	s.box(Vector3(0.74, 1.36, 0.1), 0.03, Vector3(door, 0.7, d * 0.5 - 0.03), DARK)
+	s.box(Vector3(0.6, 1.24, 0.1), 0.02, Vector3(door, 0.64, d * 0.5), WOOD.lerp(c, 0.25))
+	s.frustum(0.03, 0.03, 0.06, 5, Vector3(door + 0.2, 0.62, d * 0.5 + 0.04), BRASS, Basis(Vector3.RIGHT, PI * 0.5))
+	var win := func(x: float, y: float) -> void:
+		s.box(Vector3(0.56, 0.6, 0.08), 0.02, Vector3(x, y, d * 0.5 - 0.02), DARK)
+		g.box(Vector3(0.44, 0.48, 0.06), 0.01, Vector3(x, y, d * 0.5 + 0.005), Color(1.0, 0.8, 0.45))
+		s.box(Vector3(0.04, 0.48, 0.03), 0.0, Vector3(x, y, d * 0.5 + 0.045), DARK)
+		s.box(Vector3(0.6, 0.07, 0.16), 0.02, Vector3(x, y - 0.34, d * 0.5 + 0.04), WOOD)
+	var n := maxi(1, int((w - 1.3) / 0.95))
+	for i in range(n):
+		win.call((-1.0 if door > 0.0 else 1.0) * (w * 0.5 - 0.5 - 0.95 * i), 0.92)
+	for i in range(maxi(1, int(w / 1.3))):
+		win.call(-w * 0.5 + w * (i + 0.5) / maxi(1, int(w / 1.3)), h * 0.78)
+	for x: float in [-1.0, 1.0]:
+		s.box(Vector3(0.08, 0.6, 0.56), 0.02, Vector3(x * (w * 0.5 - 0.04), h * 0.7, 0), DARK)
+		g.box(Vector3(0.06, 0.48, 0.44), 0.01, Vector3(x * (w * 0.5 - 0.01), h * 0.7, 0), Color(1.0, 0.8, 0.45))
+
+
+static func _barrel(s: RefCounted, p: Vector3, rng: RandomNumberGenerator) -> void:
+	var c := WOOD.lightened(rng.randf_range(0.0, 0.12))
+	s.frustum(0.19, 0.25, 0.34, 9, p, c)
+	s.frustum(0.25, 0.19, 0.34, 9, p + Vector3(0, 0.34, 0), c)
+	for y: float in [0.12, 0.52]:
+		s.frustum(0.242, 0.242, 0.05, 9, p + Vector3(0, y, 0), IRON)
+
+
+static func _crate(s: RefCounted, p: Vector3, a: float, rng: RandomNumberGenerator) -> void:
+	var b := Basis(Vector3.UP, rng.randf_range(-0.12, 0.12))
+	s.box(Vector3(a * 0.94, a * 0.94, a * 0.94), 0.01, p + Vector3(0, a * 0.5, 0), WOOD.lightened(0.12), b)
+	for y: float in [0.05, 0.95]:
+		for k: float in [-1.0, 1.0]:
+			s.box(Vector3(a, a * 0.1, a * 0.06), 0.01, p + b * Vector3(0, 0, k * a * 0.48) + Vector3(0, a * y, 0), DARK, b)
+			s.box(Vector3(a * 0.06, a * 0.1, a), 0.01, p + b * Vector3(k * a * 0.48, 0, 0) + Vector3(0, a * y, 0), DARK, b)
+
+
+static func _sack(s: RefCounted, p: Vector3, rng: RandomNumberGenerator) -> void:
+	var c := Color(0.62, 0.52, 0.36).lightened(rng.randf_range(-0.05, 0.12))
+	s.frustum(0.2, 0.22, 0.2, 7, p, c)
+	s.frustum(0.22, 0.07, 0.16, 7, p + Vector3(0, 0.2, 0), c)
+	s.frustum(0.05, 0.1, 0.08, 6, p + Vector3(0, 0.35, 0), c.darkened(0.1))
+
+
+## Ruota dentata rivolta verso +z.
+static func _gear(s: RefCounted, p: Vector3, r: float, c: Color) -> void:
+	var face := Basis(Vector3.RIGHT, PI * 0.5)
+	s.frustum(r * 0.82, r * 0.82, 0.09, 12, p, c, face)
+	s.frustum(r * 0.22, r * 0.22, 0.15, 7, p, c.darkened(0.4), face)
+	for i in range(8):
+		var b := Basis(Vector3.BACK, TAU * i / 8.0)
+		s.box(Vector3(r * 0.26, r * 0.28, 0.08), 0.01, p + b * Vector3(0, r * 0.9, 0) + Vector3(0, 0, 0.045), c, b)

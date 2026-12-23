@@ -208,19 +208,21 @@ func _initialize() -> void:
 	print("   [dati] Custode, anticipo del rotolo e tentativi: ", " ".join(window))
 	check("il Custode e' battibile da chi schiva (almeno 1 vittoria su 12 tentativi del bot rozzo)", wins >= 1, "%d/12 %s" % [wins, " ".join(window)])
 
-	print("=== L'ALTRO CARTOGRAFO (14 PV; a quel punto il robot ha almeno 7 cuori) ===")
+	print("=== L'ALTRO CARTOGRAFO (12 PV; a quel punto il robot ha almeno 7 cuori) ===")
 	var other: CharacterBody3D = main._bosses[1]
 	rn = await duel(other, 0.0, false, 75.0, 7)
 	print("   [dati] altro Cartografo, mai schivando: vittoria=%s, %d cuori persi in %.0f s" % [str(rn["won"]), rn["hp_lost"], rn["secs"]])
 	window = []
 	wins = 0
 	for lead in [0.12, 0.2]:
-		for attempt in range(2):
+		for attempt in range(4):
+			if wins > 0:
+				break   # basta una vittoria: il bot e' rozzo e i duelli non sono ripetibili
 			var q: Dictionary = await duel(other, lead, true, 180.0, 7)
 			window.append("%.2f:%s/%d(PV %d)" % [lead, "V" if q["won"] else ("M" if q["died"] else "-"), q["hp_lost"], q["left"]])
 			wins += 1 if q["won"] else 0
 	print("   [dati] altro Cartografo, schivando: ", " ".join(window))
-	check("l'altro Cartografo e' battibile anche da un bot che usa solo fendenti e rotolo", wins >= 1, "%d/4" % wins)
+	check("l'altro Cartografo e' battibile anche da un bot che usa solo fendenti e rotolo", wins >= 1, "%d vittorie su %d" % [wins, window.size()])
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

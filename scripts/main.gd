@@ -23,6 +23,8 @@ const BombScript := preload("res://scripts/bomb.gd")
 const BeamPuzzleScript := preload("res://scripts/beam_puzzle.gd")
 const NpcScript := preload("res://scripts/npc.gd")
 const DialogueScript := preload("res://scripts/dialogue.gd")
+const FurnitureScript := preload("res://scripts/furniture.gd")
+const FurnitureShader := preload("res://shaders/furniture.gdshader")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
@@ -39,6 +41,9 @@ const TOOL_KEYS := ["bombs", "hook"]   ## chiavi che sono anche strumenti
 const HOOK_LINE := 1.1                 ## altezza della fune: deve coincidere con HOOK_LINE in level.rs
 const WATER_LOW := -2.3
 const WATER_HIGH := -0.36
+## Riportato un sigillo, il suo quartiere si riaccende (e con la torre aperta, la piazza e l'ingresso).
+const RELIGHT := {"s_water": ["locks"], "s_light": ["lights"], "s_bells": ["bells"], "s_works": ["works"], "tower": ["plaza", "city", "tower"]}
+const LAMPS_ON := 2.2
 const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo"}
 const MENU_PATH := "res://scenes/menu.tscn"
 
@@ -135,6 +140,7 @@ var _mirror_its: Array[Node3D] = []
 var _beams: Array[Dictionary] = []     ## {node, grants, its}
 var _bells: Array[Dictionary] = []     ## {grants, progress, bells}
 var _waters: Array[Dictionary] = []    ## {key, mesh}
+var _lamps: Dictionary = {}            ## quartiere -> materiale di finestre e lampioni
 var _dial_gems: Dictionary = {}        ## sigillo -> materiale del cristallo
 var _bosses: Array[CharacterBody3D] = []
 var _scenes: Dictionary = {}
@@ -155,6 +161,7 @@ func _ready() -> void:
 	checkpoint_pos = LevelData.v3(first["spawn"])
 	checkpoint_id = str(first["id"])
 	_setup_input()
+	Audio.set_music("")   # (l'autoload sopravvive al ritorno al menu)
 	_build_environment()
 	_build_level()
 	_build_props()
@@ -259,6 +266,7 @@ func _build_level() -> void:
 		var tint := LevelData.color(_level["materials"][key])
 		match key:
 			"inlay": mats[key] = _mat(tint, 0.12)   # intarsi: una vena di luce nel pavimento
+			"prop": continue
 			"void": mats[key] = _mat(tint)
 			_:
 				mats[key] = LevelArt.stone_material(tint, noise)
@@ -271,6 +279,8 @@ func _build_level() -> void:
 		var hi := LevelData.v3(sd["max"])
 		if bool(sd.get("collide", true)):
 			_box_body(lo, hi)
+		if sd["mat"] == "prop":   # l'ingombro di un arredo: l'aspetto lo disegna furniture.gd
+			continue
 		var cell := Vector2i(floori((lo.x + hi.x) * 0.5 / BATCH_CELL), floori((lo.z + hi.z) * 0.5 / BATCH_CELL))
 		var key := "%s|%d|%d" % [sd["mat"], cell.x, cell.y]
 		if not batches.has(key):
@@ -307,6 +317,10 @@ func _build_props() -> void:
 	_build_bells()
 	_build_water()
 	_build_dial()
+	var paint := ShaderMaterial.new()
+	paint.shader = FurnitureShader
+	_stone_mats.append(paint)   # anche gli arredi si aprono quando coprono il robot
+	_lamps = FurnitureScript.build(self, _props.get("furniture", []), paint)
 	_build_npcs()
 	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)
 		decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
@@ -1416,8 +1430,14 @@ func _update_boss_bar() -> void:
 	for b in _bosses:
 		if b.alive and b.state != b.State.IDLE and not _dying:
 			hud.set_boss(BOSS_NAMES[b.kind], float(b.hp) / float(b.max_hp))
+			Audio.set_music("", b.kind)
 			return
 	hud.hide_boss()
+	var zone := zone_at(player.global_position)
+	Audio.set_music(zone)
+	for b in _bosses:   # nella stanza di un boss il suo tema si prepara in anticipo
+		if b.alive and zone == zone_at(b.spawn_position):
+			Audio.prepare_theme(b.kind)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1668,6 +1688,12 @@ func grant_key(key: String, instant := false) -> void:
 				(w["mesh"] as Node3D).position.y = WATER_HIGH
 			else:
 				create_tween().tween_property(w["mesh"], "position:y", WATER_HIGH, 3.0).set_trans(Tween.TRANS_SINE)
+	for z: String in RELIGHT.get(key, []):
+		if _lamps.has(z):
+			if instant:
+				(_lamps[z] as StandardMaterial3D).emission_energy_multiplier = LAMPS_ON
+			else:
+				create_tween().tween_property(_lamps[z], "emission_energy_multiplier", LAMPS_ON, 2.5)
 	if _dial_gems.has(key):
 		(_dial_gems[key] as StandardMaterial3D).emission_energy_multiplier = 2.4
 	_place_npcs()

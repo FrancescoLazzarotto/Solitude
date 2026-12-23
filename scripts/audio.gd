@@ -26,7 +26,9 @@ var _bank: Dictionary = {}
 var _pool: Array[AudioStreamPlayer3D] = []
 var _pool_idx := 0
 var _listener: AudioListener3D
-var _music: AudioStreamPlayer
+var _music: AudioStreamPlayer          ## chi sta suonando adesso
+var _music_out: AudioStreamPlayer      ## chi sta svanendo
+var _fades: Dictionary = {}            ## player -> Tween
 var _diag_no_music := false
 
 ## Acustica della stanza: riverbero sul bus degli effetti e filtro sulla musica. Cambia dolcemente da una zona all'altra.
@@ -39,15 +41,31 @@ const SPACES := {
 	"vault": {"room": 0.6, "damp": 0.5, "wet": 0.15, "cutoff": 20500.0},
 	"city": {"room": 0.5, "damp": 0.5, "wet": 0.12, "cutoff": 20500.0},
 	"plaza": {"room": 0.55, "damp": 0.45, "wet": 0.13, "cutoff": 20500.0},
-	"locks": {"room": 0.88, "damp": 0.3, "wet": 0.26, "cutoff": 9000.0},
+	"locks": {"room": 0.88, "damp": 0.3, "wet": 0.26, "cutoff": 14000.0},
 	"lights": {"room": 0.45, "damp": 0.55, "wet": 0.1, "cutoff": 20500.0},
 	"bells": {"room": 0.9, "damp": 0.25, "wet": 0.24, "cutoff": 20500.0},
 	"works": {"room": 0.5, "damp": 0.65, "wet": 0.12, "cutoff": 16000.0},
-	"tower": {"room": 0.95, "damp": 0.3, "wet": 0.3, "cutoff": 7000.0},
+	"tower": {"room": 0.95, "damp": 0.3, "wet": 0.3, "cutoff": 16000.0},
 	"mine": {"room": 0.88, "damp": 0.35, "wet": 0.26, "cutoff": 9000.0},
 	"serra": {"room": 0.3, "damp": 0.75, "wet": 0.06, "cutoff": 20500.0},
 	"obs": {"room": 0.85, "damp": 0.35, "wet": 0.25, "cutoff": 20500.0},
 }
+## Tema di ogni zona. Le zone senza voce (tutta la prima meta' del gioco) hanno la musica d'ambiente.
+const ZONE_THEME := {"city": "plaza", "plaza": "plaza", "locks": "locks", "lights": "lights", "bells": "bells", "works": "works", "tower": "tower"}
+const AMBIENT := "ambient"
+const THEME_SETTLE := 1.2      # secondi da passare in una zona prima che cambi la musica (sulle porte non salta avanti e indietro)
+const FADE_SECONDS := 2.8
+const BOSS_FADE_SECONDS := 0.7
+const MAX_THEMES := 4          # temi tenuti in memoria (~7 MB l'uno), oltre alla musica d'ambiente
+var theme := AMBIENT           ## tema che suona (o che sta entrando)
+var theme_wanted := AMBIENT
+var _theme_t := 0.0
+var _themes: Dictionary = {}   ## nome -> AudioStream
+var _theme_order: Array[String] = []
+var _theme_pos: Dictionary = {}  ## nome -> secondo a cui era arrivato (tornando in un quartiere si riprende da li')
+var _theme_queue: Array[String] = []
+var _theme_pcm: Dictionary = {}  ## tema ritirato, mentre un thread ne fa uno stream
+var _theme_task := -1
 const SPACE_SECONDS := 2.0   # tempo per passare da un'acustica all'altra
 var space := ""              # zona corrente (per i test)
 var space_now: Dictionary = SPACES[""].duplicate()
@@ -81,6 +99,9 @@ func _ready() -> void:
 	_music = AudioStreamPlayer.new()
 	_music.bus = &"Music"
 	add_child(_music)
+	_music_out = AudioStreamPlayer.new()
+	_music_out.bus = &"Music"
+	add_child(_music_out)
 
 	if args.has("--carto-audio-norender"):
 		set_process(false)   # player e listener esistono, ma nessun suono viene generato
@@ -120,8 +141,114 @@ func _apply_space() -> void:
 	_lowpass.cutoff_hz = space_now["cutoff"]
 
 
+## Quale tema va suonato adesso: quello del boss che combatte, altrimenti quello della zona.
+func set_music(zone: String, boss := "") -> void:
+	var want: String = boss if boss != "" else str(ZONE_THEME.get(zone, AMBIENT))
+	if want != theme_wanted:
+		theme_wanted = want
+		_theme_t = 0.0 if (boss != "" or theme in ["warden", "double"]) else THEME_SETTLE
+	prepare_theme(want)
+
+
+## Mette in coda la composizione di un tema (per averlo pronto prima che serva, es. entrando nella sala di un boss).
+func prepare_theme(id: String) -> void:
+	if id != AMBIENT and not _themes.has(id) and id not in _theme_queue:
+		_theme_queue.append(id)
+
+
+func _update_music(delta: float) -> void:
+	if not available or _diag_no_music:
+		return
+	if _theme_task != -1:
+		if not WorkerThreadPool.is_task_completed(_theme_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_theme_task)
+		_theme_task = -1
+		_store_theme(str(_theme_pcm["name"]), _theme_pcm["stream"])
+		_theme_pcm = {}
+	elif _native.is_theme_done():
+		_theme_pcm = _native.take_theme()
+		if not _theme_pcm.is_empty():
+			_theme_task = WorkerThreadPool.add_task(_make_theme_stream.bind(_theme_pcm))
+		return
+	if not _theme_queue.is_empty():
+		var next := _theme_queue[0]
+		if _themes.has(next) or not next in _native.theme_names():
+			_theme_queue.remove_at(0)
+		elif _native.start_theme(next, SEED):
+			pass   # resta in coda finche' non e' pronto: cosi' non lo si chiede due volte
+	_theme_t -= delta
+	if theme_wanted != theme and _theme_t <= 0.0 and _themes.has(theme_wanted):
+		_switch_to(theme_wanted)
+
+
+## In un thread di Godot (qui non si tocca l'estensione Rust): la copia di ~8 MB dentro lo stream dura 25 ms.
+static func _make_theme_stream(box: Dictionary) -> void:
+	var pcm: PackedByteArray = box["pcm"]
+	var st := AudioStreamWAV.new()
+	st.format = AudioStreamWAV.FORMAT_16_BITS
+	st.mix_rate = 44100
+	st.stereo = true
+	st.data = pcm
+	st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	st.loop_end = pcm.size() / 4
+	box["stream"] = st
+
+
+func _exit_tree() -> void:
+	if _theme_task != -1:
+		WorkerThreadPool.wait_for_task_completion(_theme_task)
+		_theme_task = -1
+
+
+func _store_theme(id: String, stream: AudioStream) -> void:
+	_themes[id] = stream
+	_theme_order.erase(id)
+	_theme_order.append(id)
+	while _theme_order.size() > MAX_THEMES:
+		var victim := ""
+		for t: String in _theme_order:
+			if t != theme and t != theme_wanted:
+				victim = t
+				break
+		if victim == "":
+			break
+		_theme_order.erase(victim)
+		_themes.erase(victim)
+
+
+func _switch_to(id: String) -> void:
+	var boss: bool = id in ["warden", "double"]
+	var secs := BOSS_FADE_SECONDS if boss else FADE_SECONDS
+	_theme_pos[theme] = _music.get_playback_position()
+	var old := _music
+	_music = _music_out
+	_music_out = old
+	theme = id
+	if id in _theme_order:   # usato adesso: sara' l'ultimo a essere scartato
+		_theme_order.erase(id)
+		_theme_order.append(id)
+	_music.stream = _themes[id]
+	_music.volume_db = -50.0
+	_music.play(0.0 if boss else float(_theme_pos.get(id, 0.0)))
+	_fade(_music, MUSIC_DB, secs, false)
+	_fade(old, -50.0, secs, true)
+
+
+func _fade(p: AudioStreamPlayer, to_db: float, secs: float, stop_after: bool) -> void:
+	if _fades.has(p) and (_fades[p] as Tween).is_valid():
+		(_fades[p] as Tween).kill()
+	var tw := create_tween()
+	_fades[p] = tw
+	# Salendo la curva parte in fretta e scendendo si trattiene: a meta' dissolvenza non c'e' un buco di volume.
+	tw.tween_property(p, "volume_db", to_db, secs).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN if stop_after else Tween.EASE_OUT)
+	if stop_after:
+		tw.tween_callback(p.stop)
+
+
 func _process(_delta: float) -> void:
 	update_space(_delta)
+	_update_music(_delta)
 	if _rendered or _native == null or not _native.is_render_done():
 		return
 	var t0 := Time.get_ticks_usec()
@@ -134,7 +261,8 @@ func _process(_delta: float) -> void:
 	var sfx: Dictionary = result["sfx"]
 	for key: String in sfx:
 		_bank[StringName(key)] = _native.pcm_to_stream(sfx[key], false, false)
-	_music.stream = _native.pcm_to_stream(result["music"], true, true)
+	_themes[AMBIENT] = _native.pcm_to_stream(result["music"], true, true)
+	_music.stream = _themes[AMBIENT]
 	load_ms = int(result["ms"])
 	available = true
 	_start_music()
@@ -148,7 +276,7 @@ func _start_music() -> void:
 		return
 	_music.volume_db = -60.0
 	_music.play()
-	create_tween().tween_property(_music, "volume_db", MUSIC_DB, 6.0)
+	_fade(_music, MUSIC_DB, 6.0, false)
 
 
 ## Riproduce un effetto. `pos` = posizione nel mondo (Vector3) oppure null per "qui, vicino al giocatore".

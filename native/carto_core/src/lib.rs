@@ -3,6 +3,7 @@
 
 pub mod dsp;
 pub mod level;
+pub mod music;
 pub mod rng;
 pub mod synth;
 pub mod sys;

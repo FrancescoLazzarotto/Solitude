@@ -4,6 +4,8 @@ extends RefCounted
 ## Il colore dei vertici moltiplica quello del materiale (vertex_color_use_as_albedo).
 
 var _st := SurfaceTool.new()
+var base := Transform3D.IDENTITY   ## posa applicata a tutto cio' che si aggiunge (per comporre piu' oggetti in una mesh)
+var faces := 0
 
 
 func _init() -> void:
@@ -19,6 +21,8 @@ func poly(pts: PackedVector3Array, center: Vector3, xf: Transform3D, col: Color)
 	var n := (pts[1] - pts[0]).cross(pts[2] - pts[0])
 	if n.length_squared() < 1e-12:
 		return
+	xf = base * xf
+	faces += 1
 	n = n.normalized()
 	if n.dot(pts[0] - center) < 0.0:
 		n = -n

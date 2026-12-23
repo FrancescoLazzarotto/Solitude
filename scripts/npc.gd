@@ -4,7 +4,7 @@ extends Node3D
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 const LevelArt := preload("res://scripts/level_art.gd")
-const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92, "level": 0.86, "drop": 0.62, "lamp": 1.18, "bell": 0.95, "cast": 0.86, "ghost": 0.95}
+const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92, "level": 0.86, "drop": 0.62, "lamp": 1.18, "bell": 0.95, "cast": 0.86, "citizen": 0.92, "ghost": 0.95}
 
 var data: Dictionary
 var target: Node3D
@@ -13,6 +13,10 @@ var _head: Node3D
 var _t := 0.0
 var _yaw := 0.0
 var _body: MeshInstance3D
+var _walk: Array[Vector3] = []   ## chi passeggia va avanti e indietro fra questi punti; si ferma quando il robot si avvicina
+var _leg := 0
+var _pause := 0.0
+const WALK_SPEED := 0.9
 
 
 ## Sceglie il dialogo. `ctx`: {keys, notes, opened, flags} (liste di stringhe).
@@ -46,6 +50,8 @@ func _ready() -> void:
 	glow.emission_enabled = true
 	glow.emission = Color(0.6, 1.0, 0.9)
 	glow.emission_energy_multiplier = 1.8
+	for w: Array in data.get("walk", []):
+		_walk.append(Vector3(float(w[0]), 0.0, float(w[1])))
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
@@ -54,7 +60,10 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position.y = 0.65
 	body.add_child(cs)
-	add_child(body)
+	if _walk.is_empty():
+		add_child(body)
+	else:   # chi si muove non e' un ostacolo: non puo' chiudere un passaggio
+		body.free()
 	_head = Node3D.new()
 	_head.rotation.y = _yaw
 	add_child(_head)
@@ -129,6 +138,23 @@ func _ready() -> void:
 			h.frustum(0.27, 0.12, 0.2, 10, Vector3(0, -0.04, 0))
 			h.frustum(0.02, 0.02, 0.2, 4, Vector3(0, 0.15, 0), Color(0.7, 0.7, 0.7))
 			e.box(Vector3(0.34, 0.08, 0.1), 0.03, Vector3(0, -0.03, -0.22))
+		"citizen":   # un abitante: mantella, maschera chiara, cappello diverso per ognuno
+			b.frustum(0.3, 0.17, 0.66, 8, Vector3(0, 0.12, 0))
+			b.frustum(0.33, 0.29, 0.08, 8, Vector3(0, 0.1, 0), dark)
+			b.frustum(0.2, 0.24, 0.1, 8, Vector3(0, 0.66, 0), Color(1.25, 1.2, 1.1))
+			for sx: float in [-0.12, 0.12]:
+				b.box(Vector3(0.13, 0.12, 0.2), 0.04, Vector3(sx, 0.06, -0.02), dark)
+			h.frustum(0.14, 0.2, 0.12, 8, Vector3(0, -0.12, 0), Color(1.3, 1.25, 1.15))
+			h.frustum(0.2, 0.16, 0.18, 8, Vector3(0, 0.0, 0), Color(1.3, 1.25, 1.15))
+			match int(data.get("hat", 0)) % 4:
+				0: h.frustum(0.3, 0.27, 0.04, 9, Vector3(0, 0.15, 0), dark)
+				1: h.frustum(0.2, 0.0, 0.34, 7, Vector3(0, 0.15, 0.02), dark, Basis(Vector3.RIGHT, 0.3))
+				2: h.box(Vector3(0.3, 0.14, 0.3), 0.05, Vector3(0, 0.23, 0), dark)
+				3: h.frustum(0.21, 0.24, 0.12, 9, Vector3(0, 0.14, 0), Color(1.4, 1.4, 1.35))
+			if int(data.get("hat", 0)) % 4 == 0:
+				h.frustum(0.17, 0.15, 0.16, 8, Vector3(0, 0.19, 0), dark)
+			for sx: float in [-0.07, 0.07]:
+				e.box(Vector3(0.05, 0.06, 0.04), 0.015, Vector3(sx, 0.03, -0.18))
 		_:   # il minatore: tozzo, casco con lampada, grosse zampe da scavo
 			var forward := Basis(Vector3.RIGHT, -PI * 0.5)
 			b.box(Vector3(0.72, 0.62, 0.6), 0.16, Vector3(0, 0.42, 0))
@@ -162,6 +188,9 @@ func move_to(pos: Vector3, yaw_degrees: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_head.position.y = float(HEAD_Y.get(str(data.get("style", "")), 0.92)) + sin(_t * 1.8 + _yaw) * 0.025
+	var near := target != null and target.global_position.distance_to(global_position) < 2.4
+	if not _walk.is_empty() and not near:
+		_stroll(delta)
 	var want := _yaw + sin(_t * 0.6) * 0.25
 	if target != null:
 		var d := target.global_position - global_position
@@ -178,3 +207,19 @@ func _mesh(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	mi.visibility_range_end = 30.0
 	parent.add_child(mi)
 	return mi
+
+
+func _stroll(delta: float) -> void:
+	if _pause > 0.0:
+		_pause -= delta
+		return
+	var to := _walk[_leg] - position
+	to.y = 0.0
+	if to.length() < 0.1:
+		_leg = (_leg + 1) % _walk.size()
+		_pause = 1.5 + 2.5 * absf(sin(_t * 7.3))
+		return
+	position += to.normalized() * minf(WALK_SPEED * delta, to.length())
+	_yaw = lerp_angle(_yaw, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * delta))
+	_body.rotation.y = _yaw
+	_body.position.y = absf(sin(_t * 6.0)) * 0.04

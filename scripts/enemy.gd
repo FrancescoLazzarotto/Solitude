@@ -48,13 +48,13 @@ const KINDS := {
 	"double": {
 		# L'altro Cartografo: combatte come il robot. Due fendenti rapidi, poi uno caricato (corazza e 2 cuori); schiva di
 		# lato i colpi semplici ma non quello caricato. Infuriato aggiunge l'anello di proiettili (che si possono parare).
-		"hp": 14, "aggro": 9.0, "deaggro": 30.0, "speed": 3.9, "trigger": 2.8, "windup": 0.5,
+		"hp": 12, "aggro": 9.0, "deaggro": 30.0, "speed": 3.9, "trigger": 2.8, "windup": 0.5,
 		"lunge_speed": 12.0, "lunge_time": 0.2, "recover": 0.8, "stagger": 0.22, "knockback": 4.0,
 		"hit_range": 1.7, "damage": 1, "scale": 1.15, "color": Color(0.34, 0.3, 0.46), "pitch": 1.25,
 	},
 }
 const DODGE_TIME := 0.26
-const DODGE_COOLDOWN := 2.4
+const DODGE_COOLDOWN := 3.4
 const SLEEP_DIST := 34.0   ## a riposo e cosi' lontano dal robot un nemico non calcola nulla
 const NOVA_SHOTS := 10
 const NOVA_SPEED := 6.0
@@ -509,9 +509,9 @@ func _plan_double() -> void:
 	match _pattern:
 		"quick":
 			_cfg["windup"] = 0.42 * haste
-			_cfg["recover"] = (0.28 if n == 0 else 0.8) * haste
+			_cfg["recover"] = (0.3 if n == 0 else 1.15) * haste
 		"heavy":
-			_cfg.merge({"windup": 1.0 * haste, "damage": 2, "hit_range": 2.3, "lunge_speed": 15.0, "recover": 1.25, "armor": true}, true)
+			_cfg.merge({"windup": 1.0 * haste, "damage": 2, "hit_range": 2.3, "lunge_speed": 15.0, "recover": 1.65, "armor": true}, true)
 		"nova":
 			_cfg.merge({"windup": 0.9, "recover": 1.1}, true)
 

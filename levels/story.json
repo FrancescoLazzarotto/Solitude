@@ -1,303 +1,1219 @@
 {
   "scenes": {
-    "intro": { "speaker": "", "color": [0.8, 0.85, 0.9], "voice": 0.9, "lines": [
-      "Qualcuno apre gli occhi in un cortile. C'è un santuario acceso, e nessuno che l'abbia acceso.",
-      "Sulla schiena ha un rotolo di carta. È una mappa. È bianca.",
-      "Non ricorda il proprio nome, ma ricorda come si traccia una linea. Comincerà da quella."
-    ] },
-    "core": { "speaker": "Voce nel nucleo", "color": [0.5, 1.0, 0.9], "voice": 0.7, "lines": [
-      "Eccoti. Ci hai messo meno dell'ultima volta.",
-      "Quello che tieni in mano non è la mappa: è chi la disegnava. Me. E quindi, in un certo senso, te.",
-      "A sud del cortile c'è una porta con la forma di questo nucleo. Dietro c'è una città intera, copiata casa per casa.",
-      "Non l'hanno costruita per abitarci. L'hanno costruita per non farti finire."
-    ] },
-    "arrive": { "speaker": "Voce nel nucleo", "color": [0.5, 1.0, 0.9], "voice": 0.7, "lines": [
-      "La Città Copiata. Quattro quartieri intorno a una piazza, e una torre che li guarda tutti.",
-      "In ogni quartiere lavoravano a pezzi: una stanza cominciava, un'altra continuava, una terza finiva. Nessuno vedeva mai l'insieme.",
-      "Tu disegni mappe. L'insieme è il tuo mestiere."
-    ] },
-    "seal_1": { "speaker": "Voce nel nucleo", "color": [0.5, 1.0, 0.9], "voice": 0.7, "lines": [
-      "Un sigillo. Il quadrante in piazza ne ha acceso uno: lo senti anche tu, vero?",
-      "Li ho fatti io, i sigilli. Quattro, perché uno solo l'avrei perso."
-    ] },
-    "seal_2": { "speaker": "Voce nel nucleo", "color": [0.5, 1.0, 0.9], "voice": 0.7, "lines": [
-      "Due. A metà di una mappa si smette sempre di avere paura di sbagliare, e si comincia ad avere paura di finire.",
-      "Io mi sono fermato qui, la prima volta. Per anni."
-    ] },
-    "seal_3": { "speaker": "Voce nel nucleo", "color": [0.5, 1.0, 0.9], "voice": 0.7, "lines": [
-      "Tre. Devo dirti una cosa prima del quarto.",
-      "Quando la mappa mi perdeva, Eco mi ricopiava. Ma una copia, una volta, non si è svegliata nel cortile. Si è svegliata nella torre.",
-      "È ancora lassù. Ha la tua spada, la tua schiena, i tuoi stessi vizi. E crede di essere lui, quello vero."
-    ] },
-    "seal_4": { "speaker": "Voce nel nucleo", "color": [0.5, 1.0, 0.9], "voice": 0.7, "lines": [
-      "Quattro. La torre si è aperta: l'ho sentita da qui.",
-      "Non odiarlo. Ha aspettato quanto te, solo che lui aspettava seduto."
-    ] },
-    "tower": { "speaker": "L'altro Cartografo", "color": [0.7, 0.55, 1.0], "voice": 0.95, "lines": [
-      "Di nuovo tu. O di nuovo io. Ho smesso di contare.",
-      "Dietro quella porta c'è l'Atlante. Manca una stanza sola, e io non la disegno, e non la disegnerai neanche tu.",
-      "Se la mappa è finita, di noi non c'è più bisogno. Fermati, siediti. Oppure alza la spada. So già come fai."
-    ] },
-    "double_end": { "speaker": "L'altro Cartografo", "color": [0.7, 0.55, 1.0], "voice": 0.95, "lines": [
-      "Questo colpo... io non lo conoscevo. L'hai imparato da solo.",
-      "Allora non sei una copia. O non lo sei più. Va' a vedere quella pagina, e poi dimmi com'è."
-    ] },
-    "choice": { "speaker": "Il Primo", "color": [0.9, 0.95, 1.0], "voice": 0.7, "lines": [
-      "L'Atlante. Tutte le strade, tutte le stanze. E una pagina bianca, che ho lasciato io.",
-      "Ho finito la mappa una volta sola. Appena ho chiuso l'ultima linea, fuori non è rimasto niente: una mappa perfetta non ha bisogno di un mondo.",
-      "Così l'ho riaperta, ho cancellato una stanza, e ho chiesto a qualcuno di cercarla. A te. Ogni volta a te.",
-      "Adesso la penna ce l'hai tu, e io non ti dirò cosa farne."
-    ], "choices": ["Chiudere l'ultima linea", "Lasciare la stanza vuota"] }
+    "intro": {
+      "speaker": "",
+      "color": [
+        0.8,
+        0.85,
+        0.9
+      ],
+      "voice": 0.9,
+      "lines": [
+        "Qualcuno apre gli occhi in un cortile. C'è un santuario acceso, e nessuno che l'abbia acceso.",
+        "Sulla schiena ha un rotolo di carta. È una mappa. È bianca.",
+        "Non ricorda il proprio nome, ma ricorda come si traccia una linea. Comincerà da quella."
+      ]
+    },
+    "core": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Eccoti. Ci hai messo meno dell'ultima volta.",
+        "Quello che tieni in mano non è la mappa: è chi la disegnava. Me. E quindi, in un certo senso, te.",
+        "A sud del cortile c'è una porta con la forma di questo nucleo. Dietro c'è una città intera, copiata casa per casa.",
+        "Non l'hanno costruita per abitarci. L'hanno costruita per non farti finire."
+      ]
+    },
+    "arrive": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "La Città Copiata. Quattro quartieri intorno a una piazza, e una torre che li guarda tutti.",
+        "In ogni quartiere lavoravano a pezzi: una stanza cominciava, un'altra continuava, una terza finiva. Nessuno vedeva mai l'insieme.",
+        "Tu disegni mappe. L'insieme è il tuo mestiere."
+      ]
+    },
+    "seal_1": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Un sigillo. Il quadrante in piazza ne ha acceso uno: lo senti anche tu, vero?",
+        "Li ho fatti io, i sigilli. Quattro, perché uno solo l'avrei perso."
+      ]
+    },
+    "seal_2": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Due. A metà di una mappa si smette sempre di avere paura di sbagliare, e si comincia ad avere paura di finire.",
+        "Io mi sono fermato qui, la prima volta. Per anni."
+      ]
+    },
+    "seal_3": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Tre. Devo dirti una cosa prima del quarto.",
+        "Quando la mappa mi perdeva, Eco mi ricopiava. Ma una copia, una volta, non si è svegliata nel cortile. Si è svegliata nella torre.",
+        "È ancora lassù. Ha la tua spada, la tua schiena, i tuoi stessi vizi. E crede di essere lui, quello vero."
+      ]
+    },
+    "seal_4": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Quattro. La torre si è aperta: l'ho sentita da qui.",
+        "Non odiarlo. Ha aspettato quanto te, solo che lui aspettava seduto."
+      ]
+    },
+    "tower": {
+      "speaker": "L'altro Cartografo",
+      "color": [
+        0.7,
+        0.55,
+        1.0
+      ],
+      "voice": 0.95,
+      "lines": [
+        "Di nuovo tu. O di nuovo io. Ho smesso di contare.",
+        "Dietro quella porta c'è l'Atlante. Manca una stanza sola, e io non la disegno, e non la disegnerai neanche tu.",
+        "Se la mappa è finita, di noi non c'è più bisogno. Fermati, siediti. Oppure alza la spada. So già come fai."
+      ]
+    },
+    "double_end": {
+      "speaker": "L'altro Cartografo",
+      "color": [
+        0.7,
+        0.55,
+        1.0
+      ],
+      "voice": 0.95,
+      "lines": [
+        "Questo colpo... io non lo conoscevo. L'hai imparato da solo.",
+        "Allora non sei una copia. O non lo sei più. Va' a vedere quella pagina, e poi dimmi com'è."
+      ]
+    },
+    "choice": {
+      "speaker": "Il Primo",
+      "color": [
+        0.9,
+        0.95,
+        1.0
+      ],
+      "voice": 0.7,
+      "lines": [
+        "L'Atlante. Tutte le strade, tutte le stanze. E una pagina bianca, che ho lasciato io.",
+        "Ho finito la mappa una volta sola. Appena ho chiuso l'ultima linea, fuori non è rimasto niente: una mappa perfetta non ha bisogno di un mondo.",
+        "Così l'ho riaperta, ho cancellato una stanza, e ho chiesto a qualcuno di cercarla. A te. Ogni volta a te.",
+        "Adesso la penna ce l'hai tu, e io non ti dirò cosa farne."
+      ],
+      "choices": [
+        "Chiudere l'ultima linea",
+        "Lasciare la stanza vuota"
+      ]
+    }
   },
   "npcs": [
     {
-      "id": "bussola", "name": "Bussola", "pos": [3.6, 0, 8.0], "yaw": 235, "color": [0.95, 0.72, 0.3], "voice": 1.15, "style": "compass",
-      "moves": [{ "keys": ["core"], "pos": [4.2, 0, 41.0], "yaw": 215 }],
+      "id": "bussola",
+      "name": "Bussola",
+      "pos": [
+        3.6,
+        0,
+        8.0
+      ],
+      "yaw": 235,
+      "color": [
+        0.95,
+        0.72,
+        0.3
+      ],
+      "voice": 1.15,
+      "style": "compass",
+      "moves": [
+        {
+          "keys": [
+            "core"
+          ],
+          "pos": [
+            4.2,
+            0,
+            41.0
+          ],
+          "yaw": 215
+        }
+      ],
       "dialogs": [
-        { "id": "b_intro", "once": true, "lines": [
-          "Oh! Ti muovi. Gli altri non si muovevano più da un pezzo.",
-          "Io sono Bussola. Indicavo il nord, finché il nord non è stato spostato.",
-          "Se cerchi da dove cominciare: sull'altopiano c'è una lanterna. Al buio, qui, le strade fanno finta di non esserci."
-        ] },
-        { "id": "b_end", "keys": ["atlas"], "lines": [
-          "Allora com'era, quella pagina?",
-          "No, non dirmelo. Mi piace l'idea che ci sia un posto dove non saprei indicare."
-        ] },
-        { "id": "b_city", "once": true, "keys": ["core"], "lines": [
-          "Ti ho seguito! È la prima volta che cambio posto da quando mi hanno avvitata.",
-          "Qui il nord funziona, sai? Punta dritto alla torre. Non mi piace che sia così facile.",
-          "Quattro quartieri: le Chiuse a ovest, i Lanternai a est, le Campane e i Calchi a sud. In ognuno gli enigmi cominciano in una stanza e finiscono in un'altra: guarda la mappa, e prendi appunti."
-        ] },
-        { "id": "b_pages5", "once": true, "min_notes": 5, "bonus": { "max_stamina": 20 }, "lines": [
-          "Quelle pagine... le stai raccogliendo tutte? La calligrafia la conosco.",
-          "Chi le ha scritte passava di qui ogni sera, e ogni sera mi chiedeva il nome. Io glielo dicevo volentieri.",
-          "Tieni, era la sua molla di riserva. (Stamina massima +20)"
-        ] },
-        { "id": "b_pages12", "once": true, "min_notes": 12, "bonus": { "max_flasks": 1 }, "lines": [
-          "Dodici pagine. Ormai lo sai anche tu di chi è quella calligrafia, vero?",
-          "Non te l'ho detto subito perché l'ultima volta non l'hai presa bene.",
-          "Sì: l'ultima volta. Prendi questa fiaschetta, l'avevi lasciata a me. (Fiaschette massime +1)"
-        ] },
-        { "id": "b_pages24", "once": true, "min_notes": 24, "bonus": { "max_hp": 1 }, "lines": [
-          "Ventiquattro pagine! Sai che nessuno di voi era mai arrivato a tante?",
-          "Le altre volte ti fermavi quando capivi. Stavolta hai capito e hai continuato. Questo lo segno io, per una volta. (Salute massima +1)"
-        ] },
-        { "id": "b_tower", "keys": ["tower"], "lines": [
-          "La torre è aperta. L'ago trema.",
-          "Quello lassù schiva quasi tutto. Ma chi schiva sempre non impara mai ad aspettare: carica il colpo, e lascialo venire."
-        ] },
-        { "id": "b_plaza", "keys": ["core"], "lines": [
-          "Se ti perdi, torna in piazza: il quadrante accende un cristallo per ogni sigillo che riporti.",
-          "E se una porta non si apre dove sei, prova a chiederti quale stanza la sta ascoltando."
-        ] },
-        { "id": "b_bombs", "keys": ["bombs"], "not_opened": ["cache"], "lines": [
-          "Bombe! Attento a dove le metti, qui è tutto più vecchio di me.",
-          "A proposito: nel muro a sud, vicino al pilastro, ci sono pietre che non ho mai visto invecchiare."
-        ] },
-        { "id": "b_warden", "keys": ["warden"], "lines": [
-          "Il Custode è caduto? Non era cattivo. Aveva un ordine solo e nessuno che lo sollevasse.",
-          "Credo che in fondo ti aspettasse."
-        ] },
-        { "id": "b_lantern", "keys": ["lantern"], "lines": [
-          "La lanterna! Allora ricominciano a vedersi, i ponti.",
-          "Se trovi pagine strappate, portamele: non so leggere, ma so riconoscere una mano."
-        ] },
-        { "id": "b_default", "lines": [
-          "L'altopiano è a nord. O almeno, dove una volta c'era il nord.",
-          "Un colpo solo a volte non basta: tieni ferma la spada, caricala, e poi lasciala andare."
-        ] }
+        {
+          "id": "b_intro",
+          "once": true,
+          "lines": [
+            "Oh! Ti muovi. Gli altri non si muovevano più da un pezzo.",
+            "Io sono Bussola. Indicavo il nord, finché il nord non è stato spostato.",
+            "Se cerchi da dove cominciare: sull'altopiano c'è una lanterna. Al buio, qui, le strade fanno finta di non esserci."
+          ]
+        },
+        {
+          "id": "b_end",
+          "keys": [
+            "atlas"
+          ],
+          "lines": [
+            "Allora com'era, quella pagina?",
+            "No, non dirmelo. Mi piace l'idea che ci sia un posto dove non saprei indicare."
+          ]
+        },
+        {
+          "id": "b_city",
+          "once": true,
+          "keys": [
+            "core"
+          ],
+          "lines": [
+            "Ti ho seguito! È la prima volta che cambio posto da quando mi hanno avvitata.",
+            "Qui il nord funziona, sai? Punta dritto alla torre. Non mi piace che sia così facile.",
+            "Quattro quartieri: le Chiuse a ovest, i Lanternai a est, le Campane e i Calchi a sud. In ognuno gli enigmi cominciano in una stanza e finiscono in un'altra: guarda la mappa, e prendi appunti."
+          ]
+        },
+        {
+          "id": "b_pages5",
+          "once": true,
+          "min_notes": 5,
+          "bonus": {
+            "max_stamina": 20
+          },
+          "lines": [
+            "Quelle pagine... le stai raccogliendo tutte? La calligrafia la conosco.",
+            "Chi le ha scritte passava di qui ogni sera, e ogni sera mi chiedeva il nome. Io glielo dicevo volentieri.",
+            "Tieni, era la sua molla di riserva. (Stamina massima +20)"
+          ]
+        },
+        {
+          "id": "b_pages12",
+          "once": true,
+          "min_notes": 12,
+          "bonus": {
+            "max_flasks": 1
+          },
+          "lines": [
+            "Dodici pagine. Ormai lo sai anche tu di chi è quella calligrafia, vero?",
+            "Non te l'ho detto subito perché l'ultima volta non l'hai presa bene.",
+            "Sì: l'ultima volta. Prendi questa fiaschetta, l'avevi lasciata a me. (Fiaschette massime +1)"
+          ]
+        },
+        {
+          "id": "b_pages24",
+          "once": true,
+          "min_notes": 24,
+          "bonus": {
+            "max_hp": 1
+          },
+          "lines": [
+            "Ventiquattro pagine! Sai che nessuno di voi era mai arrivato a tante?",
+            "Le altre volte ti fermavi quando capivi. Stavolta hai capito e hai continuato. Questo lo segno io, per una volta. (Salute massima +1)"
+          ]
+        },
+        {
+          "id": "b_tower",
+          "keys": [
+            "tower"
+          ],
+          "lines": [
+            "La torre è aperta. L'ago trema.",
+            "Quello lassù schiva quasi tutto. Ma chi schiva sempre non impara mai ad aspettare: carica il colpo, e lascialo venire."
+          ]
+        },
+        {
+          "id": "b_plaza",
+          "keys": [
+            "core"
+          ],
+          "lines": [
+            "Se ti perdi, torna in piazza: il quadrante accende un cristallo per ogni sigillo che riporti.",
+            "E se una porta non si apre dove sei, prova a chiederti quale stanza la sta ascoltando."
+          ]
+        },
+        {
+          "id": "b_bombs",
+          "keys": [
+            "bombs"
+          ],
+          "not_opened": [
+            "cache"
+          ],
+          "lines": [
+            "Bombe! Attento a dove le metti, qui è tutto più vecchio di me.",
+            "A proposito: nel muro a sud, vicino al pilastro, ci sono pietre che non ho mai visto invecchiare."
+          ]
+        },
+        {
+          "id": "b_warden",
+          "keys": [
+            "warden"
+          ],
+          "lines": [
+            "Il Custode è caduto? Non era cattivo. Aveva un ordine solo e nessuno che lo sollevasse.",
+            "Credo che in fondo ti aspettasse."
+          ]
+        },
+        {
+          "id": "b_lantern",
+          "keys": [
+            "lantern"
+          ],
+          "lines": [
+            "La lanterna! Allora ricominciano a vedersi, i ponti.",
+            "Se trovi pagine strappate, portamele: non so leggere, ma so riconoscere una mano."
+          ]
+        },
+        {
+          "id": "b_default",
+          "lines": [
+            "L'altopiano è a nord. O almeno, dove una volta c'era il nord.",
+            "Un colpo solo a volte non basta: tieni ferma la spada, caricala, e poi lasciala andare."
+          ]
+        }
       ]
     },
     {
-      "id": "eco", "name": "Eco", "pos": [-1.2, 0, -24.4], "yaw": 215, "color": [0.62, 0.52, 0.95], "voice": 0.85, "style": "scribe",
-      "moves": [{ "keys": ["core", "s_bells"], "pos": [4.4, 0, 48.0], "yaw": 320 }],
+      "id": "eco",
+      "name": "Eco",
+      "pos": [
+        -1.2,
+        0,
+        -24.4
+      ],
+      "yaw": 215,
+      "color": [
+        0.62,
+        0.52,
+        0.95
+      ],
+      "voice": 0.85,
+      "style": "scribe",
+      "moves": [
+        {
+          "keys": [
+            "core",
+            "s_bells"
+          ],
+          "pos": [
+            4.4,
+            0,
+            48.0
+          ],
+          "yaw": 320
+        }
+      ],
       "dialogs": [
-        { "id": "e_intro", "once": true, "lines": [
-          "Silenzio, per favore. Sto copiando.",
-          "Mi chiamo Eco. Ogni cosa che esiste qui, l'ho scritta almeno due volte.",
-          "Anche te. Scaffale ovest, terza fila. Non dirò quante copie."
-        ] },
-        { "id": "e_end", "keys": ["atlas"], "lines": [
-          "Ho posato la penna. Se ti succede qualcosa, stavolta, non ti ricopio.",
-          "Quindi fa' attenzione alle scale."
-        ] },
-        { "id": "e_mine2", "once": true, "notes": ["mine2"], "bonus": { "max_hp": 1 }, "lines": [
-          "Hai letto la pagina delle gallerie. Allora posso smettere di fingere.",
-          "Il primo Cartografo non è scomparso: quando la mappa lo perdeva, io lo ricopiavo. Era il mio compito, e ne andavo fiero.",
-          "Ma ogni copia cominciava dal principio, e nessuna arrivava in fondo. Tu sei la prima che è tornata a chiedere.",
-          "Questo era suo. Quindi è tuo. (Salute massima +1)"
-        ] },
-        { "id": "e_plaza", "once": true, "keys": ["core", "s_bells"], "lines": [
-          "Ho sentito le campane. Tutte e quattro, nell'ordine giusto. Erano secoli che quella giornata non finiva.",
-          "Lo scriba della città ero io. La campana era la mia. Suonavo sempre un attimo dopo il fornaio, perché mi vergognavo di svegliarmi per primo.",
-          "Sono uscito dall'Archivio, hai visto? Fuori le cose non stanno ferme mentre le guardi. È terribile. Resto."
-        ] },
-        { "id": "e_other", "keys": ["s_bells"], "lines": [
-          "Quello nella torre l'ho scritto in una notte di fretta. Ho saltato una riga, credo. Quella in cui dicevi che sbagliare va bene.",
-          "Chiunque, senza quella riga, si siede e non si muove più."
-        ] },
-        { "id": "e_core", "keys": ["core"], "lines": [
-          "Il nucleo è acceso, e la porta del cortile pure. Quella città l'abbiamo copiata in tre: io le parole, i Calchi le persone, i Lanternai le finestre.",
-          "Se vuoi sapere com'era una giornata laggiù, ascolta chi la scandiva. E leggi, prima di suonare."
-        ] },
-        { "id": "e_warden", "keys": ["warden"], "lines": [
-          "Senti che quiete, senza il Custode. Faceva la guardia alle copie perché nessuna si accorgesse di esserlo.",
-          "Sotto la fucina ci sono gallerie dove lui non poteva entrare. Se qualcosa è rimasto vero, è laggiù."
-        ] },
-        { "id": "e_default", "lines": [
-          "Il Custode si interrompe solo per due ragioni: un colpo davvero pesante, o qualcuno che gli ferma la mano all'ultimo istante.",
-          "L'ho scritto io, il suo manuale. Due volte."
-        ] }
+        {
+          "id": "e_intro",
+          "once": true,
+          "lines": [
+            "Silenzio, per favore. Sto copiando.",
+            "Mi chiamo Eco. Ogni cosa che esiste qui, l'ho scritta almeno due volte.",
+            "Anche te. Scaffale ovest, terza fila. Non dirò quante copie."
+          ]
+        },
+        {
+          "id": "e_end",
+          "keys": [
+            "atlas"
+          ],
+          "lines": [
+            "Ho posato la penna. Se ti succede qualcosa, stavolta, non ti ricopio.",
+            "Quindi fa' attenzione alle scale."
+          ]
+        },
+        {
+          "id": "e_mine2",
+          "once": true,
+          "notes": [
+            "mine2"
+          ],
+          "bonus": {
+            "max_hp": 1
+          },
+          "lines": [
+            "Hai letto la pagina delle gallerie. Allora posso smettere di fingere.",
+            "Il primo Cartografo non è scomparso: quando la mappa lo perdeva, io lo ricopiavo. Era il mio compito, e ne andavo fiero.",
+            "Ma ogni copia cominciava dal principio, e nessuna arrivava in fondo. Tu sei la prima che è tornata a chiedere.",
+            "Questo era suo. Quindi è tuo. (Salute massima +1)"
+          ]
+        },
+        {
+          "id": "e_plaza",
+          "once": true,
+          "keys": [
+            "core",
+            "s_bells"
+          ],
+          "lines": [
+            "Ho sentito le campane. Tutte e quattro, nell'ordine giusto. Erano secoli che quella giornata non finiva.",
+            "Lo scriba della città ero io. La campana era la mia. Suonavo sempre un attimo dopo il fornaio, perché mi vergognavo di svegliarmi per primo.",
+            "Sono uscito dall'Archivio, hai visto? Fuori le cose non stanno ferme mentre le guardi. È terribile. Resto."
+          ]
+        },
+        {
+          "id": "e_other",
+          "keys": [
+            "s_bells"
+          ],
+          "lines": [
+            "Quello nella torre l'ho scritto in una notte di fretta. Ho saltato una riga, credo. Quella in cui dicevi che sbagliare va bene.",
+            "Chiunque, senza quella riga, si siede e non si muove più."
+          ]
+        },
+        {
+          "id": "e_core",
+          "keys": [
+            "core"
+          ],
+          "lines": [
+            "Il nucleo è acceso, e la porta del cortile pure. Quella città l'abbiamo copiata in tre: io le parole, i Calchi le persone, i Lanternai le finestre.",
+            "Se vuoi sapere com'era una giornata laggiù, ascolta chi la scandiva. E leggi, prima di suonare."
+          ]
+        },
+        {
+          "id": "e_warden",
+          "keys": [
+            "warden"
+          ],
+          "lines": [
+            "Senti che quiete, senza il Custode. Faceva la guardia alle copie perché nessuna si accorgesse di esserlo.",
+            "Sotto la fucina ci sono gallerie dove lui non poteva entrare. Se qualcosa è rimasto vero, è laggiù."
+          ]
+        },
+        {
+          "id": "e_default",
+          "lines": [
+            "Il Custode si interrompe solo per due ragioni: un colpo davvero pesante, o qualcuno che gli ferma la mano all'ultimo istante.",
+            "L'ho scritto io, il suo manuale. Due volte."
+          ]
+        }
       ]
     },
     {
-      "id": "talpa", "name": "Talpa", "pos": [11.6, 0, -21.8], "yaw": 125, "color": [0.4, 0.75, 0.68], "voice": 0.65, "style": "miner",
+      "id": "talpa",
+      "name": "Talpa",
+      "pos": [
+        11.6,
+        0,
+        -21.8
+      ],
+      "yaw": 125,
+      "color": [
+        0.4,
+        0.75,
+        0.68
+      ],
+      "voice": 0.65,
+      "style": "miner",
       "dialogs": [
-        { "id": "t_intro", "once": true, "lines": [
-          "Eri tu, il botto? Bel lavoro. Erano anni che aspettavo una porta.",
-          "Talpa. Scavo. Scavavo. Poi il pavimento ha finito di esserci.",
-          "Oltre la voragine c'è un anello: col rampino ci arrivi. Il mio è nel forziere a sud, ma il bruto ci si è affezionato."
-        ] },
-        { "id": "t_beam", "once": true, "keys": ["beam"], "bonus": { "max_bombs": 1 }, "lines": [
-          "La luce è arrivata in fondo! L'ho vista passare sul soffitto.",
-          "Noi giravamo quegli specchi a caso, sperando. Tu li hai letti.",
-          "Prendi, me ne avanzava una. (Bombe massime +1)"
-        ] },
-        { "id": "t_city", "keys": ["core"], "lines": [
-          "Una città, a sud? Ecco cos'era quel vuoto che sentivo battendo sui muri.",
-          "Tieni a mente una cosa: i muri tirati su in fretta stanno sempre tra due posti che non volevano farsi vicini."
-        ] },
-        { "id": "t_done", "keys": ["beam"], "lines": [
-          "Adesso che si vede qualcosa, quasi quasi ricomincio a scavare. Ma piano. E verso l'alto."
-        ] },
-        { "id": "t_hook", "keys": ["hook"], "lines": [
-          "Dall'altra parte ci sono gli specchi. La luce va dritta finché non trova un buon motivo per girare.",
-          "Uno specchio messo di taglio, invece, la lascia passare. Ci ho messo una vita a capirlo."
-        ] },
-        { "id": "t_default", "lines": [
-          "Il bruto ha la corazza. Una bomba sotto le ruote gliela fa dimenticare."
-        ] }
+        {
+          "id": "t_intro",
+          "once": true,
+          "lines": [
+            "Eri tu, il botto? Bel lavoro. Erano anni che aspettavo una porta.",
+            "Talpa. Scavo. Scavavo. Poi il pavimento ha finito di esserci.",
+            "Oltre la voragine c'è un anello: col rampino ci arrivi. Il mio è nel forziere a sud, ma il bruto ci si è affezionato."
+          ]
+        },
+        {
+          "id": "t_beam",
+          "once": true,
+          "keys": [
+            "beam"
+          ],
+          "bonus": {
+            "max_bombs": 1
+          },
+          "lines": [
+            "La luce è arrivata in fondo! L'ho vista passare sul soffitto.",
+            "Noi giravamo quegli specchi a caso, sperando. Tu li hai letti.",
+            "Prendi, me ne avanzava una. (Bombe massime +1)"
+          ]
+        },
+        {
+          "id": "t_city",
+          "keys": [
+            "core"
+          ],
+          "lines": [
+            "Una città, a sud? Ecco cos'era quel vuoto che sentivo battendo sui muri.",
+            "Tieni a mente una cosa: i muri tirati su in fretta stanno sempre tra due posti che non volevano farsi vicini."
+          ]
+        },
+        {
+          "id": "t_done",
+          "keys": [
+            "beam"
+          ],
+          "lines": [
+            "Adesso che si vede qualcosa, quasi quasi ricomincio a scavare. Ma piano. E verso l'alto."
+          ]
+        },
+        {
+          "id": "t_hook",
+          "keys": [
+            "hook"
+          ],
+          "lines": [
+            "Dall'altra parte ci sono gli specchi. La luce va dritta finché non trova un buon motivo per girare.",
+            "Uno specchio messo di taglio, invece, la lascia passare. Ci ho messo una vita a capirlo."
+          ]
+        },
+        {
+          "id": "t_default",
+          "lines": [
+            "Il bruto ha la corazza. Una bomba sotto le ruote gliela fa dimenticare."
+          ]
+        }
       ]
     },
     {
-      "id": "livella", "name": "Livella", "pos": [-3.0, 0, 30.4], "yaw": 140, "color": [0.85, 0.8, 0.55], "voice": 1.3, "style": "level",
+      "id": "livella",
+      "name": "Livella",
+      "pos": [
+        -3.0,
+        0,
+        30.4
+      ],
+      "yaw": 140,
+      "color": [
+        0.85,
+        0.8,
+        0.55
+      ],
+      "voice": 1.3,
+      "style": "level",
       "dialogs": [
-        { "id": "l_intro", "once": true, "lines": [
-          "Fermo! Non pestare la soglia, l'ho appena messa in piano. Appena, cioè... beh. Da poco.",
-          "Livella, capocantiere. Questa città l'ho tirata su io. Copiata da un disegno, muro per muro.",
-          "Bel disegno. Mancava solo il motivo."
-        ] },
-        { "id": "l_two", "once": true, "keys": ["s_water", "s_light"], "bonus": { "max_stamina": 20 }, "lines": [
-          "Acqua e luce, tutte e due riallacciate? Con quegli impianti divisi in tre stanze?",
-          "Li avevo fatti apposta scomodi, sai. Me l'avevano chiesto. Non ho mai chiesto perché, e ci penso ancora.",
-          "Prendi. Con questa ci stringevo i bulloni. (Stamina massima +20)"
-        ] },
-        { "id": "l_tower", "keys": ["tower"], "lines": [
-          "La torre? È l'unica cosa che non ho costruito io. C'era già. Tutto il resto l'abbiamo messo intorno, per nasconderla."
-        ] },
-        { "id": "l_default", "lines": [
-          "Le stanze qui lavorano in catena: quello che fai in una succede in un'altra. Se tiri una leva e non cambia niente, vai a vedere dai vicini.",
-          "Muri storti ne trovi solo tra le Campane e i Calchi. Quello non è mio, si vede."
-        ] }
+        {
+          "id": "l_intro",
+          "once": true,
+          "lines": [
+            "Fermo! Non pestare la soglia, l'ho appena messa in piano. Appena, cioè... beh. Da poco.",
+            "Livella, capocantiere. Questa città l'ho tirata su io. Copiata da un disegno, muro per muro.",
+            "Bel disegno. Mancava solo il motivo."
+          ]
+        },
+        {
+          "id": "l_two",
+          "once": true,
+          "keys": [
+            "s_water",
+            "s_light"
+          ],
+          "bonus": {
+            "max_stamina": 20
+          },
+          "lines": [
+            "Acqua e luce, tutte e due riallacciate? Con quegli impianti divisi in tre stanze?",
+            "Li avevo fatti apposta scomodi, sai. Me l'avevano chiesto. Non ho mai chiesto perché, e ci penso ancora.",
+            "Prendi. Con questa ci stringevo i bulloni. (Stamina massima +20)"
+          ]
+        },
+        {
+          "id": "l_tower",
+          "keys": [
+            "tower"
+          ],
+          "lines": [
+            "La torre? È l'unica cosa che non ho costruito io. C'era già. Tutto il resto l'abbiamo messo intorno, per nasconderla."
+          ]
+        },
+        {
+          "id": "l_default",
+          "lines": [
+            "Le stanze qui lavorano in catena: quello che fai in una succede in un'altra. Se tiri una leva e non cambia niente, vai a vedere dai vicini.",
+            "Muri storti ne trovi solo tra le Campane e i Calchi. Quello non è mio, si vede."
+          ]
+        }
       ]
     },
     {
-      "id": "goccia", "name": "Goccia", "pos": [-15.0, 0, 48.0], "yaw": 60, "color": [0.35, 0.72, 0.95], "voice": 1.5, "style": "drop",
+      "id": "goccia",
+      "name": "Goccia",
+      "pos": [
+        -15.0,
+        0,
+        48.0
+      ],
+      "yaw": 60,
+      "color": [
+        0.35,
+        0.72,
+        0.95
+      ],
+      "voice": 1.5,
+      "style": "drop",
       "dialogs": [
-        { "id": "g_intro", "once": true, "lines": [
-          "Shhh. Senti? Niente. È questo il problema.",
-          "Sono Goccia, custode delle Chiuse. Tre stanze, tre vasche, tre leve. L'acqua fa il giro, ma parte solo se la chiami dalla stanza prima.",
-          "Io so nuotare, ma le leve sono dall'altra parte. Buffo, eh? Hanno pensato a tutto."
-        ] },
-        { "id": "g_done", "once": true, "keys": ["s_water"], "bonus": { "max_flasks": 1 }, "lines": [
-          "Il giro completo! L'hai fatta tornare al punto di partenza, e adesso è un'altra acqua.",
-          "Lo dicevo io che non si può copiare. Bevi, questa è la prima della giornata. (Fiaschette massime +1)"
-        ] },
-        { "id": "g_done2", "keys": ["s_water"], "lines": [
-          "Certe volte mi chiedo se anche voi copie siete così. Uguali, e ogni volta un altro."
-        ] },
-        { "id": "g_w2", "keys": ["w2"], "lines": [
-          "Due vasche piene. Senti il rumore? Va verso sud, poi gira. Manca l'ultima leva."
-        ] },
-        { "id": "g_w1", "keys": ["w1"], "lines": [
-          "La vasca qui davanti è piena! Adesso di là ci arrivi, con le zattere. C'è una leva in fondo."
-        ] },
-        { "id": "g_default", "lines": [
-          "Qui è tutto asciutto. La prima leva sta a nord, nella stanza da cui l'acqua parte. O tornava. Insomma, a nord."
-        ] }
+        {
+          "id": "g_intro",
+          "once": true,
+          "lines": [
+            "Shhh. Senti? Niente. È questo il problema.",
+            "Sono Goccia, custode delle Chiuse. Tre stanze, tre vasche, tre leve. L'acqua fa il giro, ma parte solo se la chiami dalla stanza prima.",
+            "Io so nuotare, ma le leve sono dall'altra parte. Buffo, eh? Hanno pensato a tutto."
+          ]
+        },
+        {
+          "id": "g_done",
+          "once": true,
+          "keys": [
+            "s_water"
+          ],
+          "bonus": {
+            "max_flasks": 1
+          },
+          "lines": [
+            "Il giro completo! L'hai fatta tornare al punto di partenza, e adesso è un'altra acqua.",
+            "Lo dicevo io che non si può copiare. Bevi, questa è la prima della giornata. (Fiaschette massime +1)"
+          ]
+        },
+        {
+          "id": "g_done2",
+          "keys": [
+            "s_water"
+          ],
+          "lines": [
+            "Certe volte mi chiedo se anche voi copie siete così. Uguali, e ogni volta un altro."
+          ]
+        },
+        {
+          "id": "g_w2",
+          "keys": [
+            "w2"
+          ],
+          "lines": [
+            "Due vasche piene. Senti il rumore? Va verso sud, poi gira. Manca l'ultima leva."
+          ]
+        },
+        {
+          "id": "g_w1",
+          "keys": [
+            "w1"
+          ],
+          "lines": [
+            "La vasca qui davanti è piena! Adesso di là ci arrivi, con le zattere. C'è una leva in fondo."
+          ]
+        },
+        {
+          "id": "g_default",
+          "lines": [
+            "Qui è tutto asciutto. La prima leva sta a nord, nella stanza da cui l'acqua parte. O tornava. Insomma, a nord."
+          ]
+        }
       ]
     },
     {
-      "id": "lume", "name": "Lume", "pos": [15.4, 0, 40.0], "yaw": 300, "color": [1.0, 0.72, 0.35], "voice": 0.95, "style": "lamp",
+      "id": "lume",
+      "name": "Lume",
+      "pos": [
+        15.4,
+        0,
+        40.0
+      ],
+      "yaw": 300,
+      "color": [
+        1.0,
+        0.72,
+        0.35
+      ],
+      "voice": 0.95,
+      "style": "lamp",
       "dialogs": [
-        { "id": "u_intro", "once": true, "lines": [
-          "Non coprirmi la luce, per favore. È l'unica che ho.",
-          "Mi chiamo Lume. Eravamo in tre: uno accendeva a nord, io facevo passare di qui, uno riceveva a sud. Non ci siamo mai visti in faccia.",
-          "Il raggio attraversa i muri dalle finestre basse. Se perdi il filo, sali con lo sguardo fino alla stanza prima."
-        ] },
-        { "id": "u_done", "once": true, "keys": ["light"], "bonus": { "max_stamina": 20 }, "lines": [
-          "È passata! Da una parte all'altra, tre stanze, sette specchi. L'ho vista entrare e l'ho vista uscire.",
-          "Per la prima volta so com'è fatta la fine. Grazie. (Stamina massima +20)"
-        ] },
-        { "id": "u_done2", "keys": ["light"], "lines": [
-          "Sai cosa facevano di notte, i Lanternai? Tenevano accesa la finestra della torre, perché quello lassù non sapesse di essere solo."
-        ] },
-        { "id": "u_default", "lines": [
-          "In ogni stanza si gira qualcosa. A nord tre specchi, qui due, a sud altri due. Comincia dal cristallo acceso e cammina con la luce."
-        ] }
+        {
+          "id": "u_intro",
+          "once": true,
+          "lines": [
+            "Non coprirmi la luce, per favore. È l'unica che ho.",
+            "Mi chiamo Lume. Eravamo in tre: uno accendeva a nord, io facevo passare di qui, uno riceveva a sud. Non ci siamo mai visti in faccia.",
+            "Il raggio attraversa i muri dalle finestre basse. Se perdi il filo, sali con lo sguardo fino alla stanza prima."
+          ]
+        },
+        {
+          "id": "u_done",
+          "once": true,
+          "keys": [
+            "light"
+          ],
+          "bonus": {
+            "max_stamina": 20
+          },
+          "lines": [
+            "È passata! Da una parte all'altra, tre stanze, sette specchi. L'ho vista entrare e l'ho vista uscire.",
+            "Per la prima volta so com'è fatta la fine. Grazie. (Stamina massima +20)"
+          ]
+        },
+        {
+          "id": "u_done2",
+          "keys": [
+            "light"
+          ],
+          "lines": [
+            "Sai cosa facevano di notte, i Lanternai? Tenevano accesa la finestra della torre, perché quello lassù non sapesse di essere solo."
+          ]
+        },
+        {
+          "id": "u_default",
+          "lines": [
+            "In ogni stanza si gira qualcosa. A nord tre specchi, qui due, a sud altri due. Comincia dal cristallo acceso e cammina con la luce."
+          ]
+        }
       ]
     },
     {
-      "id": "rima", "name": "Rima", "pos": [-4.0, 0, 52.4], "yaw": 190, "color": [0.72, 0.55, 0.95], "voice": 1.1, "style": "bell",
+      "id": "rima",
+      "name": "Rima",
+      "pos": [
+        -4.0,
+        0,
+        52.4
+      ],
+      "yaw": 190,
+      "color": [
+        0.72,
+        0.55,
+        0.95
+      ],
+      "voice": 1.1,
+      "style": "bell",
       "dialogs": [
-        { "id": "r_intro", "once": true, "lines": [
-          "Benvenuto, straniero, nel quartiere sincero, dove il tempo era intero e adesso... è uno zero.",
-          "Scusa, è un'abitudine. Rima. Suonavo le campane: guardiano, fornaio, scriba, fontana. Non te le dico in ordine, o la porta si offende.",
-          "Una sta qui, una a sud, una a ovest del sud, e una l'hanno messa in piazza. L'ordine di una giornata è scritto nelle pagine, per chi le legge tutte e tre."
-        ] },
-        { "id": "r_done", "once": true, "keys": ["bells"], "bonus": { "max_hp": 1 }, "lines": [
-          "Prima chi veglia, poi chi impasta, poi chi scrive, poi chi gioca e dice basta.",
-          "L'hai suonata tutta. Una giornata intera, dopo tutto questo tempo. Tieni, e domani suonala ancora. (Salute massima +1)"
-        ] },
-        { "id": "r_done2", "keys": ["bells"], "lines": [
-          "Adesso manca solo qualcuno che si alzi, quando la sente."
-        ] },
-        { "id": "r_default", "lines": [
-          "Se sbagli, la giornata ricomincia: niente di male, succede a tutti. Parti da chi era già sveglio."
-        ] }
+        {
+          "id": "r_intro",
+          "once": true,
+          "lines": [
+            "Benvenuto, straniero, nel quartiere sincero, dove il tempo era intero e adesso... è uno zero.",
+            "Scusa, è un'abitudine. Rima. Suonavo le campane: guardiano, fornaio, scriba, fontana. Non te le dico in ordine, o la porta si offende.",
+            "Una sta qui, una a sud, una a ovest del sud, e una l'hanno messa in piazza. L'ordine di una giornata è scritto nelle pagine, per chi le legge tutte e tre."
+          ]
+        },
+        {
+          "id": "r_done",
+          "once": true,
+          "keys": [
+            "bells"
+          ],
+          "bonus": {
+            "max_hp": 1
+          },
+          "lines": [
+            "Prima chi veglia, poi chi impasta, poi chi scrive, poi chi gioca e dice basta.",
+            "L'hai suonata tutta. Una giornata intera, dopo tutto questo tempo. Tieni, e domani suonala ancora. (Salute massima +1)"
+          ]
+        },
+        {
+          "id": "r_done2",
+          "keys": [
+            "bells"
+          ],
+          "lines": [
+            "Adesso manca solo qualcuno che si alzi, quando la sente."
+          ]
+        },
+        {
+          "id": "r_default",
+          "lines": [
+            "Se sbagli, la giornata ricomincia: niente di male, succede a tutti. Parti da chi era già sveglio."
+          ]
+        }
       ]
     },
     {
-      "id": "calco", "name": "Calco Tre", "pos": [12.4, 0, 63.8], "yaw": 60, "color": [0.88, 0.84, 0.8], "voice": 0.8, "style": "cast",
+      "id": "calco",
+      "name": "Calco Tre",
+      "pos": [
+        12.4,
+        0,
+        63.8
+      ],
+      "yaw": 60,
+      "color": [
+        0.88,
+        0.84,
+        0.8
+      ],
+      "voice": 0.8,
+      "style": "cast",
       "dialogs": [
-        { "id": "c_intro", "once": true, "lines": [
-          "Ah. Sei venuto bene.",
-          "Io sono il Calco Tre. Quello che chiedeva perché. Mi avevano fatto prima di te, ma mi si è crepata una spalla e ti hanno dato il mio rotolo.",
-          "Non me la sono presa. Una mappa pesa. Oltre la colata ci sono gli altri, quelli messi di guardia. Loro sì che se la sono presa."
-        ] },
-        { "id": "c_done", "once": true, "keys": ["s_works"], "bonus": { "max_bombs": 1, "max_stamina": 10 }, "lines": [
-          "Li hai fermati. Era ora che riposassero.",
-          "Senti: quello nella torre è uscito dallo stesso stampo mio e tuo. Schiva d'istinto, sempre di lato. Un colpo caricato non se lo aspetta, e chi para gli rovina il ritmo.",
-          "Prendi questa. Io non ho più niente da abbattere. (Bombe massime +1, stamina massima +10)"
-        ] },
-        { "id": "c_end", "keys": ["atlas"], "lines": [
-          "Perché. Ecco, adesso lo so. E sai una cosa? Era meglio la domanda."
-        ] },
-        { "id": "c_default", "lines": [
-          "Le grate, qui, sentono i passi. Finché una guardia si muove, restano giù. Non c'è trucco: ce n'è solo tante."
-        ] }
+        {
+          "id": "c_intro",
+          "once": true,
+          "lines": [
+            "Ah. Sei venuto bene.",
+            "Io sono il Calco Tre. Quello che chiedeva perché. Mi avevano fatto prima di te, ma mi si è crepata una spalla e ti hanno dato il mio rotolo.",
+            "Non me la sono presa. Una mappa pesa. Oltre la colata ci sono gli altri, quelli messi di guardia. Loro sì che se la sono presa."
+          ]
+        },
+        {
+          "id": "c_done",
+          "once": true,
+          "keys": [
+            "s_works"
+          ],
+          "bonus": {
+            "max_bombs": 1,
+            "max_stamina": 10
+          },
+          "lines": [
+            "Li hai fermati. Era ora che riposassero.",
+            "Senti: quello nella torre è uscito dallo stesso stampo mio e tuo. Schiva d'istinto, sempre di lato. Un colpo caricato non se lo aspetta, e chi para gli rovina il ritmo.",
+            "Prendi questa. Io non ho più niente da abbattere. (Bombe massime +1, stamina massima +10)"
+          ]
+        },
+        {
+          "id": "c_end",
+          "keys": [
+            "atlas"
+          ],
+          "lines": [
+            "Perché. Ecco, adesso lo so. E sai una cosa? Era meglio la domanda."
+          ]
+        },
+        {
+          "id": "c_default",
+          "lines": [
+            "Le grate, qui, sentono i passi. Finché una guardia si muove, restano giù. Non c'è trucco: ce n'è solo tante."
+          ]
+        }
       ]
     },
     {
-      "id": "primo", "name": "Il Primo", "pos": [10.8, 0, 27.4], "yaw": 250, "color": [0.8, 0.95, 1.0], "voice": 0.7, "style": "ghost",
+      "id": "primo",
+      "name": "Il Primo",
+      "pos": [
+        10.8,
+        0,
+        27.4
+      ],
+      "yaw": 250,
+      "color": [
+        0.8,
+        0.95,
+        1.0
+      ],
+      "voice": 0.7,
+      "style": "ghost",
       "dialogs": [
-        { "id": "p_end", "keys": ["atlas"], "lines": [
-          "Qualunque cosa tu abbia scelto, l'hai scelta tu. Per me è la prima volta."
-        ] },
-        { "id": "p_default", "lines": [
-          "Sono solo quello che resta in un posto quando qualcuno ci ha pensato molto.",
-          "L'Atlante è lì. Prenditi il tempo che vuoi. Qui non manca."
-        ] }
+        {
+          "id": "p_end",
+          "keys": [
+            "atlas"
+          ],
+          "lines": [
+            "Qualunque cosa tu abbia scelto, l'hai scelta tu. Per me è la prima volta."
+          ]
+        },
+        {
+          "id": "p_default",
+          "lines": [
+            "Sono solo quello che resta in un posto quando qualcuno ci ha pensato molto.",
+            "L'Atlante è lì. Prenditi il tempo che vuoi. Qui non manca."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_mica",
+      "name": "Mica la fornaia",
+      "pos": [
+        10.4,
+        0,
+        40.4
+      ],
+      "yaw": 160,
+      "color": [
+        0.85,
+        0.5,
+        0.4
+      ],
+      "voice": 1.25,
+      "style": "citizen",
+      "hat": 3,
+      "dialogs": [
+        {
+          "id": "cz_mica_0",
+          "keys": [
+            "bells"
+          ],
+          "lines": [
+            "La mia campana! L'hai suonata tu? Ho acceso il forno senza neanche pensarci.",
+            "È la prima volta che il pane viene diverso da ieri."
+          ]
+        },
+        {
+          "id": "cz_mica_1",
+          "lines": [
+            "Pane fresco. Cioè, uguale a quello di ieri. Cioè, è quello di ieri.",
+            "Una volta mi alzavo che era ancora buio e trovavo il guardiano già sveglio, con la sua lanterna. Mai riuscita a batterlo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_posta",
+      "name": "Il postino",
+      "pos": [
+        -8.0,
+        0,
+        42.4
+      ],
+      "yaw": 90,
+      "color": [
+        0.4,
+        0.5,
+        0.72
+      ],
+      "voice": 1.05,
+      "style": "citizen",
+      "hat": 2,
+      "walk": [
+        [
+          -8.0,
+          42.4
+        ],
+        [
+          3.4,
+          42.4
+        ]
+      ],
+      "dialogs": [
+        {
+          "id": "cz_posta_0",
+          "keys": [
+            "tower"
+          ],
+          "lines": [
+            "C'è posta per la torre. C'è sempre stata. Adesso però la porta è aperta, e non ho più scuse.",
+            "...Gliela porti tu?"
+          ]
+        },
+        {
+          "id": "cz_posta_1",
+          "lines": [
+            "Consegno lettere tra i quartieri. Partono dalle Chiuse, passano di qui, arrivano ai Lanternai.",
+            "Nessuno le apre. Dicono che le hanno già lette."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_nonni",
+      "name": "Oreste, sulla panchina",
+      "pos": [
+        0.0,
+        0,
+        48.2
+      ],
+      "yaw": 0,
+      "color": [
+        0.55,
+        0.5,
+        0.45
+      ],
+      "voice": 0.7,
+      "style": "citizen",
+      "hat": 0,
+      "dialogs": [
+        {
+          "id": "cz_nonni_0",
+          "keys": [
+            "s_water",
+            "s_light"
+          ],
+          "lines": [
+            "Due cristalli accesi e siamo già tutti fuori a guardare. Come da ragazzi, quando accendevano i lampioni."
+          ]
+        },
+        {
+          "id": "cz_nonni_1",
+          "lines": [
+            "Da questa panchina si vedono tutti e quattro i quartieri. E la torre vede la panchina.",
+            "Mi siedo qui ogni giorno, così lassù sanno che qualcuno li guarda indietro."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_conta",
+      "name": "Il contabile",
+      "pos": [
+        -7.6,
+        0,
+        35.6
+      ],
+      "yaw": 30,
+      "color": [
+        0.6,
+        0.55,
+        0.7
+      ],
+      "voice": 1.3,
+      "style": "citizen",
+      "hat": 2,
+      "walk": [
+        [
+          -7.6,
+          35.6
+        ],
+        [
+          -6.4,
+          30.4
+        ]
+      ],
+      "dialogs": [
+        {
+          "id": "cz_conta_0",
+          "keys": [
+            "atlas"
+          ],
+          "lines": [
+            "Abitanti: quattrocentododici. Copie: zero. Ho dovuto rifare il registro da capo.",
+            "Non sono mai stato così contento di un errore."
+          ]
+        },
+        {
+          "id": "cz_conta_1",
+          "lines": [
+            "Quattrocentodieci, quattrocentoundici... e tu saresti? No, non dirmelo, devo ricominciare."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_pesca",
+      "name": "Una pescatrice",
+      "pos": [
+        -18.2,
+        0,
+        35.6
+      ],
+      "yaw": 90,
+      "color": [
+        0.35,
+        0.6,
+        0.62
+      ],
+      "voice": 1.1,
+      "style": "citizen",
+      "hat": 0,
+      "dialogs": [
+        {
+          "id": "cz_pesca_0",
+          "keys": [
+            "w3"
+          ],
+          "lines": [
+            "Ha abboccato qualcosa! Era uno stivale. Ma era uno stivale nuovo, capisci? Mai visto prima!"
+          ]
+        },
+        {
+          "id": "cz_pesca_1",
+          "keys": [
+            "w1"
+          ],
+          "lines": [
+            "Senti come corre, di là? Da questa parte ancora niente. L'acqua ha sempre fretta di andare dai vicini."
+          ]
+        },
+        {
+          "id": "cz_pesca_2",
+          "lines": [
+            "Aspetto. L'acqua torna sempre, dicono. Intanto tengo la lenza asciutta."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_vetro",
+      "name": "La vetraia",
+      "pos": [
+        21.6,
+        0,
+        43.4
+      ],
+      "yaw": 200,
+      "color": [
+        0.9,
+        0.65,
+        0.35
+      ],
+      "voice": 1.2,
+      "style": "citizen",
+      "hat": 1,
+      "walk": [
+        [
+          21.6,
+          43.4
+        ],
+        [
+          21.6,
+          48.0
+        ]
+      ],
+      "dialogs": [
+        {
+          "id": "cz_vetro_0",
+          "keys": [
+            "light"
+          ],
+          "lines": [
+            "Hai visto che riflessi? Sette specchi, li ho lucidati io, uno per uno, per anni, senza sapere a cosa servissero."
+          ]
+        },
+        {
+          "id": "cz_vetro_1",
+          "lines": [
+            "Attento agli specchi, sono puliti di fresco.",
+            "Quello che arriva da nord entra dalla finestra di ponente. Quello che va a sud esce da quella di levante. Il resto è mestiere."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_garzone",
+      "name": "Il garzone del forno",
+      "pos": [
+        -3.2,
+        0,
+        55.6
+      ],
+      "yaw": 270,
+      "color": [
+        0.8,
+        0.72,
+        0.55
+      ],
+      "voice": 1.45,
+      "style": "citizen",
+      "hat": 3,
+      "dialogs": [
+        {
+          "id": "cz_garzone_0",
+          "keys": [
+            "bells"
+          ],
+          "lines": [
+            "Adesso so quando cominciare e quando smettere. È bellissimo smettere!"
+          ]
+        },
+        {
+          "id": "cz_garzone_1",
+          "lines": [
+            "Lo scriba? Appena sforniamo, eccolo alla finestra. Non fa in tempo a raffreddarsi il pane che lui ha già suonato."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_bimba",
+      "name": "Una bambina",
+      "pos": [
+        -7.0,
+        0,
+        66.6
+      ],
+      "yaw": 90,
+      "color": [
+        0.95,
+        0.6,
+        0.65
+      ],
+      "voice": 1.7,
+      "style": "citizen",
+      "hat": 1,
+      "walk": [
+        [
+          -7.0,
+          66.6
+        ],
+        [
+          -7.0,
+          71.0
+        ]
+      ],
+      "dialogs": [
+        {
+          "id": "cz_bimba_0",
+          "keys": [
+            "bells"
+          ],
+          "lines": [
+            "Ha suonato la fontana! Devo andare a casa! ...Ancora cinque minuti?"
+          ]
+        },
+        {
+          "id": "cz_bimba_1",
+          "lines": [
+            "Se non suona la fontana posso restare fuori, vero? Allora resto fuori da un sacco di tempo."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cz_nove",
+      "name": "Calco Nove",
+      "pos": [
+        6.4,
+        0,
+        73.0
+      ],
+      "yaw": 160,
+      "color": [
+        0.84,
+        0.8,
+        0.76
+      ],
+      "voice": 0.9,
+      "style": "citizen",
+      "hat": 0,
+      "dialogs": [
+        {
+          "id": "cz_nove_0",
+          "keys": [
+            "s_works"
+          ],
+          "lines": [
+            "Le guardie si sono sedute. Una mi ha chiesto come mi chiamo. Ho detto Nove. Ha detto: bel nome."
+          ]
+        },
+        {
+          "id": "cz_nove_1",
+          "lines": [
+            "Mi hanno scartato perché rido. Dicono che nel disegno non c'era."
+          ]
+        }
       ]
     }
   ]
