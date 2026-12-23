@@ -9,12 +9,16 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 3. **Corridoio a est** (6..10, -8..-20): la leva a (8, -10.5) apre il cancello-scorciatoia; l'**ingranaggio** a (7, -19) apre la porta dell'archivio.
 4. **Archivio** (a nord): sala con il **Custode** (boss) a (2, -34). Il sigillo (forziere rosa) a (-4.4, -38.8) e la placca del **triangolo** a (-4.6, -30.2).
 5. **Fonderia** (porta a est dell'archivio): la leva a (18, -35.5) estende il ponte sul fossato; la **brace** a (27, -42.7) e' dietro un Bruto.
-6. **Sacrario**: il sigillo di brace chiude la rampa (si apre con la brace); la porta del sacrario si apre sconfiggendo il Custode. Il **nucleo** (finale) e' a (2, -42.6).
+6. **Sacrario**: il sigillo di brace chiude la rampa (si apre con la brace); la porta del sacrario si apre sconfiggendo il Custode. Il **nucleo** e' a (2, -42.6): apre la Citta' Copiata.
 7. **Cisterna** (ovest del cortile, cancello col sigillo): placca del **rombo** a (-22, -6.4), cuore, fiaschetta e un Bruto a guardia della pedana.
 8. **Camera dei segni** (sud del cortile): si apre quando le tre placche sono premute (anello, triangolo, rombo).
 9. **Serra** (est del cortile): il cancello di brina si apre con la **brace**; la **lente** e' nell'angolo nord-est (26, -1.5); sulla pedana, cuore e baccello.
 10. **Osservatorio** (a nord della Cisterna): il cancello si apre con la **lente**; sulla pedana la stella.
 11. **Gallerie** (a est del corridoio): le **bombe** stanno nella Fonderia a (24.5, -27.2) e abbattono il muro crepato a (10, -11.5). Dentro, il **rampino** a (13.6, -7.6) fa passare la voragine; oltre, i quattro specchi (soluzione nei dati: `beam`) aprono la porta di luce. Un altro muro crepato sta a sud del cortile, a (8.5, 10).
+12. **Citta' Copiata** (porta a sud del cortile, a (-8.4, 10), col nucleo): quattro quartieri attorno alla piazza, in qualunque ordine. Servono bombe o rampino per i Calchi.
+13. **Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.
+14. **Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaio (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.
+15. **Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'Atlante, con la scelta finale.
 
 ## Santuari (checkpoint)
 
@@ -26,6 +30,11 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | obs | Osservatorio | (-13.5, -17.5) |
 | forge | Fonderia | (18, -27.8) |
 | mine | Gallerie | (12.3, -18.5) |
+| city_plaza | Piazza | (-3, 40.4) |
+| city_locks | Chiuse | (-17.6, 41) |
+| city_lights | Lanternai | (26, 47) |
+| city_bells | Campane | (-2.4, 68) |
+| city_works | Calchi | (3, 71) |
 
 ## Forzieri e ricompense
 
@@ -47,7 +56,16 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | hook | Gallerie | (13.6, -7.6) | chiave: rampino |
 | vein | Gallerie | (26, -7.6) | cuori +1, stamina +30 |
 | cache | Cortile e altopiano | (8.75, 12.8) | fiaschette +1, bombe +2 |
-| core | Archivio | (2, -42.6) | chiave: nucleo, finale |
+| core | Archivio | (2, -42.6) | chiave: nucleo |
+| city_vault | Citta' Copiata (ingresso) | (-1.8, 36.3) | cuori +1 |
+| city_seal_water | Chiuse | (-26, 28.6) | chiave: sigillo della goccia |
+| city_vial | Chiuse | (-15.2, 60.4) | fiaschette +1 |
+| city_seal_light | Lanternai | (25.4, 60.3) | chiave: sigillo della fiamma |
+| city_spring | Lanternai | (26.6, 36.4) | stamina +30 |
+| city_seal_bells | Campane | (-25.2, 72.2) | chiave: sigillo della campana |
+| city_powder | Campane | (-7, 72.8) | bombe +2 |
+| city_seal_works | Calchi | (25.2, 72.2) | chiave: sigillo della mano |
+| city_atlas | Torre | (7, 27.4) | chiave: Atlante, finale |
 
 ## Porte e cancelli
 
@@ -64,6 +82,15 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | gallery | bombe | (10, -13) |
 | cache | bombe | (7.5, 10) |
 | light | enigma degli specchi | (25, -12) |
+| city | nucleo | (-9.75, 10) |
+| city_tower | i quattro sigilli | (5.5, 37.75) |
+| city_light | raggio dei Lanternai | (24, 57.25) |
+| city_bells | campane in ordine | (-26.5, 68.25) |
+| city_arena1 | prima arena vinta | (5.5, 61.75) |
+| city_crack | bombe | (-0.25, 70.5) |
+| city_works | seconda arena vinta | (24, 68.25) |
+| city_works_short | seconda arena vinta | (18.5, 61.75) |
+| city_throne | l'altro Cartografo sconfitto | (5.5, 29.25) |
 
 ## Pagine di lore
 
@@ -86,6 +113,19 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | sanctum | Ultima pagina | (7, -42.2) |
 | mine1 | Le gallerie | (16, -22.8) |
 | mine2 | Il primo Cartografo | (22.4, -7.4) |
+| city_road | Istruzioni per la copia | (-7.9, 17.5) |
+| city_gate | Censimento | (-12.4, 36.2) |
+| city_plaza | La piazza | (10.2, 48.4) |
+| city_locks1 | Regola delle chiuse | (-15.4, 36.4) |
+| city_locks2 | Appunto bagnato | (-26.6, 40) |
+| city_lights1 | Turno di notte | (15.8, 36.6) |
+| city_lights2 | Lume | (26.6, 52) |
+| city_bell1 | La giornata, prima parte | (-12.4, 52) |
+| city_bell2 | La giornata, seconda parte | (-15.6, 72.4) |
+| city_bell3 | La giornata, ultima parte | (-12.6, 64) |
+| city_works1 | Ordine di lavoro | (1.6, 52) |
+| city_works2 | Scarti | (12.4, 72.6) |
+| city_tower | L'ultima riga del primo | (12.2, 27.6) |
 
 ## Nemici per zona
 
@@ -96,8 +136,15 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 - **Serra**: 2 scattanti, 1 sentinelle, 1 bruti, 1 guardiani
 - **Osservatorio**: 2 sentinelle, 2 guardiani, 1 bruti, 3 scattanti
 - **Gallerie**: 2 guardiani, 2 scattanti, 1 bruti
+- **Citta' Copiata (ingresso)**: 1 guardiani, 1 scattanti
+- **Piazza**: 2 guardiani
+- **Chiuse**: 2 scattanti, 1 bruti, 2 guardiani, 2 sentinelle
+- **Lanternai**: 1 guardiani, 2 sentinelle, 2 scattanti, 1 bruti
+- **Campane**: 2 guardiani, 2 scattanti, 1 sentinelle, 1 bruti
+- **Calchi**: 4 guardiani, 4 scattanti, 1 bruti, 2 sentinelle
+- **Torre**: 1 altro Cartografo
 
-Totali: 6 santuari, 17 forzieri, 17 pagine, 11 porte, 40 nemici.
+Totali: 11 santuari, 26 forzieri, 30 pagine, 20 porte, 75 nemici.
 
 ## Opzioni utili per provare
 

@@ -7,9 +7,9 @@ const LEVEL_PATH := "res://levels/slice.json"
 const GRID_X0 := -28.5
 const GRID_Z0 := -44.5
 const GRID_W := 60.0   ## metri coperti dal campione, in x
-const GRID_H := 67.0   ## metri coperti dal campione, in z
+const GRID_H := 119.0   ## metri coperti dal campione, in z
 const CELL := 0.25
-const SAMPLES := 4500
+const SAMPLES := 7000
 
 var fails := 0
 var main: Node
@@ -39,7 +39,7 @@ func _initialize() -> void:
 	var report: Dictionary = v.analyze(json)
 	check("analyze: ok", report["ok"] == true)
 	var stages: Array = report["stages"]
-	check("sei fasi di progressione: niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo", stages.size() == 6, str(stages.size()))
+	check("dodici fasi di progressione: sei fino al nucleo, sei nella citta'", stages.size() == 12, str(stages.size()))
 	check("fase 0 senza chiavi", stages[0]["keys"].size() == 0)
 	check("fase 1 = lanterna", Array(stages[1]["keys"]) == ["lantern"])
 	check("il cuore e la leva si sbloccano solo con la lanterna", not "chest:heart" in stages[0]["items"] and "chest:heart" in stages[1]["items"] and not "lever:shortcut" in stages[0]["items"] and "lever:shortcut" in stages[1]["items"])
@@ -65,6 +65,8 @@ func _initialize() -> void:
 		avoid.append((n["node"] as Node3D).global_position)
 	for m: Node3D in main._mirror_its:
 		avoid.append(m.global_position)
+	for b: Dictionary in main._bells[0]["bells"]:
+		avoid.append((b["root"] as Node3D).global_position)
 	for e in main.enemies:
 		avoid.append(e.global_position)
 	avoid.append(p.global_position)
@@ -103,10 +105,28 @@ func _initialize() -> void:
 	check("avere le bombe non abbatte i muri da solo", main.walls_broken.is_empty() and not main._gates["gallery"]["col"].disabled)
 	main.break_wall("gallery", true)
 	main.break_wall("cache", true)
+	main.break_wall("city_crack", true)
 	main.grant_key("hook", true)
 	main.grant_key("beam", true)
 	await phys(10)
 	await _compare("con i muri abbattuti e la porta di luce aperta", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "lens", "warden", "bombs", "hook", "beam"]), avoid)
+
+	# La citta': vuota (solo il nucleo), con una vasca piena, poi con tutto aperto.
+	var ks := ["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "lens", "warden", "bombs", "hook", "beam", "core"]
+	main.grant_key("core", true)
+	for n: Dictionary in main._npcs.values():
+		avoid.append((n["node"] as Node3D).global_position)
+	await phys(10)
+	await _compare("citta' aperta", v, json, PackedStringArray(ks), avoid)
+	main.grant_key("w1", true)
+	ks.append("w1")
+	await phys(10)
+	await _compare("prima vasca piena", v, json, PackedStringArray(ks), avoid)
+	for k in ["w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double"]:
+		main.grant_key(k, true)
+		ks.append(k)
+	await phys(10)
+	await _compare("citta' tutta aperta", v, json, PackedStringArray(ks), avoid)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

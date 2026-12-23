@@ -4,9 +4,12 @@ extends SceneTree
 
 func _initialize() -> void:
 	var out := "."
+	var from := ""   # --from=35 : solo gli scatti da quel numero in poi
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
+		elif a.begins_with("--from="):
+			from = a.substr(7)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in range(10):
@@ -48,6 +51,21 @@ func _initialize() -> void:
 		["32_scorta", Vector3(8.4, 0.05, 9.2), []],
 		["33_eco", Vector3(-0.2, 0.05, -23.6), []],
 		["34_talpa", Vector3(12.4, 0.05, -20.8), []],
+		["35_porta_citta", Vector3(-8.4, 0.05, 8.4), ["core"]],
+		["36_ingresso", Vector3(-7.0, 0.05, 33.0), []],
+		["37_piazza", Vector3(-3.0, 0.05, 44.0), ["s_water", "s_light"]],
+		["38_chiuse_a2", Vector3(-17.0, 0.05, 45.0), ["w1"]],
+		["39_chiuse_a1", Vector3(-17.0, 0.05, 32.0), []],
+		["40_lanternai_d1", Vector3(20.5, 0.05, 32.0), []],
+		["41_lanternai_d2", Vector3(21.0, 0.05, 43.5), []],
+		["42_lanternai_d3", Vector3(20.5, 0.05, 57.0), ["light"]],
+		["43_campane_b3", Vector3(-7.0, 0.05, 56.0), []],
+		["44_campane_a4", Vector3(-22.0, 0.05, 67.0), []],
+		["45_calchi_c3", Vector3(7.0, 0.05, 55.0), []],
+		["46_colata", Vector3(7.0, 0.05, 63.2), ["arena1"]],
+		["47_calchi_d4", Vector3(21.0, 0.05, 68.0), []],
+		["48_torre", Vector3(7.0, 0.05, 35.0), ["s_bells", "s_works"]],
+		["49_atlante", Vector3(8.0, 0.05, 28.3), ["double"]],
 		["25_osservatorio_pedana", Vector3(-18.0, 0.05, -19.5), ["sigil", "lens"]],
 	]
 	for s: Array in spots:
@@ -59,8 +77,11 @@ func _initialize() -> void:
 		main._snap_camera()
 		for e in main.enemies:   # con la fisica spenta il culling per distanza non si aggiorna da solo
 			e._model.visible = e.global_position.distance_to(s[1]) < e.CULL_DIST
+		if s[0] < from:
+			continue
 		for i in range(25):
 			await process_frame
+		RenderingServer.force_draw()   # anche se la finestra e' coperta o ridotta a icona
 		var img := root.get_texture().get_image()
 		img.save_png("%s/%s.png" % [out, s[0]])
 		print("scatto ", s[0])

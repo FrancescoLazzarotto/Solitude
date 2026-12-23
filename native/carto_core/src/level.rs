@@ -20,6 +20,8 @@ pub const CELL: f32 = 0.25;
 /// (pendenza <= 0.5, cioe' al massimo 0.18 tra due celle in diagonale). Un gradino piu' alto di cosi' e' un muro.
 /// (Scoperto da `tests/walk_test.gd`: con 0.45 il modello ammetteva pedane da 40 cm che il personaggio vero non sale.)
 pub const MAX_STEP: f32 = 0.2;
+/// Altezza a cui viaggia la fune del rampino.
+pub const HOOK_LINE: f32 = 1.1;
 /// Massima differenza di quota per poter interagire con un oggetto (come nel gioco).
 pub const INTERACT_DY: f32 = 2.5;
 
@@ -110,7 +112,7 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 5] = ["guardian", "brute", "sentinel", "warden", "skitter"];
+pub const ENEMY_KINDS: [&str; 6] = ["guardian", "brute", "sentinel", "warden", "skitter", "double"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
@@ -119,6 +121,8 @@ pub struct EnemySpawn {
     pub kind: String,
     /// Chiave che si ottiene sconfiggendolo (i boss).
     pub grants: Option<String>,
+    /// Chiave che si ottiene sconfiggendo TUTTI i nemici con lo stesso gruppo (le arene).
+    pub group: Option<String>,
 }
 
 /// Pagina di lore da raccogliere: finisce nel taccuino.
@@ -176,6 +180,27 @@ pub struct Beam {
     pub mirrors: Vec<Mirror>,
 }
 
+/// Campana da suonare nell'ordine giusto (quello della lista).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Bell {
+    pub id: String,
+    pub pos: V3,
+    pub radius: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Bells {
+    pub grants: String,
+    pub bells: Vec<Bell>,
+}
+
+/// Chiave composta: si ottiene quando si possiedono tutte quelle elencate (i quattro sigilli della torre).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Combo {
+    pub grants: String,
+    pub needs: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Props {
     pub player_start: V3,
@@ -194,6 +219,13 @@ pub struct Props {
     pub hooks: Vec<Hook>,
     #[serde(default)]
     pub beam: Option<Beam>,
+    /// Altri enigmi del raggio (anche attraverso piu' stanze).
+    #[serde(default)]
+    pub beams: Vec<Beam>,
+    #[serde(default)]
+    pub bells: Vec<Bells>,
+    #[serde(default)]
+    pub combos: Vec<Combo>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -205,6 +237,12 @@ pub struct Level {
     pub solids: Vec<Solid>,
     pub wedges: Vec<Wedge>,
     pub props: Props,
+}
+
+impl Props {
+    pub fn all_beams(&self) -> impl Iterator<Item = &Beam> {
+        self.beam.iter().chain(self.beams.iter())
+    }
 }
 
 impl Level {
@@ -290,13 +328,27 @@ impl Level {
             granted.insert(gl.grants.as_str());
         }
         unique("anelli", p.hooks.iter().map(|x| &x.id))?;
-        if let Some(b) = &p.beam {
+        for b in p.all_beams() {
             if b.mirrors.is_empty() {
                 return Err("enigma del raggio: serve almeno uno specchio".into());
             }
-            unique("specchi", b.mirrors.iter().map(|x| &x.id))?;
             granted.insert(b.grants.as_str());
         }
+        unique("specchi", p.all_beams().flat_map(|b| b.mirrors.iter().map(|x| &x.id)))?;
+        for b in &p.bells {
+            if b.bells.len() < 2 {
+                return Err("enigma delle campane: ne servono almeno due".into());
+            }
+            granted.insert(b.grants.as_str());
+        }
+        unique("campane", p.bells.iter().flat_map(|b| b.bells.iter().map(|x| &x.id)))?;
+        granted.extend(p.enemies.iter().filter_map(|e| e.group.as_deref()));
+        for k in &p.combos {
+            if let Some(n) = k.needs.iter().find(|n| !granted.contains(n.as_str())) {
+                return Err(format!("chiave composta '{}': '{}' non viene concessa da nessuno", k.grants, n));
+            }
+        }
+        granted.extend(p.combos.iter().map(|k| k.grants.as_str()));
         for h in &p.hooks {
             if !granted.contains(h.requires.as_str()) {
                 return Err(format!("anello '{}': la chiave '{}' non viene concessa da nessuno", h.id, h.requires));
@@ -361,7 +413,17 @@ impl Grid {
     fn in_hook_range(&self, i: usize, h: &(f32, f32, f32, f32, usize)) -> bool {
         let (x, z) = self.center(i % self.w, i / self.w);
         let d = ((x - h.0).powi(2) + (z - h.1).powi(2)).sqrt();
-        d <= h.2 && (self.top[i] - h.3).abs() <= INTERACT_DY
+        d <= h.2 && (self.top[i] - h.3).abs() <= INTERACT_DY && self.hook_line_clear(x, z, h)
+    }
+
+    /// La fune corre a [`HOOK_LINE`] metri da terra: muri, cancelli e pilastri piu' alti la fermano (come il raggio nel gioco).
+    fn hook_line_clear(&self, x: f32, z: f32, h: &(f32, f32, f32, f32, usize)) -> bool {
+        let (dx, dz) = (h.0 - x, h.1 - z);
+        let steps = ((dx * dx + dz * dz).sqrt() / (CELL * 0.4)).ceil() as usize;
+        (0..=steps).all(|k| {
+            let t = k as f32 / steps.max(1) as f32;
+            self.top_at(x + dx * t, z + dz * t).is_none_or(|y| y < h.3 + HOOK_LINE)
+        })
     }
 
     #[inline]
@@ -596,11 +658,14 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             }
         }
     }
-    if let Some(b) = &p.beam {
-        for m in &b.mirrors {
-            if item_reached(grid, reach, m.pos, m.radius) {
-                items.insert(format!("mirror:{}", m.id));
-            }
+    for m in p.all_beams().flat_map(|b| b.mirrors.iter()) {
+        if item_reached(grid, reach, m.pos, m.radius) {
+            items.insert(format!("mirror:{}", m.id));
+        }
+    }
+    for b in p.bells.iter().flat_map(|b| b.bells.iter()) {
+        if item_reached(grid, reach, b.pos, b.radius) {
+            items.insert(format!("bell:{}", b.id));
         }
     }
     for (n, e) in p.enemies.iter().enumerate() {
@@ -639,9 +704,24 @@ pub fn analyze(level: &Level) -> Analysis {
                 gained.insert(gl.grants.clone());
             }
         }
-        if let Some(b) = &level.props.beam {
+        for b in level.props.all_beams() {
             if b.mirrors.iter().all(|m| items.contains(&format!("mirror:{}", m.id))) {
                 gained.insert(b.grants.clone());
+            }
+        }
+        for b in &level.props.bells {
+            if b.bells.iter().all(|x| items.contains(&format!("bell:{}", x.id))) {
+                gained.insert(b.grants.clone());
+            }
+        }
+        for g in level.props.enemies.iter().filter_map(|e| e.group.as_ref()) {
+            if level.props.enemies.iter().enumerate().all(|(n, e)| e.group.as_ref() != Some(g) || items.contains(&format!("enemy:{n}"))) {
+                gained.insert(g.clone());
+            }
+        }
+        for k in &level.props.combos {
+            if k.needs.iter().all(|n| keys.contains(n) || gained.contains(n)) {
+                gained.insert(k.grants.clone());
             }
         }
         // Si assume che il giocatore sappia sconfiggere chi raggiunge (la difficolta' e' un altro discorso).
@@ -767,16 +847,17 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core"]);
-        assert_eq!(l.props.enemies.len(), 40);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas"]);
+        assert_eq!(l.props.enemies.len(), 75);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
+        assert_eq!(kinds.iter().filter(|k| **k == "double").count(), 1);
         assert_eq!(
-            kinds,
+            kinds[..40],
             ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter", "guardian", "skitter", "brute", "guardian", "skitter"]
         );
-        assert_eq!(l.props.shrines.len(), 6);
-        assert_eq!(l.props.notes.len(), 17);
+        assert_eq!(l.props.shrines.len(), 11);
+        assert_eq!(l.props.notes.len(), 30);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -823,10 +904,10 @@ mod tests {
     }
 
     #[test]
-    fn progression_is_six_stages() {
+    fn progression_has_six_stages_up_to_the_core_and_six_in_the_city() {
         let a = analyze(&slice());
         let set = |ks: &[&str]| ks.iter().map(|k| k.to_string()).collect::<BTreeSet<String>>();
-        assert_eq!(a.stages.len(), 6, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo");
+        assert_eq!(a.stages.len(), 12, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo, poi la citta'");
         assert!(a.stages[0].keys.is_empty());
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
@@ -1059,7 +1140,7 @@ mod tests {
         assert!(l.check_structure().unwrap_err().contains("placche"));
         // Una placca irraggiungibile (in aria) impedisce di ottenere la chiave: il livello non e' completabile.
         let mut l = slice();
-        l.props.glyphs.as_mut().unwrap().plates[2].pos = [-22.0, 0.0, 40.0];
+        l.props.glyphs.as_mut().unwrap().plates[2].pos = [-22.0, 0.0, 140.0];
         assert!(!analyze(&l).final_stage().keys.contains("glyphs"));
     }
 
@@ -1253,7 +1334,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
@@ -1278,5 +1359,40 @@ mod tests {
         for (n, e) in l.props.enemies.iter().enumerate() {
             on_floor(&format!("enemy {n}"), e.pos);
         }
+    }
+
+    /// Fasi della Citta' Copiata (dopo il nucleo): vedi tools/make_city.py.
+    #[test]
+    fn the_city_opens_with_the_core_and_its_four_quarters_open_the_tower() {
+        let l = slice();
+        let a = analyze(&l);
+        let at = |i: &str| a.first_stage_with(i);
+        assert_eq!(at("gate_hint:city"), Some(0), "la porta si vede dal cortile fin dall'inizio");
+        for f in ["shrine:city_plaza", "bell:night", "bell:baker", "bell:scribe", "bell:fountain", "mirror:c1", "mirror:c7", "lever:city_w1", "gate_hint:city_tower"] {
+            assert_eq!(at(f), Some(5), "{f}: la citta' si apre col nucleo");
+        }
+        // Le Chiuse: ogni leva riempie la vasca di un'altra stanza, quindi si visitano tre stanze in giro.
+        assert_eq!((at("lever:city_w2"), at("lever:city_w3"), at("chest:city_seal_water")), (Some(6), Some(7), Some(8)));
+        assert_eq!(at("chest:city_atlas"), Some(10), "l'atlante e' dietro la torre e il suo guardiano");
+        let start = l.props.player_start;
+        let find = |id: &str| l.props.chests.iter().find(|c| c.id == id).unwrap();
+        let plaza = l.props.shrines.iter().find(|s| s.id == "city_plaza").unwrap();
+        assert!(!can_reach(&l, &["lantern", "lever", "cog", "bombs", "hook", "glyphs"], start, plaza.pos, plaza.radius), "senza nucleo non si entra");
+        assert!(can_reach(&l, &["core"], start, plaza.pos, plaza.radius));
+        assert!(can_reach(&l, &["core"], plaza.spawn, start, 1.0), "e si torna al cortile a piedi");
+        let seals = ["core", "hook", "bombs", "s_water", "s_light", "s_bells", "s_works"];
+        assert!(!can_reach(&l, &seals, start, [7.0, 0.0, 32.0], 1.0), "i sigilli aprono la torre solo insieme (chiave 'tower')");
+        assert!(can_reach(&l, &["core", "tower", "double"], start, find("city_atlas").pos, 2.0));
+        // Nei Calchi si entra dall'arena, o abbattendo il muro crepato delle Campane.
+        assert!(!can_reach(&l, &["core", "hook"], start, [4.6, 0.0, 71.6], 0.6), "arena chiusa: di li' non si passa");
+        assert!(can_reach(&l, &["core", "hook", "arena1"], start, [4.6, 0.0, 71.6], 0.6));
+        assert!(can_reach(&l, &["core", "bombs"], start, [4.6, 0.0, 71.6], 0.6), "il muro crepato e' un'altra strada");
+        // Un sigillo in meno e la torre non si apre mai.
+        let mut broken = slice();
+        broken.props.bells.clear();
+        assert!(broken.check_structure().unwrap_err().contains("non viene concessa"), "campane mancanti: il livello e' rifiutato");
+        let mut broken = slice();
+        broken.props.levers.iter_mut().find(|v| v.id == "city_w2").unwrap().pos = [0.0, 0.0, 200.0];
+        assert!(!analyze(&broken).final_stage().keys.contains("atlas"), "una leva irraggiungibile blocca il finale, e si vede");
     }
 }

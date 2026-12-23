@@ -36,6 +36,10 @@ const BLAST_DAMAGE := 3
 const CULL_RADIUS := 20.0        ## oltre questa distanza dal robot un oggetto e' di sicuro fuori schermo
 const PULL_RANGE := 6.5          ## portata del rampino sui nemici
 const TOOL_KEYS := ["bombs", "hook"]   ## chiavi che sono anche strumenti
+const HOOK_LINE := 1.1                 ## altezza della fune: deve coincidere con HOOK_LINE in level.rs
+const WATER_LOW := -2.3
+const WATER_HIGH := -0.36
+const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo"}
 const MENU_PATH := "res://scenes/menu.tscn"
 
 # --- Camera (prospettiva con angolo fisso, alla Tunic) ---
@@ -128,6 +132,16 @@ var flags: Array[String] = []          ## dialoghi "una volta sola" gia' sentiti
 var walls_broken: Array[String] = []   ## muri crepati abbattuti (id dei cancelli con `crack`)
 var _hooks: Array[Dictionary] = []     ## {id, pos, land, range, mat}
 var _mirror_its: Array[Node3D] = []
+var _beams: Array[Dictionary] = []     ## {node, grants, its}
+var _bells: Array[Dictionary] = []     ## {grants, progress, bells}
+var _waters: Array[Dictionary] = []    ## {key, mesh}
+var _dial_gems: Dictionary = {}        ## sigillo -> materiale del cristallo
+var _bosses: Array[CharacterBody3D] = []
+var _scenes: Dictionary = {}
+var _scene_queue: Array[String] = []
+var _scene_wait := 0.0
+var scenes_auto := not Paths.is_test()
+var ending_choice := ""                ## "finish" | "leave"
 var _cull_t := 0.0
 
 
@@ -149,6 +163,8 @@ func _ready() -> void:
 	_build_camera()
 	_build_ui()
 	_load_game()
+	if keys.is_empty() and play_time < 1.0:
+		queue_scene("intro", 1.6)
 
 
 # ===========================================================================
@@ -287,7 +303,10 @@ func _build_props() -> void:
 	_build_bridges()
 	_build_notes()
 	_build_hooks()
-	_build_beam()
+	_build_beams()
+	_build_bells()
+	_build_water()
+	_build_dial()
 	_build_npcs()
 	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)
 		decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
@@ -539,7 +558,8 @@ func _build_gates() -> void:
 
 ## Colore di ogni chiave: quello del forziere che la contiene; leve, segni e Custode hanno il loro.
 func _key_colors() -> Dictionary:
-	var out := {"lever": Color(1.0, 0.25, 0.2), "forge": Color(1.0, 0.25, 0.2), "glyphs": Color(0.3, 0.9, 1.0), "warden": Color(1.0, 0.65, 0.15), "beam": Color(1.0, 0.45, 0.8)}
+	var out := {"lever": Color(1.0, 0.25, 0.2), "forge": Color(1.0, 0.25, 0.2), "glyphs": Color(0.3, 0.9, 1.0), "warden": Color(1.0, 0.65, 0.15), "beam": Color(1.0, 0.45, 0.8),
+		"light": Color(1.0, 0.75, 0.3), "bells": Color(0.8, 0.6, 1.0), "arena1": Color(1.0, 0.4, 0.35), "arena2": Color(1.0, 0.4, 0.35), "tower": Color(0.9, 0.95, 1.0), "double": Color(0.7, 0.6, 1.0)}
 	for c: Dictionary in _props["chests"]:
 		if c.get("grants") != null and c.has("glow"):
 			out[str(c["grants"])] = LevelData.color(c["glow"])
@@ -684,25 +704,206 @@ func _build_hooks() -> void:
 		_hooks.append({"id": str(hd["id"]), "pos": root.position, "land": LevelData.v3(hd["land"]), "range": float(hd["range"]), "mat": glow})
 
 
-func _build_beam() -> void:
-	if not _props.has("beam"):
+## Tutti gli enigmi del raggio: quello delle Gallerie (`beam`) e quelli che attraversano piu' stanze (`beams`).
+func _build_beams() -> void:
+	var all: Array = []
+	if _props.has("beam"):
+		all.append(_props["beam"])
+	all.append_array(_props.get("beams", []))
+	for data: Dictionary in all:
+		var node := Node3D.new()
+		node.set_script(BeamPuzzleScript)
+		add_child(node)
+		node.setup(data, _level["solids"])
+		var key := str(data["grants"])
+		node.solved.connect(_on_beam_solved.bind(key))
+		var its: Array[Node3D] = []
+		var i := 0
+		for m: Dictionary in data["mirrors"]:
+			its.append(_make_interactable(self, LevelData.v3(m["pos"]), "Gira lo specchio", float(m["radius"]), node.turn.bind(i)))
+			i += 1
+		_mirror_its.append_array(its)
+		_beams.append({"node": node, "grants": key, "its": its})
+		if beam == null:
+			beam = node
+
+
+## Campane: si suonano in giro per la citta'; l'ordine giusto e' quello dei dati (e si deduce dalle pagine).
+func _build_bells() -> void:
+	var frame := MeshKit.new()
+	for sx: float in [-0.62, 0.62]:
+		frame.box(Vector3(0.16, 2.1, 0.22), 0.05, Vector3(sx, 1.05, 0))
+		frame.box(Vector3(0.34, 0.14, 0.6), 0.04, Vector3(sx, 0.07, 0), Color(0.8, 0.8, 0.8))
+	frame.box(Vector3(1.6, 0.18, 0.26), 0.06, Vector3(0, 2.1, 0), Color(0.85, 0.85, 0.85))
+	var frame_mesh := frame.mesh()
+	var cup := MeshKit.new()
+	cup.frustum(0.38, 0.3, 0.16, 10, Vector3(0, -0.72, 0), Color(0.8, 0.8, 0.8))
+	cup.frustum(0.3, 0.22, 0.34, 10, Vector3(0, -0.56, 0))
+	cup.frustum(0.22, 0.09, 0.14, 10, Vector3(0, -0.22, 0))
+	cup.frustum(0.09, 0.07, 0.16, 6, Vector3(0, -0.86, 0), Color(0.5, 0.5, 0.5))
+	var cup_mesh := cup.mesh()
+	for puzzle: Dictionary in _props.get("bells", []):
+		var rec := {"grants": str(puzzle["grants"]), "progress": 0, "bells": []}
+		var idx := 0
+		for b: Dictionary in puzzle["bells"]:
+			var root := Node3D.new()
+			root.position = LevelData.v3(b["pos"])
+			root.rotation_degrees.y = 45.0
+			add_child(root)
+			var body := StaticBody3D.new()
+			body.add_child(_box_collision(Vector3(1.5, 1.4, 0.5), Vector3(0, 0.7, 0)))
+			root.add_child(body)
+			_mesh(root, frame_mesh, LevelArt.painted(Color(0.36, 0.3, 0.3)), Vector3.ZERO)
+			var swing := Node3D.new()
+			swing.position.y = 2.0
+			root.add_child(swing)
+			var mat := LevelArt.painted(LevelData.color(b["color"]), 0.4)
+			mat.emission_enabled = true
+			mat.emission = LevelData.color(b["color"])
+			mat.emission_energy_multiplier = 0.08
+			_mesh(swing, cup_mesh, mat, Vector3.ZERO)
+			var it := _make_interactable(root, Vector3.ZERO, "Suona " + str(b["name"]), float(b["radius"]), ring_bell.bind(_bells.size(), idx))
+			rec["bells"].append({"it": it, "swing": swing, "mat": mat, "pitch": float(b["pitch"]), "id": str(b["id"]), "root": root})
+			idx += 1
+		_bells.append(rec)
+
+
+func ring_bell(puzzle: int, idx: int) -> void:
+	var rec: Dictionary = _bells[puzzle]
+	var b: Dictionary = rec["bells"][idx]
+	var at := (b["root"] as Node3D).global_position
+	Audio.play(&"parry", at, 0.0, 0.34 * float(b["pitch"]))
+	var tw := create_tween()
+	for a: float in [0.5, -0.38, 0.24, -0.12, 0.0]:
+		tw.tween_property(b["swing"], "rotation:x", a, 0.22).set_trans(Tween.TRANS_SINE)
+	if keys.has(rec["grants"]):
 		return
-	beam = Node3D.new()
-	beam.set_script(BeamPuzzleScript)
-	add_child(beam)
-	beam.setup(_props["beam"], _level["solids"])
-	beam.solved.connect(_on_beam_solved)
-	var i := 0
-	for m: Dictionary in _props["beam"]["mirrors"]:
-		_mirror_its.append(_make_interactable(self, LevelData.v3(m["pos"]), "Gira lo specchio", float(m["radius"]), beam.turn.bind(i)))
-		i += 1
+	if idx == int(rec["progress"]):
+		rec["progress"] = idx + 1
+		if idx + 1 >= (rec["bells"] as Array).size():
+			grant_key(rec["grants"])
+			hud.toast("Una giornata intera, dalla prima lanterna al silenzio.\nLontano, una porta si apre.", 5.0)
+			_autosave()
+		else:
+			hud.toast("Il rintocco resta sospeso. Un altro sembra aspettare.", 2.2)
+	else:
+		var was := int(rec["progress"])
+		rec["progress"] = 1 if idx == 0 else 0
+		if was > 0 or idx != 0:
+			hud.toast("Il rintocco si spegne subito: la giornata non cominciava così.", 2.6)
+	_light_bells(rec)
+
+
+func _light_bells(rec: Dictionary) -> void:
+	for i in range((rec["bells"] as Array).size()):
+		(rec["bells"][i]["mat"] as StandardMaterial3D).emission_energy_multiplier = 0.9 if i < int(rec["progress"]) else 0.08
+
+
+## Vasche delle Chiuse: l'acqua sale quando arriva la sua chiave (tirata in un'altra stanza).
+func _build_water() -> void:
+	for wd: Dictionary in _props.get("water", []):
+		var lo: Array = wd["min"]
+		var hi: Array = wd["max"]
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(float(hi[0]) - float(lo[0]), float(hi[1]) - float(lo[1]))
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/water.gdshader")
+		var mi := _mesh(self, plane, mat, Vector3((float(lo[0]) + float(hi[0])) * 0.5, WATER_LOW, (float(lo[1]) + float(hi[1])) * 0.5))
+		mi.visibility_range_end = VIS_RANGE + 8.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_waters.append({"key": str(wd["key"]), "mesh": mi})
+
+
+## Il quadrante della piazza: un cristallo per sigillo, che si accende quando lo riporti.
+func _build_dial() -> void:
+	if not _props.has("dial"):
+		return
+	var root := Node3D.new()
+	root.position = LevelData.v3(_props["dial"]["pos"])
+	add_child(root)
+	var k := MeshKit.new()
+	k.frustum(0.92, 0.8, 0.14, 12)
+	k.frustum(0.12, 0.05, 1.3, 6, Vector3(0, 0.14, 0), Color(1.2, 1.1, 0.9))
+	_mesh(root, k.mesh(), LevelArt.painted(Color(0.5, 0.48, 0.5)), Vector3.ZERO)
+	var gem := MeshKit.new()
+	gem.frustum(0.0, 0.14, 0.18, 5)
+	gem.frustum(0.14, 0.0, 0.24, 5, Vector3(0, 0.18, 0))
+	var gem_mesh := gem.mesh()
+	var colors := _key_colors()
+	var n := 0
+	for s: String in _props["dial"]["seals"]:
+		var mat := _mat(colors.get(s, Color.WHITE), 0.03)
+		var a := TAU * (float(n) + 0.5) / 4.0
+		_mesh(root, gem_mesh, mat, Vector3(cos(a) * 0.55, 0.18, sin(a) * 0.55))
+		_dial_gems[s] = mat
+		n += 1
+
+
+# --- Storia: scene, scelta finale, personaggi che si spostano ---
+
+## Mostra una scena di levels/story.json (una volta sola). In partita partono da sole; nei test solo se richieste.
+func play_scene(id: String) -> bool:
+	var flag := "scene_" + id
+	if flag in flags or not _scenes.has(id) or dialogue.is_open() or get_tree().paused:
+		return false
+	var sc: Dictionary = _scenes[id]
+	flags.append(flag)
+	dialogue.start(str(sc.get("speaker", "")), LevelData.color(sc.get("color", [0.8, 0.85, 0.9])), sc["lines"], float(sc.get("voice", 1.0)), sc.get("choices", []))
+	return true
+
+
+func queue_scene(id: String, delay := 0.0) -> void:
+	if scenes_auto and ("scene_" + id) not in flags and id not in _scene_queue:
+		_scene_queue.append(id)
+		_scene_wait = maxf(_scene_wait, delay)
+
+
+func _update_scenes(delta: float) -> void:
+	if _scene_queue.is_empty() or _dying:
+		return
+	_scene_wait -= delta
+	if _scene_wait <= 0.0 and play_scene(_scene_queue[0]):
+		_scene_queue.remove_at(0)
+
+
+func _on_choice(index: int) -> void:
+	ending_choice = "finish" if index == 0 else "leave"
+	flags.append("end_" + ending_choice)
+	_autosave()
+	_trigger_ending()
+
+
+## Alcuni personaggi si spostano quando la storia avanza (`moves` in story.json: vale l'ultimo con le chiavi giuste).
+func _place_npcs() -> void:
+	for n: Dictionary in _npcs.values():
+		for mv: Dictionary in n["data"].get("moves", []):
+			var ok := true
+			for k: Variant in mv["keys"]:
+				ok = ok and keys.has(str(k))
+			if ok:
+				(n["node"] as Node3D).call("move_to", LevelData.v3(mv["pos"]), float(mv["yaw"]))
+
+
+## Un nemico di un'arena e' caduto: se era l'ultimo del gruppo, la stanza si apre.
+func _on_group_defeated(group: String) -> void:
+	for e in enemies:
+		if e.group == group and e.alive:
+			return
+	if keys.has(group):
+		return
+	grant_key(group)
+	hud.toast("Silenzio. Da qualche parte una grata si alza.", 3.5)
+	_autosave()
 
 
 ## Specchi, personaggi, santuari e forzieri fuori dall'inquadratura non si disegnano (nemmeno nelle ombre).
 func _cull_far() -> void:
 	var at := player.global_position
-	if beam != null:
-		beam.visible = at.distance_to(beam.center) < CULL_RADIUS + 5.0
+	for b: Dictionary in _beams:
+		(b["node"] as Node3D).visible = at.distance_to(b["node"].center) < CULL_RADIUS + b["node"].extent
+	for rec: Dictionary in _bells:
+		for b: Dictionary in rec["bells"]:
+			(b["root"] as Node3D).visible = at.distance_to((b["root"] as Node3D).global_position) < CULL_RADIUS
 	for n: Dictionary in _npcs.values():
 		(n["node"] as Node3D).visible = at.distance_to((n["node"] as Node3D).global_position) < CULL_RADIUS
 	for sh: Dictionary in _shrines.values():
@@ -711,8 +912,8 @@ func _cull_far() -> void:
 		(it.get_parent() as Node3D).visible = at.distance_to(it.global_position) < CULL_RADIUS + 5.0
 
 
-func _on_beam_solved() -> void:
-	grant_key(str(_props["beam"]["grants"]))
+func _on_beam_solved(key: String) -> void:
+	grant_key(key)
 	hud.toast("La luce arriva al cristallo.\nLa porta ricorda cosa vuol dire aprirsi.", 4.5)
 	Audio.play(&"chest_open", player.global_position)
 	_autosave()
@@ -723,6 +924,7 @@ func _build_npcs() -> void:
 	if json.parse(FileAccess.get_file_as_string(STORY_PATH)) != OK or not (json.data is Dictionary):
 		push_error("Storia illeggibile: " + STORY_PATH)
 		return
+	_scenes = json.data.get("scenes", {})
 	for nd: Dictionary in json.data["npcs"]:
 		var id := str(nd["id"])
 		var n := Node3D.new()
@@ -833,7 +1035,7 @@ func fire_hook() -> void:
 		var d: Vector3 = h["pos"] - player.global_position
 		d.y = 0.0
 		var gain := player.global_position.distance_to(h["land"])
-		if d.length() <= float(h["range"]) and gain > best_d and player.facing.dot(d.normalized()) > 0.45:
+		if d.length() <= float(h["range"]) and gain > best_d and player.facing.dot(d.normalized()) > 0.45 and _hook_clear(h["pos"]):
 			best = h
 			best_d = gain
 	if not best.is_empty():
@@ -856,6 +1058,16 @@ func fire_hook() -> void:
 	if not prey.pull_to(player.global_position):   # troppo pesante
 		Fx.burst(prey.global_position + Vector3(0, 0.8, 0), Color(0.7, 0.88, 1.0), 10)
 		Audio.play(&"enemy_hurt", prey.global_position, -4.0, 0.6)
+
+
+## Muri, cancelli e pilastri fermano la fune (la stessa regola del validatore Rust). Personaggi e nemici no.
+func _hook_clear(anchor: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, HOOK_LINE, 0), anchor + Vector3(0, HOOK_LINE, 0))
+	var ex: Array[RID] = [player.get_rid()]
+	for e in enemies:
+		ex.append(e.get_rid())
+	q.exclude = ex
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _clear_line(e: CharacterBody3D) -> bool:
@@ -881,10 +1093,12 @@ func _build_bridges() -> void:
 		mat.emission = Color(0.4, 0.95, 1.0)
 		mat.emission_energy_multiplier = 0.35
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		# Entrambi i ponti si percorrono lungo z.
-		var mi := _mesh(body, LevelArt.bridge_mesh(bmax - bmin, true), mat, Vector3.ZERO)
+		var is_float := str(bd.get("style", "")) == "float"
+		if is_float:
+			mat = LevelArt.painted(Color(0.5, 0.38, 0.26))
+		var mi := _mesh(body, LevelArt.bridge_mesh(bmax - bmin, str(bd.get("span", "z")) == "z"), mat, Vector3.ZERO)
 		mi.visible = false
-		_bridges[str(bd["id"])] = {"col": col, "mesh": mi, "mat": mat, "center": center, "requires": str(bd["requires"])}
+		_bridges[str(bd["id"])] = {"col": col, "mesh": mi, "mat": mat, "center": center, "requires": str(bd["requires"]), "float": is_float}
 
 
 # ===========================================================================
@@ -906,22 +1120,27 @@ func _build_player() -> void:
 
 func _build_enemies() -> void:
 	for e: Dictionary in _props["enemies"]:
-		var en := _spawn_enemy(LevelData.v3(e["pos"]), str(e.get("kind", "guardian")), str(e.get("grants", "")))
+		var en := _spawn_enemy(LevelData.v3(e["pos"]), str(e.get("kind", "guardian")), str(e.get("grants", "")), str(e.get("group", "")))
 		if e.has("toast"):
 			en.set_meta("toast", str(e["toast"]))
 
 
-func _spawn_enemy(pos: Vector3, kind := "guardian", grants := "") -> CharacterBody3D:
+func _spawn_enemy(pos: Vector3, kind := "guardian", grants := "", group := "") -> CharacterBody3D:
 	var e := CharacterBody3D.new()
 	e.set_script(EnemyScript)
 	e.kind = kind
 	e.grants = grants
+	e.group = group
 	e.position = pos
 	e.target = player
 	add_child(e)
 	enemies.append(e)
 	if grants != "":
 		e.defeated.connect(_on_keeper_defeated.bind(e))
+	if group != "":
+		e.defeated.connect(_on_group_defeated.bind(group))
+	if BOSS_NAMES.has(kind):
+		_bosses.append(e)
 	if kind == "warden" and boss == null:
 		boss = e
 	return e
@@ -1000,6 +1219,13 @@ static func zone_title(id: String) -> String:
 		"serra": return "La Serra"
 		"obs": return "L'Osservatorio"
 		"mine": return "Le Gallerie"
+		"city": return "La Città Copiata"
+		"plaza": return "La Piazza"
+		"locks": return "Le Chiuse"
+		"lights": return "I Lanternai"
+		"bells": return "Le Campane"
+		"works": return "I Calchi"
+		"tower": return "La Torre"
 	return ""
 
 
@@ -1025,6 +1251,10 @@ func _update_zone_title(delta: float) -> void:
 		_zone_shown = id
 		_zone_pending = ""
 		hud.show_zone(zone_title(id))
+		if id == "city":
+			queue_scene("arrive", 2.5)
+		elif id == "tower":
+			queue_scene("tower", 0.6)
 
 
 ## Luce e nebbia cambiano dolcemente da una zona all'altra (ogni stanza ha un suo colore: ricordare dove si e').
@@ -1085,8 +1315,17 @@ func _build_ui() -> void:
 	map_view.setup(FileAccess.get_file_as_string(LEVEL_PATH), _level, func() -> PackedStringArray: return PackedStringArray(keys))
 	map_view.player = player
 	map_view.markers = _map_markers
+	map_view.gates = _map_gates
+	var named := {}
+	for z: Dictionary in _level.get("zones", []):
+		var id := str(z["id"])
+		if zone_title(id) == "" or named.has(id):   # una zona fatta di piu' rettangoli ha un solo nome
+			continue
+		named[id] = true
+		map_view.places.append({"name": zone_title(id), "pos": Vector3((float(z["min"][0]) + float(z["max"][0])) * 0.5, 0, (float(z["min"][1]) + float(z["max"][1])) * 0.5)})
 	dialogue = CanvasLayer.new()
 	dialogue.set_script(DialogueScript)
+	dialogue.chosen.connect(_on_choice)
 	add_child(dialogue)
 	pause_menu = CanvasLayer.new()
 	pause_menu.set_script(PauseMenuScript)
@@ -1106,8 +1345,23 @@ func _map_markers() -> Array:
 	var out: Array = []
 	for id: String in _shrines:
 		out.append({"pos": _shrines[id]["pos"], "kind": "shrine"})
+	for id: String in _npcs:
+		out.append({"pos": (_npcs[id]["node"] as Node3D).global_position, "kind": "npc"})
 	for id: String in chest_its:
 		out.append({"pos": (chest_its[id] as Node3D).global_position, "kind": "chest_open" if chests_opened.has(id) else "chest"})
+	return out
+
+
+## Cancelli ancora chiusi, del colore della chiave che li apre (i muri crepati sembrano muri: vanno trovati).
+func _map_gates() -> Array:
+	var out: Array = []
+	var colors := _key_colors()
+	for gd: Dictionary in _props["gates"]:
+		var g: Dictionary = _gates[str(gd["id"])]
+		if g["crack"] or keys.has(g["opened_by"]):
+			continue
+		out.append({"rect": Rect2(float(gd["min"][0]), float(gd["min"][2]), float(gd["max"][0]) - float(gd["min"][0]), float(gd["max"][2]) - float(gd["min"][2])),
+			"color": colors.get(g["opened_by"], Color(1.0, 0.3, 0.25))})
 	return out
 
 
@@ -1128,6 +1382,7 @@ func _process(delta: float) -> void:
 		play_time += delta
 	if not ending_reached and not _dying:
 		_update_zone_title(delta)
+	_update_scenes(delta)
 	_tips_t -= delta
 	if _tips_t <= 0.0 and not ending_reached and not _dying:
 		_tips_t = 0.5
@@ -1158,13 +1413,11 @@ func _process(delta: float) -> void:
 
 ## La barra della vita del Custode compare quando ti nota e sparisce se cade o torna a riposo.
 func _update_boss_bar() -> void:
-	if boss == null:
-		return
-	var engaged: bool = boss.alive and boss.state != boss.State.IDLE and not _dying
-	if engaged:
-		hud.set_boss("Il Custode", float(boss.hp) / float(boss.max_hp))
-	else:
-		hud.hide_boss()
+	for b in _bosses:
+		if b.alive and b.state != b.State.IDLE and not _dying:
+			hud.set_boss(BOSS_NAMES[b.kind], float(b.hp) / float(b.max_hp))
+			return
+	hud.hide_boss()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1225,7 +1478,7 @@ func _on_player_fell() -> void:
 func reset_enemies() -> void:
 	for e in enemies:
 		# Chi custodisce una chiave gia' ottenuta resta sconfitto: il santuario non lo riporta in vita.
-		if e.grants != "" and keys.has(e.grants):
+		if (e.grants != "" and keys.has(e.grants)) or (e.group != "" and keys.has(e.group)):
 			continue
 		e.call("reset")
 
@@ -1233,6 +1486,8 @@ func reset_enemies() -> void:
 ## Un nemico "custode" e' caduto: la sua chiave si sblocca (e con lei le porte che la richiedono).
 func _on_keeper_defeated(e: CharacterBody3D) -> void:
 	grant_key(e.grants)
+	if e.kind == "double":
+		queue_scene("double_end", 1.5)
 	if e.has_meta("toast"):
 		hud.toast(str(e.get_meta("toast")), 6.0)
 	_autosave()
@@ -1274,7 +1529,17 @@ func open_chest(id: String) -> void:
 	Audio.play(StringName(str(c.get("sfx", "item_get"))), player.global_position, -3.0)
 	_autosave()
 	if bool(c.get("ending", false)):
-		_trigger_ending()
+		if scenes_auto:
+			queue_scene("choice", 2.0)   # la scelta finale porta poi alla schermata conclusiva
+		else:
+			_trigger_ending()
+	elif id == "core":
+		queue_scene("core", 2.5)
+	elif c.get("grants") != null and str(c["grants"]).begins_with("s_"):
+		var seals := 0
+		for k in keys:
+			seals += 1 if k.begins_with("s_") else 0
+		queue_scene("seal_%d" % seals, 2.5)
 
 
 func pull_lever(id: String) -> void:
@@ -1299,7 +1564,7 @@ func _trigger_ending() -> void:
 	ending_reached = true
 	await get_tree().create_timer(4.0).timeout
 	await hud.fade(1.0, 1.6)
-	hud.show_ending(ending_text(ending_kind() == "full", ending_summary()))
+	hud.show_ending(ending_text(ending_kind() == "full", ending_summary(), ending_choice))
 	_end_ready = true
 
 
@@ -1310,11 +1575,21 @@ func ending_kind() -> String:
 	return "full" if (all_notes and all_chests) else "base"
 
 
-## Testo della schermata finale (due finali: quello base lascia intuire che resta qualcosa da trovare).
-static func ending_text(full: bool, summary: String) -> String:
-	var head := "LA MAPPA È COMPLETA" if full else "FINE DELLA PRIMA PARTE"
-	var body := "Ogni pagina è al suo posto, ogni stanza è stata disegnata.\nIl Cartografo può finalmente smettere di cercare." if full \
-		else "La mappa ha ancora dei vuoti: qualche pagina e qualche stanza\nnon sono state trovate. Forse è meglio così. Forse no."
+## Testo della schermata finale: dipende dalla scelta fatta davanti all'Atlante e da quanto si e' trovato.
+static func ending_text(full: bool, summary: String, choice := "") -> String:
+	var head := "LA MAPPA È COMPLETA" if full else "FINE"
+	var body := ""
+	match choice:
+		"finish":
+			body = "Hai chiuso l'ultima linea. Fuori, per un attimo, non è rimasto niente.\nPoi qualcuno, su uno scaffale, ha aperto gli occhi e ha chiesto dov'era."
+		"leave":
+			body = "Hai lasciato una stanza vuota, e la città ha ripreso a muoversi per riempirla.\nNessuno ti ricopierà più. Sei l'unico che c'è."
+		_:
+			body = "Il Cartografo può finalmente smettere di cercare."
+	if full:
+		body += "\n\nOgni pagina è al suo posto, ogni stanza è stata disegnata."
+	else:
+		body += "\n\nLa mappa ha ancora dei vuoti: qualche pagina e qualche stanza non sono state trovate."
 	return head + "\n\n" + summary + "\n\n" + body + "\n\n" + "Grazie per aver giocato." + "\n\n" + "[ premi un tasto ]"
 
 
@@ -1377,25 +1652,57 @@ func grant_key(key: String, instant := false) -> void:
 		glyph_progress = _glyph_plates.size()
 		for i in range(_glyph_plates.size()):
 			_light_plate(i, true)
-	if beam != null and key == str(_props["beam"]["grants"]):
-		if not beam.is_solved:
-			beam.set_solved()
-		for it in _mirror_its:
-			it.set("enabled", false)
+	for b: Dictionary in _beams:
+		if b["grants"] == key:
+			if not b["node"].is_solved:
+				b["node"].set_solved()
+			for it: Node3D in b["its"]:
+				it.set("enabled", false)
+	for rec: Dictionary in _bells:
+		if rec["grants"] == key:
+			rec["progress"] = (rec["bells"] as Array).size()
+			_light_bells(rec)
+	for w: Dictionary in _waters:
+		if w["key"] == key:
+			if instant:
+				(w["mesh"] as Node3D).position.y = WATER_HIGH
+			else:
+				create_tween().tween_property(w["mesh"], "position:y", WATER_HIGH, 3.0).set_trans(Tween.TRANS_SINE)
+	if _dial_gems.has(key):
+		(_dial_gems[key] as StandardMaterial3D).emission_energy_multiplier = 2.4
+	_place_npcs()
 	if instant:
 		for e in enemies:
-			if e.grants == key:
+			if e.grants == key or e.group == key:
 				e.vanish()
 		for id: String in _levers:
 			var lv: Dictionary = _levers[id]
 			if lv["grants"] == key:
 				(lv["it"] as Node3D).set("enabled", false)
 				((lv["it"] as Node3D).get_parent().get_node("LeverPivot") as Node3D).rotation_degrees.x = -30.0
+	for combo: Dictionary in _props.get("combos", []):
+		var all_owned := true
+		for k: Variant in combo["needs"]:
+			all_owned = all_owned and keys.has(str(k))
+		if all_owned:
+			grant_key(str(combo["grants"]), instant)
 
 
 func _reveal_bridge(b: Dictionary, instant: bool) -> void:
 	var col: CollisionShape3D = b["col"]
 	var mat: StandardMaterial3D = b["mat"]
+	if b["float"]:   # zattere: salgono insieme all'acqua
+		var mesh := b["mesh"] as MeshInstance3D
+		mesh.visible = true
+		if instant:
+			col.disabled = false
+			return
+		mesh.position.y = WATER_LOW
+		Audio.play(&"bridge_reveal", player.global_position, -6.0, 0.7)
+		var tw := create_tween()
+		tw.tween_property(mesh, "position:y", 0.0, 3.0).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(func() -> void: col.set_deferred("disabled", false))
+		return
 	if instant:
 		col.disabled = false
 		(b["mesh"] as MeshInstance3D).visible = true
@@ -1438,8 +1745,15 @@ func _known_keys() -> Array[String]:
 	for e: Dictionary in _props["enemies"]:
 		if e.get("grants") != null:
 			known.append(str(e["grants"]))
-	if _props.has("beam"):
-		known.append(str(_props["beam"]["grants"]))
+	for b: Dictionary in _beams:
+		known.append(b["grants"])
+	for rec: Dictionary in _bells:
+		known.append(rec["grants"])
+	for combo: Dictionary in _props.get("combos", []):
+		known.append(str(combo["grants"]))
+	for e: Dictionary in _props["enemies"]:
+		if e.get("group") != null:
+			known.append(str(e["group"]))
 	return known
 
 
@@ -1502,6 +1816,10 @@ func apply_save_data(d: Dictionary) -> void:
 		for dl: Dictionary in _npcs[nid]["data"]["dialogs"]:
 			if bool(dl.get("once", false)):
 				known_flags[str(dl["id"])] = true
+	for sid: String in _scenes:
+		known_flags["scene_" + sid] = true
+	for f: String in ["end_finish", "end_leave"]:
+		known_flags[f] = true
 	for f: Variant in _list(d, "flags"):
 		if known_flags.has(str(f)) and str(f) not in flags:
 			flags.append(str(f))
@@ -1527,7 +1845,10 @@ func apply_save_data(d: Dictionary) -> void:
 	deaths = clampi(int(dv), 0, 99999) if ((dv is int or dv is float) and is_finite(float(dv))) else 0
 	var pt: Variant = d.get("play_time", 0.0)
 	play_time = clampf(float(pt), 0.0, 3600000.0) if ((pt is float or pt is int) and is_finite(float(pt))) else 0.0
-	if keys.has("core"):
+	var chose := "end_finish" in flags or "end_leave" in flags
+	if keys.has("atlas") and scenes_auto and not chose:
+		queue_scene("choice", 1.5)   # gioco chiuso proprio davanti alla scelta: la si ripropone
+	elif keys.has("atlas"):
 		ending_reached = true   # la fine l'hai gia' vista: niente replay al caricamento
 	player.heal_full()
 	player.teleport_to(checkpoint_pos)

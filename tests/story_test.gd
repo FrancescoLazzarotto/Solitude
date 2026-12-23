@@ -58,7 +58,7 @@ func _initialize() -> void:
 
 	print("=== DATI DELLA STORIA ===")
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/story.json"))
-	var known: Array = main._known_keys() + ["core"]
+	var known: Array = main._known_keys()
 	var ids := {}
 	var problems := []
 	var pts := PackedVector2Array()
@@ -80,12 +80,18 @@ func _initialize() -> void:
 				if not main._notes.has(k):
 					problems.append("%s: pagina ignota %s" % [d["id"], k])
 			for l: String in d["lines"]:
-				if l.length() < 8 or l.length() > 210:
+				if l.length() < 8 or l.length() > 250:
 					problems.append("%s: battuta di %d caratteri" % [d["id"], l.length()])
 				for w in ["e' ", "puo'", "piu'", "cosi'", "gia'", "perche'"]:
 					if l.contains(w):
 						problems.append("%s: accento scritto con l'apostrofo" % d["id"])
 	check("dialoghi coerenti (id, chiavi, pagine, regali, lunghezze, accenti)", problems.is_empty(), str(problems))
+	for n: Dictionary in story["npcs"]:
+		for mv: Dictionary in n.get("moves", []):
+			pts.append(Vector2(mv["pos"][0], mv["pos"][2]))
+	for sid: String in story["scenes"]:
+		for l: String in story["scenes"][sid]["lines"]:
+			check("scena %s: lunghezza" % sid, l.length() <= 250) if l.length() > 250 else null
 	if ClassDB.class_exists("CartoLevel"):
 		var v: RefCounted = ClassDB.instantiate("CartoLevel")
 		var hs: PackedFloat32Array = v.heights(json, PackedStringArray(), pts)

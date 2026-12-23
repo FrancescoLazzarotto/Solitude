@@ -24,7 +24,8 @@ const KINDS := {
 		{"mesh": "pool", "y": 0.05, "emit": 0.0, "color": Color(1.0, 0.45, 0.16), "tilt": 0.0, "shader": "glow"},
 	],
 }
-const MAX_GROUPS := 16
+const MAX_GROUPS := 48
+const REGION := 34.0   # le istanze si dividono in riquadri di 34 m: quelli fuori dall'inquadratura non si disegnano
 
 
 static func _mesh_for(id: String) -> Mesh:
@@ -113,7 +114,7 @@ static func build(parent: Node3D, items: Array, make_mat: Callable) -> Array[Mul
 		for pi in range(parts.size()):
 			var part: Dictionary = parts[pi]
 			var pcol: Color = part["color"] if part["color"] != null else col
-			var key := "%s/%d/%s" % [kind, pi, pcol.to_html(false)]
+			var key := "%s/%d/%s/%d_%d" % [kind, pi, pcol.to_html(false), floori((pos.x + 29.0) / REGION), floori((pos.z + 45.0) / REGION)]
 			if not groups.has(key):
 				groups[key] = {"part": part, "color": pcol, "xf": []}
 			var tilt := float(part["tilt"])

@@ -10,12 +10,13 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 
 ## Il gioco in breve
 - **Quattro zone sul percorso principale** (cortile, altopiano e corridoio, archivio con il Custode, fonderia) piu'
-  cinque zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio, le Gallerie) e un finale. Progressione a chiavi: lanterna, leva,
-  ingranaggio, brace, Custode... dimostrata dal validatore Rust (6 fasi).
-- **Cinque tipi di nemico** (guardiano, bruto, sentinella, scattante, Custode) con telegrafo e punti deboli.
+  cinque zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio, le Gallerie) e, dopo il nucleo, la **Citta' Copiata**: 16 riquadri di
+  stanze, quattro quartieri con enigmi che attraversano piu' stanze, una torre e un finale con una scelta. Progressione a chiavi: lanterna, leva,
+  ingranaggio, brace, Custode... dimostrata dal validatore Rust (12 fasi).
+- **Sei tipi di nemico** (guardiano, bruto, sentinella, scattante, il Custode e l'altro Cartografo) con telegrafo e punti deboli.
 - **Combattimento**: fendente, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili), rotolo.
 - **Strumenti**: bombe (muri crepati, nemici corazzati) e rampino (anelli oltre il vuoto, trascina i nemici leggeri).
-- **Personaggi**: Bussola, Eco e Talpa parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
+- **Personaggi**: nove, da Bussola a Calco Tre, parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
 - **Enigma del raggio**: quattro specchi da orientare. **Enigma dei tre segni** (alla maniera della stele), pagine di lore da raccogliere, upgrade di cuori,
   stamina e fiaschette.
 - Luce, nebbia e pulviscolo cambiano da stanza a stanza.
@@ -29,7 +30,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 ```powershell
 .\tools\build.ps1                    # compila l'estensione nativa (profilo "fast") e copia la DLL in bin/
 .\tools\build.ps1 -Profile release   # con LTO
-.\tools\test.ps1                     # cargo test + 25 suite headless di Godot + controllo salvataggi (~3 min)
+.\tools\test.ps1                     # cargo test + 26 suite headless di Godot + controllo salvataggi (~3 min)
 .\tools\test.ps1 -SkipNative         # solo Godot (se il Rust non e' cambiato)
 .\tools\bench.ps1                    # benchmark (mediana su 3 giri)
 .\tools\export.ps1                   # esporta la versione Windows in build\ (servono i template di Godot)

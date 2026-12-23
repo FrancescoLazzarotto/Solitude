@@ -24,8 +24,13 @@ func _initialize() -> void:
 	check("con la brace: il nucleo", step(["lantern", "cog", "warden", "ember"]).contains("nucleo"))
 	check("la leva non e' una chiave del percorso (non cambia il passo)", step(["lantern", "lever"]) == step(["lantern"]).replace("lanterna", "ingranaggio") or step(["lantern", "lever"]).contains("ingranaggio"))
 
+	var upto := ["lantern", "cog", "warden", "ember", "core"]
+	check("col nucleo: la Citta' Copiata", step(upto).contains("Città Copiata"))
+	check("poi elenca solo i quartieri che mancano", step(upto + ["s_water", "s_light"]).contains("Campane") and not step(upto + ["s_water", "s_light"]).contains("Chiuse"))
+	check("coi quattro sigilli: la torre; poi l'Atlante", step(upto + ["tower"]).contains("torre") and step(upto + ["tower", "double"]).contains("Atlante"))
+
 	print("=== DOPO IL FINALE ===")
-	var main_keys := ["lantern", "cog", "warden", "ember", "lever"]
+	var main_keys := ["lantern", "cog", "warden", "ember", "lever", "core", "atlas"]
 	check("dopo il finale ricorda i segreti: il sigillo", step(main_keys, Vector2i(5, 13), Vector2i(8, 15), true).contains("sigillo"))
 	check("poi i segni", step(main_keys + ["sigil"], Vector2i(5, 13), Vector2i(8, 15), true).contains("segni"))
 	check("poi il giardino", step(main_keys + ["sigil", "glyphs"], Vector2i(5, 13), Vector2i(8, 15), true).contains("giardino"))

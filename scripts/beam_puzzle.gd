@@ -14,6 +14,7 @@ const COLOR := Color(1.0, 0.85, 0.95)
 var states: Array[int] = []
 var is_solved := false
 var center := Vector3.ZERO   ## punto medio degli specchi
+var extent := 5.0            ## quanto si allontanano dal centro (per nascondere tutto quando e' fuori schermo)
 
 var _data: Dictionary
 var _solids: Array = []
@@ -105,13 +106,17 @@ static func solid_boxes(solids: Array) -> Array:
 func setup(data: Dictionary, solids: Array) -> void:
 	_data = data
 	_solids = solid_boxes(solids)
-	_beam_mat = _glow(COLOR, 1.6)
+	var tint := COLOR
+	if data.has("color"):
+		tint = Color(float(data["color"][0]), float(data["color"][1]), float(data["color"][2]))
+	_beam_mat = _glow(tint.lerp(Color.WHITE, 0.3), 1.6)
+	var gem := tint if data.has("color") else Color(1.0, 0.5, 0.8)
 	var stone := LevelArt.painted(Color(0.5, 0.44, 0.52))
-	_crystal(data["emitter"]["pos"], _glow(Color(1.0, 0.5, 0.8), 1.6), stone)
-	_receiver_mat = _glow(Color(1.0, 0.45, 0.8), 0.1)
+	_crystal(data["emitter"]["pos"], _glow(gem, 1.6), stone)
+	_receiver_mat = _glow(gem, 0.1)
 	_crystal(data["receiver"], _receiver_mat, stone)
 	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.5, 0.8)
+	_light.light_color = gem
 	_light.omni_range = 6.0
 	_light.light_energy = 2.2
 	_light.position = _v3(data["receiver"]) + Vector3(0, 1.4, -0.4)
@@ -154,6 +159,8 @@ func setup(data: Dictionary, solids: Array) -> void:
 		_heads.append(head)
 		states.append(int(m["start"]))
 		head.rotation.y = _angle(states.back())
+	for m: Dictionary in data["mirrors"]:
+		extent = maxf(extent, center.distance_to(_v3(m["pos"])))
 	_refresh()
 
 

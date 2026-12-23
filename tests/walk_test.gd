@@ -10,7 +10,7 @@ const CELL := 0.25
 const X0 := -29.0
 const Z0 := -45.0
 const COLS := 248     # 62 m
-const ROWS := 272     # 68 m
+const ROWS := 480     # 120 m
 const STEP := 0.2
 const SMALL_STEP := 0.1   # dislivello che il capsule supera comunque scivolando sul bordo
 const CAMERA_YAW := deg_to_rad(45.0)
@@ -21,6 +21,10 @@ var p: CharacterBody3D
 var validator: RefCounted
 var json: String
 var avoid: Array[Vector2] = []
+var _grid_keys := "-"          # chiavi per cui valgono le tabelle qui sotto (si rifanno solo quando cambiano)
+var _points := PackedVector2Array()
+var _h := PackedFloat32Array()
+var _clear := PackedByteArray()
 
 
 func check(name: String, cond: bool, extra := "") -> void:
@@ -43,48 +47,18 @@ func cell_of(pos: Vector3) -> int:
 
 ## Percorso (lista di punti nel mondo) dal punto `from` fino a meno di `radius` da `to`; vuoto se non c'e'.
 func find_path(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
-	var points := PackedVector2Array()
-	for i in range(COLS * ROWS):
-		points.append(cell_pos(i))
-	var h: PackedFloat32Array = validator.heights(json, PackedStringArray(main.keys), points)
-	# "Bordo": una cella con un vicino (in croce) piu' alto di un gradino (muro, pilastro, fianco di rampa). Il capsule (raggio 0.35) deve stare a una cella di distanza da ogni bordo.
-	var edge := PackedByteArray()
-	edge.resize(COLS * ROWS)
-	for i in range(COLS * ROWS):
-		var top := h[i]
-		if is_nan(top):
+	_refresh_grid()
+	var h := _h
+	var ok := _clear.duplicate()
+	for a in avoid:
+		if Vector2(to.x, to.z).distance_to(a) <= 0.5:
 			continue
-		var ix := i % COLS
-		var iz := i / COLS
-		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var jx := ix + d.x
-			var jz := iz + d.y
-			if jx < 0 or jz < 0 or jx >= COLS or jz >= ROWS:
-				continue
-			var t2 := h[jz * COLS + jx]
-			if not is_nan(t2) and t2 - top > STEP:   # solo cio' che sbarra davvero (muri, pilastri, fianchi di rampa), non i salti verso il basso
-				edge[i] = 1
-				break
-	var ok := PackedByteArray()
-	ok.resize(COLS * ROWS)
-	for i in range(COLS * ROWS):
-		if is_nan(h[i]):
-			continue
-		var ix := i % COLS
-		var iz := i / COLS
-		var clear := true
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				var jx := ix + dx
-				var jz := iz + dz
-				if jx < 0 or jz < 0 or jx >= COLS or jz >= ROWS or edge[jz * COLS + jx] == 1:
-					clear = false
-		if clear:
-			for a in avoid:
-				if a.distance_to(points[i]) < 0.9 and Vector2(to.x, to.z).distance_to(a) > 0.5:
-					clear = false
-					break
-		ok[i] = 1 if clear else 0
+		var cx := int((a.x - X0) / CELL)
+		var cz := int((a.y - Z0) / CELL)
+		for iz in range(maxi(0, cz - 4), mini(ROWS, cz + 5)):
+			for ix in range(maxi(0, cx - 4), mini(COLS, cx + 5)):
+				if a.distance_to(_points[iz * COLS + ix]) < 0.9:
+					ok[iz * COLS + ix] = 0
 	var start := cell_of(from)
 	if start == -1:
 		return []
@@ -149,6 +123,42 @@ func find_path(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
 		path.push_front(Vector3(cp.x, h[c], cp.y))
 		c = prev[c]
 	return path
+
+
+## Quote del modello e celle libere (a una cella di distanza da ogni muro) per le chiavi di adesso.
+func _refresh_grid() -> void:
+	var sig := str(main.keys)
+	if sig == _grid_keys:
+		return
+	_grid_keys = sig
+	if _points.is_empty():
+		for i in range(COLS * ROWS):
+			_points.append(cell_pos(i))
+	var h: PackedFloat32Array = validator.heights(json, PackedStringArray(main.keys), _points)
+	_h = h
+	# "Bordo": una cella con un vicino (in croce) piu' alto di un gradino (muro, pilastro, fianco di rampa). Il capsule (raggio 0.35) deve stare a una cella di distanza da ogni bordo.
+	var edge := PackedByteArray()
+	edge.resize(COLS * ROWS)
+	for i in range(COLS * ROWS):
+		var top := h[i]
+		if is_nan(top):
+			continue
+		var ix := i % COLS
+		var iz := i / COLS
+		if (ix > 0 and h[i - 1] - top > STEP) or (ix < COLS - 1 and h[i + 1] - top > STEP) or (iz > 0 and h[i - COLS] - top > STEP) or (iz < ROWS - 1 and h[i + COLS] - top > STEP):
+			edge[i] = 1   # (un confronto con NaN e' falso: verso il vuoto non e' un muro)
+	_clear = PackedByteArray()
+	_clear.resize(COLS * ROWS)
+	for iz in range(1, ROWS - 1):
+		for ix in range(1, COLS - 1):
+			var i := iz * COLS + ix
+			if is_nan(h[i]):
+				continue
+			var free := true
+			for dz in [-COLS, 0, COLS]:
+				if edge[i + dz - 1] == 1 or edge[i + dz] == 1 or edge[i + dz + 1] == 1:
+					free = false
+			_clear[i] = 1 if free else 0
 
 
 func steer(dir_world: Vector3) -> void:
@@ -231,6 +241,8 @@ func _initialize() -> void:
 		avoid.append(Vector2((n["node"] as Node3D).global_position.x, (n["node"] as Node3D).global_position.z))
 	for m: Node3D in main._mirror_its:
 		avoid.append(Vector2(m.global_position.x, m.global_position.z))
+	for b: Dictionary in main._bells[0]["bells"]:
+		avoid.append(Vector2((b["root"] as Node3D).global_position.x, (b["root"] as Node3D).global_position.z))
 	var stone_pos: Array = JSON.parse_string(json)["props"]["stone"]["pos"]
 	avoid.append(Vector2(float(stone_pos[0]), float(stone_pos[2])))
 
@@ -370,6 +382,77 @@ func _initialize() -> void:
 		check("e torna indietro", p.global_position.x < 16.0, str(p.global_position))
 	if await walk_to("dalle gallerie al santuario del cortile", home["pos"], 1.8):
 		pass
+
+	print("=== LA CITTA' COPIATA ===")
+	main.grant_key("core", true)
+	for n: Dictionary in main._npcs.values():
+		avoid.append(Vector2((n["node"] as Node3D).global_position.x, (n["node"] as Node3D).global_position.z))
+	var plaza: Dictionary = main._shrines["city_plaza"]
+	await walk_to("dal cortile alla piazza (porta a sud, corridoio, ingresso)", plaza["pos"], 1.6)
+	# Chiuse: tre leve in tre stanze, poi il sigillo nella prima.
+	for w: String in ["city_w1", "city_w2", "city_w3"]:
+		if await walk_to("alla leva %s" % w, (main._levers[w]["it"] as Node3D).global_position):
+			main._levers[w]["it"].interact()
+			for i in range(200):
+				await physics_frame
+	if await walk_to("al sigillo della goccia (sulle zattere)", main.chest_its["city_seal_water"].global_position):
+		main.chest_its["city_seal_water"].interact()
+	# Lanternai: sette specchi in tre stanze.
+	var light: Dictionary = main._beams[1]
+	for i in range(7):
+		if await walk_to("allo specchio %d dei Lanternai" % (i + 1), (light["its"][i] as Node3D).global_position, 1.3):
+			var guard := 0
+			while light["node"].states[i] != int(main._props["beams"][0]["mirrors"][i]["solution"]) and guard < 4:
+				light["its"][i].interact()
+				guard += 1
+	for i in range(130):
+		await physics_frame
+	if await walk_to("al sigillo della fiamma", main.chest_its["city_seal_light"].global_position):
+		main.chest_its["city_seal_light"].interact()
+	# Campane, nell'ordine della giornata.
+	for i in range(4):
+		var b: Dictionary = main._bells[0]["bells"][i]
+		if await walk_to("alla campana '%s'" % b["id"], (b["root"] as Node3D).global_position, 1.4):
+			b["it"].interact()
+	for i in range(130):
+		await physics_frame
+	if await walk_to("al sigillo della campana", main.chest_its["city_seal_bells"].global_position):
+		main.chest_its["city_seal_bells"].interact()
+	var eco: Vector3 = (main._npcs["eco"]["node"] as Node3D).global_position
+	check("Eco e' uscito dall'Archivio", eco.z > 38.0)
+	avoid.append(Vector2(eco.x, eco.z))
+	main.break_wall("city_crack", true)   # per il modello, con le bombe, quel muro e' gia' un passaggio
+	# Calchi: prima arena, colata col rampino, seconda arena.
+	await walk_to("nella prima arena", Vector3(7.0, 0.0, 56.0), 1.0)
+	for e in main.enemies:
+		if e.group == "arena1":
+			e._die()
+	for i in range(130):
+		await physics_frame
+	if await walk_to("al bordo della colata", Vector3(7.0, 0.0, 63.4), 0.6):
+		p.facing = Vector3(0, 0, 1)
+		main.fire_hook()
+		for i in range(60):
+			await physics_frame
+		check("il rampino passa la colata", p.global_position.z > 69.5, str(p.global_position))
+	await walk_to("nella seconda arena", Vector3(21.0, 0.0, 70.0), 1.0)
+	for e in main.enemies:
+		if e.group == "arena2":
+			e._die()
+	for i in range(130):
+		await physics_frame
+	if await walk_to("al sigillo della mano", main.chest_its["city_seal_works"].global_position):
+		main.chest_its["city_seal_works"].interact()
+	check("quattro sigilli: la torre si apre", main.keys.has("tower"))
+	for i in range(130):
+		await physics_frame
+	if await walk_to("dai Calchi alla torre (scorciatoia dei Lanternai)", Vector3(7.0, 0.0, 35.0), 1.0):
+		var other: CharacterBody3D = main._bosses[1]
+		other.hp = 1
+		other.take_damage(1, p.global_position)
+		for i in range(130):
+			await physics_frame
+	await walk_to("all'Atlante", main.chest_its["city_atlas"].global_position)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

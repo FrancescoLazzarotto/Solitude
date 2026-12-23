@@ -10,6 +10,10 @@ signal closed
 const CELL := 1.0          ## metri per cella della mappa
 const REVEAL := 7.0        ## raggio di scoperta attorno al robot
 const MAX_CELLS := 40000   ## limite di sicurezza sulle dimensioni
+const MIN_PX := 9.0        ## pixel minimi per cella: se la mappa non ci sta, si scorre (parte centrata sul robot)
+const PAN_SPEED := 520.0
+## Righe che il livello aveva prima della Citta' Copiata (aggiunta in fondo): quei salvataggi valgono ancora.
+const LEGACY_ROWS := 68
 
 var cols := 0
 var rows := 0
@@ -22,8 +26,12 @@ var markers: Callable = func() -> Array: return []   ## lista di {pos: Vector3, 
 var _json := ""
 var _keys: Callable = func() -> PackedStringArray: return PackedStringArray()
 var _solids: Array = []
+var _walls: Array[Dictionary] = []   ## tratti di muro lunghi un metro: {rect, cells} (rect in metri, x/z)
+var gates: Callable = func() -> Array: return []     ## lista di {rect: Rect2, color: Color} dei cancelli chiusi
+var places: Array = []                                ## nomi delle zone: {pos: Vector3, name: String}
 var _heights := PackedFloat32Array()
 var _validator: RefCounted
+var _pan := Vector2.ZERO
 var _b64_re := _make_b64_re()
 var _canvas: Control
 var _title: Label
@@ -61,8 +69,38 @@ func setup(level_json: String, level: Dictionary, keys: Callable) -> void:
 		return
 	explored.resize(cols * rows)
 	explored.fill(0)
+	_build_walls()
 	if ClassDB.class_exists("CartoLevel"):
 		_validator = ClassDB.instantiate("CartoLevel")
+
+
+## I muri sono piu' sottili di una cella: si disegnano a parte, a tratti, e ogni tratto compare quando si e' vista una cella vicina.
+func _build_walls() -> void:
+	_walls = []
+	for sd: Dictionary in _solids:
+		if str(sd.get("mat", "")) != "wall" or float(sd["max"][1]) < 0.5:
+			continue
+		var r := Rect2(float(sd["min"][0]), float(sd["min"][2]), float(sd["max"][0]) - float(sd["min"][0]), float(sd["max"][2]) - float(sd["min"][2]))
+		var along_x := r.size.x >= r.size.y
+		var length := maxf(r.size.x, r.size.y)
+		var n := maxi(1, int(ceilf(length)))
+		for i in range(n):
+			var a := length * i / n
+			var part := Rect2(r.position + (Vector2(a, 0) if along_x else Vector2(0, a)), Vector2(length / n, r.size.y) if along_x else Vector2(r.size.x, length / n))
+			var mid := part.get_center()
+			var cells := PackedInt32Array()
+			for off: Vector2 in ([Vector2(0, 0.8), Vector2(0, -0.8)] if along_x else [Vector2(0.8, 0), Vector2(-0.8, 0)]):
+				var ci := cell_index(Vector3(mid.x + off.x, 0, mid.y + off.y))
+				if ci != -1:
+					cells.append(ci)
+			_walls.append({"rect": part, "cells": cells})
+
+
+func _seen(cells: PackedInt32Array) -> bool:
+	for c in cells:
+		if explored[c] != 0:
+			return true
+	return false
 
 
 func _ready() -> void:
@@ -89,6 +127,9 @@ func _build_ui() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_map)
 	root.add_child(_canvas)
+	root.move_child(_title, -1)   # il titolo resta sopra la mappa che scorre
+	_title.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06))
+	_title.add_theme_constant_override("outline_size", 10)
 
 
 # ---------------------------------------------------------------------------
@@ -159,9 +200,13 @@ func deserialize(data: Variant) -> void:
 	if s.length() > MAX_CELLS or s.length() % 4 != 0 or not _b64_re.search(s):
 		return
 	var bytes := Marshalls.base64_to_raw(s)
-	if bytes.size() != (explored.size() + 7) / 8:
-		return
-	for i in range(explored.size()):
+	var cells := explored.size()
+	if bytes.size() != (cells + 7) / 8:
+		cells = cols * LEGACY_ROWS
+		if cells > explored.size() or bytes.size() != (cells + 7) / 8:
+			return
+		explored.fill(0)
+	for i in range(cells):
 		explored[i] = 1 if (bytes[i >> 3] & (1 << (i & 7))) != 0 else 0
 
 
@@ -213,9 +258,27 @@ func percent() -> int:
 func _layout() -> Dictionary:
 	var vp := get_viewport().get_visible_rect().size
 	var px := minf((vp.y - 90.0) / maxf(rows, 1), (vp.x - 40.0) / maxf(cols, 1))
-	px = maxf(px, 2.0)
+	px = maxf(px, MIN_PX)
 	var size := Vector2(cols * px, rows * px)
-	return {"px": px, "origin": Vector2((vp.x - size.x) * 0.5, 64.0)}
+	var origin := Vector2((vp.x - size.x) * 0.5, 64.0)
+	var area := vp - Vector2(40.0, 90.0)
+	if player != null:
+		var at := Vector2(player.global_position.x - x0, player.global_position.z - z0) / CELL * px
+		for ax in range(2):
+			if size[ax] > area[ax]:   # non ci sta: si centra sul robot, si sposta con i comandi di movimento, senza uscire dai bordi
+				var top := 20.0 if ax == 0 else 64.0
+				origin[ax] = clampf(top + area[ax] * 0.5 - at[ax] - _pan[ax], top + area[ax] - size[ax], top)
+				_pan[ax] = top + area[ax] * 0.5 - at[ax] - origin[ax]
+	return {"px": px, "origin": origin}
+
+
+func _process(delta: float) -> void:
+	if not visible or not InputMap.has_action("move_left"):
+		return
+	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if v != Vector2.ZERO:
+		_pan += v * PAN_SPEED * delta
+		_canvas.queue_redraw()
 
 
 func _draw_map() -> void:
@@ -238,6 +301,27 @@ func _draw_map() -> void:
 			col = Color(0.36, 0.44, 0.52)             # pianura
 		var cell := Rect2(o + Vector2(i % cols, i / cols) * px, Vector2(px, px))
 		_canvas.draw_rect(cell, col, true)
+	for w: Dictionary in _walls:
+		if _seen(w["cells"]):
+			var r: Rect2 = w["rect"]
+			_canvas.draw_rect(Rect2(o + (r.position - Vector2(x0, z0)) / CELL * px, r.size / CELL * px), Color(0.13, 0.16, 0.22), true)
+	for g: Dictionary in gates.call():
+		var r: Rect2 = g["rect"]
+		var ci := cell_index(Vector3(r.get_center().x, 0, r.get_center().y))
+		if ci != -1 and explored[ci] != 0:
+			var along_x := r.size.x >= r.size.y
+			var c := r.get_center()
+			var bar := Vector2(maxf(r.size.x, 1.0), 0.45) if along_x else Vector2(0.45, maxf(r.size.y, 1.0))
+			_canvas.draw_rect(Rect2(o + (c - bar * 0.5 - Vector2(x0, z0)) / CELL * px, bar / CELL * px), g["color"], true)
+	var font := ThemeDB.fallback_font
+	for pl: Dictionary in places:
+		var ci := cell_index(pl["pos"])
+		if ci == -1 or explored[ci] == 0:
+			continue
+		var at := o + Vector2((pl["pos"].x - x0) / CELL, (pl["pos"].z - z0) / CELL) * px
+		var w := font.get_string_size(pl["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_canvas.draw_string_outline(font, at + Vector2(-w * 0.5, 5), pl["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.05, 0.07, 0.11, 0.8))
+		_canvas.draw_string(font, at + Vector2(-w * 0.5, 5), pl["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.96, 0.93, 0.8, 0.9))
 	for m: Dictionary in markers.call():
 		var pos: Vector3 = m["pos"]
 		var idx := cell_index(pos)
@@ -247,6 +331,8 @@ func _draw_map() -> void:
 		match str(m["kind"]):
 			"shrine":
 				_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -px * 1.1), c + Vector2(px * 0.8, 0), c + Vector2(0, px * 1.1), c + Vector2(-px * 0.8, 0)]), Color(0.4, 1.0, 0.9))
+			"npc":
+				_canvas.draw_circle(c, px * 0.55, Color(0.95, 0.65, 1.0))
 			"chest":
 				_canvas.draw_rect(Rect2(c - Vector2(px * 0.5, px * 0.5), Vector2(px, px)), Color(1.0, 0.8, 0.35), true)
 			"chest_open":
@@ -279,7 +365,8 @@ func open() -> void:
 	if visible or get_tree().paused or cols == 0:
 		return   # gia' aperta, o il gioco e' in pausa per un altro menu
 	compute_heights()
-	_title.text = "Mappa  ·  %d%% esplorato" % percent()
+	_pan = Vector2.ZERO
+	_title.text = "Mappa  ·  %d%% esplorato   (movimento: scorri)" % percent()
 	visible = true
 	get_tree().paused = true
 	Audio.play(&"page_open", null, -6.0)

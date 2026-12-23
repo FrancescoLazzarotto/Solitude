@@ -45,7 +45,17 @@ const KINDS := {
 		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.15, "stagger": 0.1, "knockback": 1.0,
 		"hit_range": 2.3, "damage": 2, "scale": 1.9, "color": Color(0.16, 0.3, 0.36), "pitch": 0.5, "armor": true,
 	},
+	"double": {
+		# L'altro Cartografo: combatte come il robot. Due fendenti rapidi, poi uno caricato (corazza e 2 cuori); schiva di
+		# lato i colpi semplici ma non quello caricato. Infuriato aggiunge l'anello di proiettili (che si possono parare).
+		"hp": 14, "aggro": 9.0, "deaggro": 30.0, "speed": 3.9, "trigger": 2.8, "windup": 0.5,
+		"lunge_speed": 12.0, "lunge_time": 0.2, "recover": 0.8, "stagger": 0.22, "knockback": 4.0,
+		"hit_range": 1.7, "damage": 1, "scale": 1.15, "color": Color(0.34, 0.3, 0.46), "pitch": 1.25,
+	},
 }
+const DODGE_TIME := 0.26
+const DODGE_COOLDOWN := 2.4
+const SLEEP_DIST := 34.0   ## a riposo e cosi' lontano dal robot un nemico non calcola nulla
 const NOVA_SHOTS := 10
 const NOVA_SPEED := 6.0
 const NOVA_TRIGGER := 7.0
@@ -63,6 +73,8 @@ const PROJECTILE_SPEED := 8.5
 var kind := "guardian"
 ## Chiave che si ottiene sconfiggendolo (dai dati del livello). Va impostato prima di aggiungere il nodo.
 var grants := ""
+## Gruppo (arena): sconfitti tutti i suoi nemici si ottiene la chiave con questo nome.
+var group := ""
 var target: Node3D
 var hp := 3
 var max_hp := 3
@@ -86,6 +98,9 @@ var _wheels: MeshInstance3D            ## ruote (guardiano, bruto, Custode)
 var _legs: Array[MeshInstance3D] = []  ## coppie di zampe diagonali (scattante)
 var _core: MeshInstance3D              ## nucleo del Custode
 var _anim_t := 0.0
+var _dodge_t := 0.0       ## > 0: sta schivando (invulnerabile)
+var _dodge_cd := 0.0
+var _dodge_dir := Vector3.ZERO
 var _model: Node3D
 var _col: CollisionShape3D
 var _body_mat: StandardMaterial3D
@@ -168,8 +183,19 @@ func _build_walker_model() -> void:
 	if kind == "skitter":
 		for i in range(2):
 			_legs.append(_add_mesh(Fx.cached_mesh("enemy_legs_%d" % i, _leg_pair.bind(i)), _body_mat, Vector3(0, 0.42, 0)))
-	else:
+	elif kind != "double":
 		_wheels = _add_mesh(Fx.cached_mesh("enemy_wheels", _wheel_pair), _body_mat, Vector3(0, 0.25, 0))
+	if kind == "double":   # spada luminosa, come quella del robot ma viola
+		var blade_mat := StandardMaterial3D.new()
+		blade_mat.albedo_color = Color(0.75, 0.6, 1.0)
+		blade_mat.emission_enabled = true
+		blade_mat.emission = Color(0.65, 0.45, 1.0)
+		blade_mat.emission_energy_multiplier = 1.6
+		_core = _add_mesh(Fx.cached_mesh("enemy_blade", func() -> Mesh:
+			var k := MeshKit.new()
+			k.box(Vector3(0.08, 0.08, 0.95), 0.02, Vector3(0, 0, -0.55))
+			k.box(Vector3(0.24, 0.08, 0.08), 0.02, Vector3(0, 0, -0.06), Color(0.4, 0.4, 0.4))
+			return k.mesh()), blade_mat, Vector3(0.42, 0.5, -0.1))
 	if kind == "warden":
 		# Il nucleo luminoso sulla schiena: sembra un archivio che cammina.
 		var core_mat := StandardMaterial3D.new()
@@ -197,6 +223,17 @@ static func _walker_body(k_kind: String) -> Mesh:
 			for sx: float in [-0.17, 0.17]:
 				k.frustum(0.03, 0.01, 0.4, 4, Vector3(sx, 0.64, -0.2), dark, Basis(Vector3.RIGHT, -0.7) * Basis(Vector3.BACK, -sx * 2.0))
 			return k.mesh()
+		"double":   # la sagoma del robot, un po' piu' spigolosa: rotolo sulla schiena compreso
+			k.frustum(0.2, 0.33, 0.24, 10, Vector3(0, 0.12, 0))
+			k.frustum(0.33, 0.24, 0.34, 10, Vector3(0, 0.36, 0))
+			k.frustum(0.35, 0.35, 0.05, 10, Vector3(0, 0.36, 0), dark)
+			k.frustum(0.16, 0.27, 0.14, 10, Vector3(0, 0.7, 0), light)
+			k.frustum(0.27, 0.12, 0.2, 10, Vector3(0, 0.84, 0), light)
+			k.frustum(0.02, 0.02, 0.22, 4, Vector3(0, 1.03, 0), dark, Basis(Vector3.BACK, 0.35))   # antenna piegata
+			k.frustum(0.08, 0.08, 0.52, 6, Vector3(0.2, 0.35, 0.28), Color(2.0, 1.9, 1.3), Basis(Vector3.BACK, 0.9))
+			for sx: float in [-1.0, 1.0]:
+				k.frustum(0.11, 0.08, 0.14, 6, Vector3(0.34 * sx, 0.56, 0), dark)
+				k.box(Vector3(0.2, 0.12, 0.3), 0.05, Vector3(0.15 * sx, 0.06, -0.04), dark)
 		"brute":
 			k.box(Vector3(0.96, 0.62, 1.12), 0.14, Vector3(0, 0.54, 0))
 			k.box(Vector3(0.74, 0.34, 0.62), 0.1, Vector3(0, 0.94, 0.12), light)
@@ -231,6 +268,8 @@ static func _walker_eye(k_kind: String) -> Mesh:
 		"skitter":
 			for sx: float in [-0.15, 0.15]:
 				k.box(Vector3(0.13, 0.1, 0.1), 0.03, Vector3(sx, 0.62, -0.34))
+		"double":
+			k.box(Vector3(0.36, 0.09, 0.1), 0.03, Vector3(0, 0.84, -0.22))
 		"brute":
 			for sx: float in [-0.18, 0.18]:
 				k.box(Vector3(0.2, 0.1, 0.1), 0.03, Vector3(sx, 0.72, -0.55), Color.WHITE, Basis(Vector3.BACK, sx * 1.6))
@@ -302,7 +341,16 @@ func _animate(delta: float) -> void:
 		var ph := _anim_t * 22.0 + PI * i
 		_legs[i].rotation = Vector3(sin(ph) * 0.3 * moving, 0.0, cos(ph) * 0.1 * moving)
 		_legs[i].position.y = 0.42 + maxf(0.0, cos(ph)) * 0.1 * moving
-	if _core != null:
+	if kind == "double":
+		var k := 1.0 - exp(-18.0 * delta)
+		var pose := Vector3(-0.9, 0.25, 0.0)
+		if state == State.WINDUP:
+			pose = Vector3(0.1, -2.2, 0.0)
+		elif state == State.ATTACK:
+			pose = Vector3(0.0, 1.5, 0.0)
+		_core.rotation = _core.rotation.lerp(pose, k)
+		_model.scale = Vector3.ONE * sc * (0.8 if _dodge_t > 0.0 else 1.0)
+	elif _core != null:
 		_core.rotation.y = fmod(_anim_t * (3.5 if enraged else 1.2), TAU)
 		_core.position.y = 1.22 + sin(_anim_t * 2.0) * 0.05
 	var pitch := 0.0
@@ -335,6 +383,9 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_Y:
 		_die()   # spinto o caduto nel vuoto: il santuario lo ripristina come tutti gli altri
 		return
+	if state == State.IDLE and target != null and is_on_floor() and global_position.distance_squared_to(target.global_position) > SLEEP_DIST * SLEEP_DIST:
+		_model.visible = false
+		return
 	_t += delta
 	_cull_t -= delta
 	if _cull_t <= 0.0 and target != null:
@@ -355,6 +406,22 @@ func _physics_process(delta: float) -> void:
 		dist = to.length() if absf(dy) < LEVEL_DY else INF
 	var dir := to.normalized() if dist < INF and dist > 0.001 else Vector3.ZERO
 	var sentinel := kind == "sentinel"
+	if kind == "double":
+		_dodge_cd -= delta
+		_dodge_t -= delta
+		if _dodge_t > 0.0:
+			velocity.x = _dodge_dir.x * 10.0
+			velocity.z = _dodge_dir.z * 10.0
+			move_and_slide()
+			_animate(delta)
+			return
+		if state in [State.CHASE, State.WINDUP] and _pattern != "heavy" and _dodge_cd <= 0.0 and dist < 3.0 and _target_swings():
+			_dodge_cd = DODGE_COOLDOWN
+			_dodge_t = DODGE_TIME
+			_dodge_dir = dir.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
+			_enter(State.CHASE)
+			Audio.play(&"roll", global_position, -2.0, 0.8)
+			return
 
 	match state:
 		State.IDLE:
@@ -427,6 +494,28 @@ func _physics_process(delta: float) -> void:
 		_animate(delta)
 
 
+## Il robot ha appena iniziato un fendente semplice? (quello caricato lo coglie di sorpresa)
+func _target_swings() -> bool:
+	return target != null and target.get("state") == target.State.ATTACK and not bool(target.get("heavy")) and float(target.get("_state_time")) < 0.12
+
+
+## Schema d'attacco dell'altro Cartografo: rapido, rapido, caricato (e da infuriato anche l'anello di proiettili).
+func _plan_double() -> void:
+	var n := _attacks % (4 if enraged else 3)
+	_attacks += 1
+	_pattern = ["quick", "quick", "heavy", "nova"][n]
+	_cfg = KINDS["double"].duplicate()
+	var haste := 0.85 if enraged else 1.0
+	match _pattern:
+		"quick":
+			_cfg["windup"] = 0.42 * haste
+			_cfg["recover"] = (0.28 if n == 0 else 0.8) * haste
+		"heavy":
+			_cfg.merge({"windup": 1.0 * haste, "damage": 2, "hit_range": 2.3, "lunge_speed": 15.0, "recover": 1.25, "armor": true}, true)
+		"nova":
+			_cfg.merge({"windup": 0.9, "recover": 1.1}, true)
+
+
 func _enter(new_state: State) -> void:
 	state = new_state
 	if new_state != State.STAGGER:
@@ -440,6 +529,9 @@ func _enter(new_state: State) -> void:
 			_pattern = "nova" if (enraged and _attacks % 2 == 1) else "lunge"
 			_attacks += 1
 			_warn.scale = Vector3.ONE * (2.3 if _pattern == "nova" else 1.0)
+		elif kind == "double":
+			_plan_double()
+			_warn.scale = Vector3.ONE * {"quick": 1.0, "heavy": 1.35, "nova": 2.6}[_pattern]
 		Audio.play(&"enemy_windup", global_position, -2.0, float(_cfg["pitch"]))
 	elif new_state == State.ATTACK:
 		Audio.play(&"enemy_lunge", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
@@ -548,7 +640,7 @@ func parried() -> void:
 
 ## Il rampino trascina verso `pos` i nemici leggeri. Ritorna false se e' troppo pesante (o una torretta).
 func pull_to(pos: Vector3) -> bool:
-	if not alive or kind in ["brute", "warden", "sentinel"]:
+	if not alive or kind in ["brute", "warden", "sentinel", "double"]:
 		return false
 	var d := pos - global_position
 	d.y = 0.0
@@ -559,13 +651,13 @@ func pull_to(pos: Vector3) -> bool:
 
 ## `heavy`: colpo caricato o bomba, rompe la corazza.
 func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
-	if not alive:
+	if not alive or _dodge_t > 0.0:
 		return
 	if _exposed:
 		_exposed = false
 		amount += 1
 	hp = maxi(0, hp - amount)
-	if kind == "warden" and not enraged and hp > 0 and hp <= max_hp / 2:
+	if kind in ["warden", "double"] and not enraged and hp > 0 and hp <= max_hp / 2:
 		_enrage()
 	_flash()
 	# Corazza: chi ha "armor" non si interrompe mentre carica o scatta (altrimenti basterebbe martellare il tasto
@@ -614,6 +706,9 @@ func reset() -> void:
 	state = State.IDLE
 	_t = 0.0
 	enraged = false
+	_pattern = "lunge"
+	_dodge_t = 0.0
+	_dodge_cd = 0.0
 	_stun = 0.0
 	_exposed = false
 	_attacks = 0

@@ -4,7 +4,7 @@ extends Node3D
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 const LevelArt := preload("res://scripts/level_art.gd")
-const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92}
+const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92, "level": 0.86, "drop": 0.62, "lamp": 1.18, "bell": 0.95, "cast": 0.86, "ghost": 0.95}
 
 var data: Dictionary
 var target: Node3D
@@ -12,6 +12,7 @@ var target: Node3D
 var _head: Node3D
 var _t := 0.0
 var _yaw := 0.0
+var _body: MeshInstance3D
 
 
 ## Sceglie il dialogo. `ctx`: {keys, notes, opened, flags} (liste di stringhe).
@@ -81,6 +82,53 @@ func _ready() -> void:
 			h.box(Vector3(0.5, 0.05, 0.34), 0.02, Vector3(0, -0.22, -0.42), Color(1.5, 1.6, 1.0), Basis(Vector3.RIGHT, 0.5))
 			for sx: float in [-0.09, 0.09]:
 				e.box(Vector3(0.08, 0.08, 0.06), 0.02, Vector3(sx, 0.21, -0.24))
+		"level":   # una livella da muratore: corpo a botte, testa lunga con la bolla
+			b.box(Vector3(0.56, 0.5, 0.46), 0.12, Vector3(0, 0.42, 0))
+			for sx: float in [-0.17, 0.17]:
+				b.frustum(0.09, 0.07, 0.2, 6, Vector3(sx, 0, 0), dark)
+			h.box(Vector3(1.02, 0.24, 0.26), 0.05)
+			h.frustum(0.2, 0.15, 0.12, 8, Vector3(0, 0.12, 0), Color(1.6, 0.9, 0.3))
+			e.box(Vector3(0.34, 0.1, 0.08), 0.03, Vector3(0, 0.01, -0.13))
+			for sx: float in [-0.36, 0.36]:
+				e.box(Vector3(0.07, 0.07, 0.06), 0.02, Vector3(sx, 0.02, -0.13))
+		"drop":   # una goccia con gli stivali
+			for sx: float in [-0.14, 0.14]:
+				b.box(Vector3(0.18, 0.2, 0.28), 0.05, Vector3(sx, 0.1, -0.03), Color(1.6, 1.0, 0.3))
+			b.frustum(0.2, 0.36, 0.22, 10, Vector3(0, 0.2, 0))
+			h.frustum(0.36, 0.33, 0.14, 10, Vector3(0, -0.2, 0))
+			h.frustum(0.33, 0.14, 0.32, 10, Vector3(0, -0.06, 0), Color(1.15, 1.15, 1.15))
+			h.frustum(0.14, 0.0, 0.26, 10, Vector3(0, 0.26, 0), Color(1.3, 1.3, 1.3))
+			for sx: float in [-0.12, 0.12]:
+				e.box(Vector3(0.08, 0.1, 0.06), 0.02, Vector3(sx, 0.03, -0.28))
+		"lamp":   # un lampione che cammina
+			b.frustum(0.34, 0.26, 0.12, 8, Vector3.ZERO, dark)
+			b.frustum(0.08, 0.06, 0.95, 6, Vector3(0, 0.12, 0), dark)
+			b.frustum(0.2, 0.24, 0.12, 6, Vector3(0, 0.95, 0))
+			for i in range(4):
+				var r := Basis(Vector3.UP, TAU * (i + 0.5) / 4.0)
+				h.box(Vector3(0.05, 0.42, 0.05), 0.01, r * Vector3(0.24, 0.1, 0), dark)
+			h.frustum(0.36, 0.05, 0.24, 6, Vector3(0, 0.3, 0))
+			e.frustum(0.13, 0.18, 0.16, 6, Vector3(0, -0.06, 0))
+			e.frustum(0.18, 0.0, 0.2, 6, Vector3(0, 0.1, 0))
+		"bell":   # una campana col cappello a punta
+			b.frustum(0.5, 0.42, 0.12, 12, Vector3(0, 0.1, 0), Color(1.25, 1.25, 1.2))
+			b.frustum(0.42, 0.26, 0.6, 12, Vector3(0, 0.22, 0))
+			b.frustum(0.12, 0.1, 0.14, 8, Vector3.ZERO, dark)
+			h.frustum(0.2, 0.24, 0.24, 8, Vector3(0, -0.12, 0), Color(1.2, 1.1, 1.0))
+			h.frustum(0.34, 0.3, 0.05, 10, Vector3(0, 0.12, 0), dark)
+			h.frustum(0.22, 0.0, 0.5, 8, Vector3(0, 0.16, 0.02), dark, Basis(Vector3.RIGHT, 0.35))
+			for sx: float in [-0.09, 0.09]:
+				e.box(Vector3(0.07, 0.08, 0.05), 0.02, Vector3(sx, 0.0, -0.21))
+		"cast", "ghost":   # la sagoma del Cartografo: di gesso crepato, o di sola luce
+			b.frustum(0.2, 0.33, 0.24, 10, Vector3(0, 0.1, 0))
+			b.frustum(0.33, 0.24, 0.32, 10, Vector3(0, 0.34, 0))
+			for sx: float in [-1.0, 1.0]:
+				b.frustum(0.11, 0.08, 0.14, 6, Vector3(0.34 * sx, 0.5 if sx > 0.0 else 0.4, 0), Color(0.85, 0.85, 0.85))
+				b.box(Vector3(0.2, 0.12, 0.3), 0.05, Vector3(0.15 * sx, 0.06, -0.04), Color(0.8, 0.8, 0.8))
+			h.frustum(0.16, 0.27, 0.14, 10, Vector3(0, -0.18, 0))
+			h.frustum(0.27, 0.12, 0.2, 10, Vector3(0, -0.04, 0))
+			h.frustum(0.02, 0.02, 0.2, 4, Vector3(0, 0.15, 0), Color(0.7, 0.7, 0.7))
+			e.box(Vector3(0.34, 0.08, 0.1), 0.03, Vector3(0, -0.03, -0.22))
 		_:   # il minatore: tozzo, casco con lampada, grosse zampe da scavo
 			var forward := Basis(Vector3.RIGHT, -PI * 0.5)
 			b.box(Vector3(0.72, 0.62, 0.6), 0.16, Vector3(0, 0.42, 0))
@@ -93,9 +141,22 @@ func _ready() -> void:
 			e.frustum(0.08, 0.06, 0.06, 8, Vector3(0, 0.22, -0.24), Color.WHITE, forward)
 			for sx: float in [-0.13, 0.13]:
 				e.box(Vector3(0.07, 0.07, 0.05), 0.02, Vector3(sx, 0.05, -0.21))
-	_mesh(self, b.mesh(), mat).rotation.y = _yaw
+	if str(data.get("style", "")) == "ghost":
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color.a = 0.45
+		mat.emission_enabled = true
+		mat.emission = Color(0.4, 0.6, 0.7)
+	_body = _mesh(self, b.mesh(), mat)
+	_body.rotation.y = _yaw
 	_mesh(_head, h.mesh(), mat)
 	_mesh(_head, e.mesh(), glow)
+
+
+## La storia lo porta altrove (lo spostamento non si vede: succede quando il robot e' lontano o al caricamento).
+func move_to(pos: Vector3, yaw_degrees: float) -> void:
+	position = pos
+	_yaw = deg_to_rad(yaw_degrees)
+	_body.rotation.y = _yaw
 
 
 func _process(delta: float) -> void:

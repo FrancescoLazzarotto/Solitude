@@ -19,10 +19,13 @@ def region(x, z):
 
 
 NAMES = {'serra': 'Serra', 'obs': 'Osservatorio', 'forge': 'Fonderia', 'hall': 'Archivio', 'cistern': 'Cisterna',
-         'vault': 'Camera dei segni', 'mine': 'Gallerie', 'cortile/altopiano': 'Cortile e altopiano'}
+         'vault': 'Camera dei segni', 'mine': 'Gallerie', 'city': 'Citta\' Copiata (ingresso)', 'plaza': 'Piazza',
+         'locks': 'Chiuse', 'lights': 'Lanternai', 'bells': 'Campane', 'works': 'Calchi', 'tower': 'Torre', 'cortile/altopiano': 'Cortile e altopiano'}
 KEYS = {'lantern': 'lanterna', 'lever': 'leva', 'cog': 'ingranaggio', 'sigil': 'sigillo', 'warden': 'Custode sconfitto',
         'forge': 'ponte della fonderia', 'ember': 'brace', 'glyphs': 'tre segni', 'lens': 'lente', 'core': 'nucleo', 'bombs': 'bombe',
-        'hook': 'rampino', 'beam': 'enigma degli specchi'}
+        'hook': 'rampino', 'beam': 'enigma degli specchi', 'tower': 'i quattro sigilli', 'double': 'l\'altro Cartografo sconfitto', 'light': 'raggio dei Lanternai',
+        'bells': 'campane in ordine', 'arena1': 'prima arena vinta', 'arena2': 'seconda arena vinta', 's_water': 'sigillo della goccia', 's_light': 'sigillo della fiamma',
+        's_bells': 'sigillo della campana', 's_works': 'sigillo della mano', 'atlas': 'Atlante'}
 
 out = []
 w = out.append
@@ -36,12 +39,16 @@ route = [
     "**Corridoio a est** (6..10, -8..-20): la leva a (8, -10.5) apre il cancello-scorciatoia; l'**ingranaggio** a (7, -19) apre la porta dell'archivio.",
     "**Archivio** (a nord): sala con il **Custode** (boss) a (2, -34). Il sigillo (forziere rosa) a (-4.4, -38.8) e la placca del **triangolo** a (-4.6, -30.2).",
     "**Fonderia** (porta a est dell'archivio): la leva a (18, -35.5) estende il ponte sul fossato; la **brace** a (27, -42.7) e' dietro un Bruto.",
-    "**Sacrario**: il sigillo di brace chiude la rampa (si apre con la brace); la porta del sacrario si apre sconfiggendo il Custode. Il **nucleo** (finale) e' a (2, -42.6).",
+    "**Sacrario**: il sigillo di brace chiude la rampa (si apre con la brace); la porta del sacrario si apre sconfiggendo il Custode. Il **nucleo** e' a (2, -42.6): apre la Citta' Copiata.",
     "**Cisterna** (ovest del cortile, cancello col sigillo): placca del **rombo** a (-22, -6.4), cuore, fiaschetta e un Bruto a guardia della pedana.",
     "**Camera dei segni** (sud del cortile): si apre quando le tre placche sono premute (anello, triangolo, rombo).",
     "**Serra** (est del cortile): il cancello di brina si apre con la **brace**; la **lente** e' nell'angolo nord-est (26, -1.5); sulla pedana, cuore e baccello.",
     "**Osservatorio** (a nord della Cisterna): il cancello si apre con la **lente**; sulla pedana la stella.",
     "**Gallerie** (a est del corridoio): le **bombe** stanno nella Fonderia a (24.5, -27.2) e abbattono il muro crepato a (10, -11.5). Dentro, il **rampino** a (13.6, -7.6) fa passare la voragine; oltre, i quattro specchi (soluzione nei dati: `beam`) aprono la porta di luce. Un altro muro crepato sta a sud del cortile, a (8.5, 10).",
+    "**Citta' Copiata** (porta a sud del cortile, a (-8.4, 10), col nucleo): quattro quartieri attorno alla piazza, in qualunque ordine. Servono bombe o rampino per i Calchi.",
+    "**Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.",
+    "**Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaio (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.",
+    "**Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'Atlante, con la scelta finale.",
 ]
 for i, r in enumerate(route, 1):
     w("%d. %s" % (i, r))
@@ -77,7 +84,7 @@ for e in p['enemies']:
     z = NAMES.get(region(e['pos'][0], e['pos'][2]), '?')
     counts.setdefault(z, {}).setdefault(e['kind'], 0)
     counts[z][e['kind']] += 1
-KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti'}
+KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti', 'double': 'altro Cartografo'}
 for z, c in counts.items():
     w("- **%s**: %s" % (z, ", ".join("%d %s" % (n, KN.get(k, k)) for k, n in c.items())))
 w("\nTotali: %d santuari, %d forzieri, %d pagine, %d porte, %d nemici.\n" % (len(p['shrines']), len(p['chests']), len(p['notes']), len(p['gates']), len(p['enemies'])))

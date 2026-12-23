@@ -56,13 +56,13 @@ func release_all() -> void:
 
 ## Un duello. `lead`: quanti secondi prima dello scatto il bot inizia il rotolo (negativo = in ritardo);
 ## `dodge`: se false il bot non schiva mai. Ritorna {won, died, hp_lost, secs, flasks}.
-func duel(e: CharacterBody3D, lead: float, dodge: bool, max_secs := 90.0) -> Dictionary:
+func duel(e: CharacterBody3D, lead: float, dodge: bool, max_secs := 90.0, hearts := 4) -> Dictionary:
 	e.reset()
 	e.global_position = Vector3(4.0, 0.05, 0.0)
 	e.set_physics_process(true)
 	p.teleport_to(Vector3(-2.0, 0.05, 0.0))
-	p.max_hp = 4
-	p.hp = 4
+	p.max_hp = hearts
+	p.hp = hearts
 	p.flasks = p.max_flasks
 	p.stamina = p.max_stamina
 	p.state = p.State.MOVE
@@ -150,7 +150,7 @@ func duel(e: CharacterBody3D, lead: float, dodge: bool, max_secs := 90.0) -> Dic
 			await physics_frame
 	Engine.time_scale = 1.0
 	var won: bool = not e.alive
-	return {"won": won, "died": died, "hp_lost": hp_lost, "secs": frames / 60.0, "flasks": p.max_flasks - p.flasks}
+	return {"won": won, "left": e.hp, "died": died, "hp_lost": hp_lost, "secs": frames / 60.0, "flasks": p.max_flasks - p.flasks}
 
 
 func _initialize() -> void:
@@ -207,6 +207,20 @@ func _initialize() -> void:
 				wins += 1
 	print("   [dati] Custode, anticipo del rotolo e tentativi: ", " ".join(window))
 	check("il Custode e' battibile da chi schiva (almeno 1 vittoria su 12 tentativi del bot rozzo)", wins >= 1, "%d/12 %s" % [wins, " ".join(window)])
+
+	print("=== L'ALTRO CARTOGRAFO (14 PV; a quel punto il robot ha almeno 7 cuori) ===")
+	var other: CharacterBody3D = main._bosses[1]
+	rn = await duel(other, 0.0, false, 75.0, 7)
+	print("   [dati] altro Cartografo, mai schivando: vittoria=%s, %d cuori persi in %.0f s" % [str(rn["won"]), rn["hp_lost"], rn["secs"]])
+	window = []
+	wins = 0
+	for lead in [0.12, 0.2]:
+		for attempt in range(2):
+			var q: Dictionary = await duel(other, lead, true, 180.0, 7)
+			window.append("%.2f:%s/%d(PV %d)" % [lead, "V" if q["won"] else ("M" if q["died"] else "-"), q["hp_lost"], q["left"]])
+			wins += 1 if q["won"] else 0
+	print("   [dati] altro Cartografo, schivando: ", " ".join(window))
+	check("l'altro Cartografo e' battibile anche da un bot che usa solo fendenti e rotolo", wins >= 1, "%d/4" % wins)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

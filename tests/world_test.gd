@@ -49,10 +49,10 @@ func _initialize() -> void:
 
 	print("=== STRUTTURA ===")
 	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
-	check("sei santuari (cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 6 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
-	check("diciassette pagine di lore", main._notes.size() == 17)
-	check("diciassette forzieri (lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 17)
-	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 11)
+	check("undici santuari (cinque in citta'; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 11 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
+	check("trenta pagine di lore", main._notes.size() == 30)
+	check("ventisei forzieri (nove in citta'; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 26)
+	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce, nove in citta' (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 20)
 	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
 
 	print("=== PORTA DELL'ARCHIVIO ===")
@@ -258,12 +258,14 @@ func _initialize() -> void:
 	print("=== NUCLEO E FINALE ===")
 	check("il nucleo e' un forziere raggiungibile", main.chest_its["core"].enabled and not main.ending_reached)
 	main.chest_its["core"].interact()
-	check("aprirlo concede la chiave 'core' e avvia il finale", main.keys.has("core") and main.ending_reached)
+	check("aprirlo concede la chiave 'core' e apre la citta', senza finire il gioco", main.keys.has("core") and not main.ending_reached)
+	main.chest_its["city_atlas"].interact()
+	check("l'Atlante avvia il finale", main.keys.has("atlas") and main.ending_reached)
 	var t0 := Time.get_ticks_msec()
 	while not main._end_ready and Time.get_ticks_msec() - t0 < 9000:
 		await physics_frame
 	check("dopo la dissolvenza compare la schermata finale", main._end_ready and main.hud._ending.visible, "%d ms" % (Time.get_ticks_msec() - t0))
-	check("il testo dice che e' la fine della prima parte", main.hud._ending.text.contains("PRIMA PARTE"))
+	check("il testo dice che e' la fine", main.hud._ending.text.begins_with("FINE"))
 	check("e riassume la partita (pagine, forzieri, mappa, tempo, cadute)", main.hud._ending.text.contains("Pagine ") and main.hud._ending.text.contains("Forzieri ") and main.hud._ending.text.contains("Mappa ") and main.hud._ending.text.contains("Tempo ") and main.hud._ending.text.contains("Cadute "), main.hud._ending.text.replace("\n", " | "))
 	check("senza tutte le pagine e i forzieri il finale e' quello base", main.ending_kind() == "base" and main.hud._ending.text.contains("vuoti"))
 	var saved_notes: Array[String] = main.notes_found.duplicate()
@@ -276,7 +278,7 @@ func _initialize() -> void:
 			main.chests_opened.append(cid)
 	check("con tutto trovato il finale e' quello completo", main.ending_kind() == "full")
 	var full_text: String = main.ending_text(true, "x")
-	check("e il suo testo e' diverso (la mappa e' completa)", full_text.contains("COMPLETA") and not full_text.contains("PRIMA PARTE") and full_text.contains("smettere di cercare"))
+	check("e il suo testo e' diverso (la mappa e' completa)", full_text.contains("COMPLETA") and not full_text.begins_with("FINE") and full_text.contains("smettere di cercare"))
 	main.notes_found = saved_notes
 	main.chests_opened = saved_chests
 	check("format_time: 61 s = 1:01, 3725 s = 1:02:05, negativo = 0:00", main.format_time(61.0) == "1:01" and main.format_time(3725.0) == "1:02:05" and main.format_time(-5.0) == "0:00")

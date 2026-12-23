@@ -64,7 +64,7 @@ func run(seed_value: int) -> void:
 	var force_interact := 0
 	var interest: Array[Vector3] = []
 	for cid: String in main.chest_its.keys():
-		if cid != "core":
+		if cid != "city_atlas":
 			interest.append((main.chest_its[cid] as Node3D).global_position)
 	for n: Dictionary in main._npcs.values():
 		interest.append((n["node"] as Node3D).global_position)
@@ -167,9 +167,9 @@ func _initialize() -> void:
 		await physics_frame
 		p = main.player
 		# Tutte le chiavi tranne il nucleo (che farebbe partire il finale) e il Custode vivo.
-		for k in ["lantern", "lever", "cog", "sigil", "forge", "ember", "glyphs", "lens", "bombs", "hook"]:
+		for k in ["lantern", "lever", "cog", "sigil", "forge", "ember", "glyphs", "lens", "bombs", "hook", "core", "w1", "arena1", "s_water"]:
 			main.grant_key(k, true)
-		for w in ["gallery", "cache"]:
+		for w in ["gallery", "cache", "city_crack"]:
 			main.break_wall(w, true)
 		await physics_frame
 		print("=== SEME %d ===" % seed_value)
