@@ -84,7 +84,8 @@ for e in p['enemies']:
     z = NAMES.get(region(e['pos'][0], e['pos'][2]), '?')
     counts.setdefault(z, {}).setdefault(e['kind'], 0)
     counts[z][e['kind']] += 1
-KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti', 'double': 'altro Cartografo'}
+KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti', 'double': 'altro Cartografo', 'shield': 'scudieri', 'bomber': 'fuochisti', 'mender': 'rammendatori',
+      'dam': 'La Diga', 'beacon': 'Il Faro', 'ringer': 'Il Campanaro', 'zero': 'Calco Zero'}
 for z, c in counts.items():
     w("- **%s**: %s" % (z, ", ".join("%d %s" % (n, KN.get(k, k)) for k, n in c.items())))
 w("\nTotali: %d santuari, %d forzieri, %d pagine, %d porte, %d nemici.\n" % (len(p['shrines']), len(p['chests']), len(p['notes']), len(p['gates']), len(p['enemies'])))

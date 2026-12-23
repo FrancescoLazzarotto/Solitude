@@ -396,6 +396,7 @@ func _initialize() -> void:
 			for i in range(200):
 				await physics_frame
 	if await walk_to("al sigillo della goccia (sulle zattere)", main.chest_its["city_seal_water"].global_position):
+		main.grant_key("mb_water", true)   # (il guardiano: lo si combatte in elite_test)
 		main.chest_its["city_seal_water"].interact()
 	# Lanternai: sette specchi in tre stanze.
 	var light: Dictionary = main._beams[1]
@@ -408,6 +409,7 @@ func _initialize() -> void:
 	for i in range(130):
 		await physics_frame
 	if await walk_to("al sigillo della fiamma", main.chest_its["city_seal_light"].global_position):
+		main.grant_key("mb_light", true)   # (il guardiano: lo si combatte in elite_test)
 		main.chest_its["city_seal_light"].interact()
 	# Campane, nell'ordine della giornata.
 	for i in range(4):
@@ -417,6 +419,7 @@ func _initialize() -> void:
 	for i in range(130):
 		await physics_frame
 	if await walk_to("al sigillo della campana", main.chest_its["city_seal_bells"].global_position):
+		main.grant_key("mb_bells", true)   # (il guardiano: lo si combatte in elite_test)
 		main.chest_its["city_seal_bells"].interact()
 	var eco: Vector3 = (main._npcs["eco"]["node"] as Node3D).global_position
 	check("Eco e' uscito dall'Archivio", eco.z > 38.0)
@@ -447,7 +450,7 @@ func _initialize() -> void:
 	for i in range(130):
 		await physics_frame
 	if await walk_to("dai Calchi alla torre (scorciatoia dei Lanternai)", Vector3(7.0, 0.0, 35.0), 1.0):
-		var other: CharacterBody3D = main._bosses[1]
+		var other: CharacterBody3D = main.boss_of("double")
 		other.hp = 1
 		other.take_damage(1, p.global_position)
 		for i in range(130):

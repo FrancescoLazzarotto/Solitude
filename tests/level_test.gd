@@ -39,7 +39,7 @@ func _initialize() -> void:
 	var report: Dictionary = v.analyze(json)
 	check("analyze: ok", report["ok"] == true)
 	var stages: Array = report["stages"]
-	check("dodici fasi di progressione: sei fino al nucleo, sei nella citta'", stages.size() == 12, str(stages.size()))
+	check("tredici fasi di progressione: sei fino al nucleo, sette nella citta'", stages.size() == 13, str(stages.size()))
 	check("fase 0 senza chiavi", stages[0]["keys"].size() == 0)
 	check("fase 1 = lanterna", Array(stages[1]["keys"]) == ["lantern"])
 	check("il cuore e la leva si sbloccano solo con la lanterna", not "chest:heart" in stages[0]["items"] and "chest:heart" in stages[1]["items"] and not "lever:shortcut" in stages[0]["items"] and "lever:shortcut" in stages[1]["items"])

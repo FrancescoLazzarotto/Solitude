@@ -8,6 +8,8 @@ const TIPS := {
 	"dodge": {"text": "Un nemico si sta caricando: rotola di lato ({roll}) prima che colpisca.\nIl rotolo ti rende invulnerabile per un attimo.", "secs": 5.0},
 	"armor": {"text": "Il bruto ha la corazza: i tuoi colpi non lo fermano mentre carica.\nSchiva e colpiscilo quando recupera, oppure tieni premuto {attack}: il colpo caricato la rompe.", "secs": 5.5},
 	"heal": {"text": "Ti resta un cuore. Usa {heal} per bere una fiaschetta e curarti:\nci vuole un attimo, meglio farlo lontano dai nemici.", "secs": 5.5},
+	"guard": {"text": "Lo scudo ferma i colpi da davanti: aggiralo, colpisci mentre recupera,\noppure tieni premuto {attack} e sfondalo.", "secs": 5.5},
+	"mender": {"text": "Quello piccolo ripara gli altri: conviene fermarlo per primo.\nIl rampino lo trascina fin da te.", "secs": 5.0},
 	"parry": {"text": "{parry} para i colpi, se premi un attimo prima che arrivino:\nil nemico resta stordito. Vale anche per i proiettili.", "secs": 6.0},
 	"map": {"text": "Usa {map} per aprire la mappa: si disegna da sola mentre esplori.\n{notebook} apre il taccuino con le pagine trovate.", "secs": 6.0},
 }
@@ -93,6 +95,10 @@ func update(hud: Node, player: Node, enemies: Array, now: float) -> void:
 		var windup: bool = int(e.get("state")) == int(e.State.WINDUP)
 		var armored: bool = bool((e.get("_cfg") as Dictionary).get("armor", false))
 		if armored and int(e.get("state")) != int(e.State.IDLE) and show_once("armor", hud):
+			return
+		if bool((e.get("_cfg") as Dictionary).get("guard", false)) and d < 5.0 and show_once("guard", hud):
+			return
+		if str(e.get("kind")) == "mender" and int(e.get("state")) != int(e.State.IDLE) and show_once("mender", hud):
 			return
 		if windup and show_once("dodge", hud):
 			return

@@ -70,6 +70,8 @@ pub struct Chest {
     pub yaw: f32,
     pub radius: f32,
     pub grants: Option<String>,
+    /// Sigillato finche' non si possiede questa chiave (il guardiano del quartiere e' ancora in piedi).
+    pub requires: Option<String>,
 }
 
 fn hint_radius() -> f32 {
@@ -112,7 +114,7 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 6] = ["guardian", "brute", "sentinel", "warden", "skitter", "double"];
+pub const ENEMY_KINDS: [&str; 13] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
@@ -360,6 +362,11 @@ impl Level {
             }
         }
         granted.extend(p.combos.iter().map(|k| k.grants.as_str()));
+        for c in &p.chests {
+            if let Some(r) = c.requires.as_ref().filter(|r| !granted.contains(r.as_str())) {
+                return Err(format!("forziere '{}': la chiave '{}' non viene concessa da nessuno", c.id, r));
+            }
+        }
         for h in &p.hooks {
             if !granted.contains(h.requires.as_str()) {
                 return Err(format!("anello '{}': la chiave '{}' non viene concessa da nessuno", h.id, h.requires));
@@ -706,7 +713,8 @@ pub fn analyze(level: &Level) -> Analysis {
         let cells = reach.iter().filter(|r| **r).count();
         let mut gained = BTreeSet::new();
         for c in &level.props.chests {
-            if let (Some(k), true) = (&c.grants, items.contains(&format!("chest:{}", c.id))) {
+            let sealed = c.requires.as_ref().is_some_and(|r| !keys.contains(r));
+            if let (Some(k), true, false) = (&c.grants, items.contains(&format!("chest:{}", c.id)), sealed) {
                 gained.insert(k.clone());
             }
         }
@@ -920,10 +928,10 @@ mod tests {
     }
 
     #[test]
-    fn progression_has_six_stages_up_to_the_core_and_six_in_the_city() {
+    fn progression_has_six_stages_up_to_the_core_and_seven_in_the_city() {
         let a = analyze(&slice());
         let set = |ks: &[&str]| ks.iter().map(|k| k.to_string()).collect::<BTreeSet<String>>();
-        assert_eq!(a.stages.len(), 12, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo, poi la citta'");
+        assert_eq!(a.stages.len(), 13, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo, poi la citta'");
         assert!(a.stages[0].keys.is_empty());
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
@@ -1353,7 +1361,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double", "mb_water", "mb_light", "mb_bells"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
@@ -1395,7 +1403,7 @@ mod tests {
         }
         // Le Chiuse: ogni leva riempie la vasca di un'altra stanza, quindi si visitano tre stanze in giro.
         assert_eq!((at("lever:city_w2"), at("lever:city_w3"), at("chest:city_seal_water")), (Some(6), Some(7), Some(8)));
-        assert_eq!(at("chest:city_atlas"), Some(10), "l'atlante e' dietro la torre e il suo guardiano");
+        assert_eq!(at("chest:city_atlas"), Some(11), "l'atlante e' dietro la torre e il suo guardiano");
         let start = l.props.player_start;
         let find = |id: &str| l.props.chests.iter().find(|c| c.id == id).unwrap();
         let plaza = l.props.shrines.iter().find(|s| s.id == "city_plaza").unwrap();

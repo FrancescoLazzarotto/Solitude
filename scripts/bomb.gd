@@ -8,9 +8,11 @@ const MeshKit := preload("res://scripts/mesh_kit.gd")
 const FUSE := 1.1
 const GRAVITY := 22.0
 const RADIUS := 0.2
+const HOSTILE_RADIUS := 1.7   ## portata delle bombe lanciate dai nemici
 
 var velocity := Vector3.ZERO
 var exclude: Array[RID] = []
+var landing := Vector3.INF   ## bombe nemiche: dove cadra' (un cerchio rosso lo mostra)
 
 var _t := 0.0
 var _mat: StandardMaterial3D
@@ -35,6 +37,22 @@ func _ready() -> void:
 	body.material_override = _mat
 	add_child(body)
 	Audio.play(&"fuse", global_position, -2.0)
+	if landing != Vector3.INF:
+		var disc := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = HOSTILE_RADIUS
+		cm.bottom_radius = HOSTILE_RADIUS
+		cm.height = 0.02
+		disc.mesh = cm
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = Color(1.0, 0.25, 0.15, 0.3)
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		disc.material_override = dm
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc.top_level = true
+		add_child(disc)
+		disc.global_position = landing + Vector3(0, 0.06, 0)
 
 
 func _physics_process(delta: float) -> void:

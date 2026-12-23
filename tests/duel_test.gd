@@ -209,7 +209,7 @@ func _initialize() -> void:
 	check("il Custode e' battibile da chi schiva (almeno 1 vittoria su 12 tentativi del bot rozzo)", wins >= 1, "%d/12 %s" % [wins, " ".join(window)])
 
 	print("=== L'ALTRO CARTOGRAFO (12 PV; a quel punto il robot ha almeno 7 cuori) ===")
-	var other: CharacterBody3D = main._bosses[1]
+	var other: CharacterBody3D = main.boss_of("double")
 	rn = await duel(other, 0.0, false, 75.0, 7)
 	print("   [dati] altro Cartografo, mai schivando: vittoria=%s, %d cuori persi in %.0f s" % [str(rn["won"]), rn["hp_lost"], rn["secs"]])
 	window = []

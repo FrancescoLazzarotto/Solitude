@@ -143,7 +143,7 @@ func _initialize() -> void:
 	check("il quarto apre la torre", main.keys.has("tower") and open_gate("city_tower"))
 
 	print("=== L'ALTRO CARTOGRAFO ===")
-	var other: CharacterBody3D = main._bosses[1]
+	var other: CharacterBody3D = main.boss_of("double")
 	check("e' il secondo boss, con 12 PV", other.kind == "double" and other.max_hp == 12)
 	p.max_hp = 40
 	p.heal_full()
@@ -233,7 +233,7 @@ func _initialize() -> void:
 	w.apply_save_data(save)
 	await phys(2)
 	check("ricaricando: acqua alta, specchi a posto, campane suonate, guardie sparite", w._waters[1]["mesh"].position.y > -0.5 and w._beams[1]["node"].is_solved and w._bells[0]["progress"] == 4 and not (w.enemies.filter(func(e: Node) -> bool: return e.group == "arena1")[0]).alive)
-	check("torre aperta, boss sconfitto, finale gia' visto", w._gates["city_tower"]["col"].disabled and not w._bosses[1].alive and w.ending_reached)
+	check("torre aperta, boss sconfitto, finale gia' visto", w._gates["city_tower"]["col"].disabled and not w.boss_of("double").alive and w.ending_reached)
 
 	print("=== MAPPA ===")
 	var m: CanvasLayer = w.map_view

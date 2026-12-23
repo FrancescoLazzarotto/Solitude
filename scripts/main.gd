@@ -45,7 +45,8 @@ const WATER_HIGH := -0.36
 const RELIGHT := {"lantern": [""], "warden": ["hall"], "forge": ["forge"], "sigil": ["cistern"], "lens": ["serra", "obs"], "glyphs": ["vault"], "hook": ["mine"],
 	"s_water": ["locks"], "s_light": ["lights"], "s_bells": ["bells"], "s_works": ["works"], "tower": ["plaza", "city", "tower"]}
 const LAMPS_ON := 2.2
-const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo"}
+const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo", "dam": "La Diga", "beacon": "Il Faro", "ringer": "Il Campanaro", "zero": "Calco Zero"}
+const BOSS_THEME := {"dam": "warden", "beacon": "warden", "ringer": "warden", "zero": "warden"}   ## gli altri hanno il proprio
 const MENU_PATH := "res://scenes/menu.tscn"
 
 # --- Camera (prospettiva con angolo fisso, alla Tunic) ---
@@ -1134,6 +1135,16 @@ func _explode(pos: Vector3) -> void:
 				break_wall(id)
 
 
+## Una bomba lanciata da un nemico: ferisce solo il robot.
+func hostile_blast(pos: Vector3) -> void:
+	Audio.play(&"boom", pos, -4.0, 1.2)
+	Fx.burst(pos, Color(1.0, 0.6, 0.3), 24, 1.5)
+	Fx.flash(pos, BombScript.HOSTILE_RADIUS)
+	Fx.add_trauma(0.3)
+	if not bool(player.call("is_dead")) and player.global_position.distance_to(pos) < BombScript.HOSTILE_RADIUS + 0.2:
+		player.take_damage(1, pos)
+
+
 ## Abbatte un muro crepato. `instant` = ripristino del salvataggio, senza effetti.
 func break_wall(id: String, instant := false) -> void:
 	if id in walls_broken or not _gates.has(id) or not bool(_gates[id]["crack"]):
@@ -1549,14 +1560,14 @@ func _update_boss_bar() -> void:
 	for b in _bosses:
 		if b.alive and b.state != b.State.IDLE and not _dying:
 			hud.set_boss(BOSS_NAMES[b.kind], float(b.hp) / float(b.max_hp))
-			Audio.set_music("", b.kind)
+			Audio.set_music("", str(BOSS_THEME.get(b.kind, b.kind)))
 			return
 	hud.hide_boss()
 	var zone := zone_at(player.global_position)
 	Audio.set_music(zone)
 	for b in _bosses:   # nella stanza di un boss il suo tema si prepara in anticipo
 		if b.alive and zone == zone_at(b.spawn_position):
-			Audio.prepare_theme(b.kind)
+			Audio.prepare_theme(str(BOSS_THEME.get(b.kind, b.kind)))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1654,8 +1665,19 @@ func use_shrine(id: String) -> void:
 	tw.tween_property(light, "light_energy", 1.6, 0.8)
 
 
+func boss_of(kind: String) -> CharacterBody3D:
+	for b in _bosses:
+		if b.kind == kind:
+			return b
+	return null
+
+
 func open_chest(id: String) -> void:
 	var c: Dictionary = _chest_data[id]
+	if c.get("requires") != null and not keys.has(str(c["requires"])):
+		hud.toast("Il forziere è sigillato.\nChi lo sorveglia è ancora in piedi.", 3.0)
+		Audio.play(&"page_close", player.global_position)
+		return
 	var it: Node3D = chest_its[id]
 	_open_chest_visual(it)
 	chests_opened.append(id)

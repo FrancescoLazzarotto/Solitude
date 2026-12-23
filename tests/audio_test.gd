@@ -119,7 +119,7 @@ func _initialize() -> void:
 	for z: String in audio.ZONE_THEME:
 		all_themes = all_themes and audio.ZONE_THEME[z] in audio._native.theme_names()
 	for k: String in main.BOSS_NAMES:
-		all_themes = all_themes and k in audio._native.theme_names()
+		all_themes = all_themes and str(main.BOSS_THEME.get(k, k)) in audio._native.theme_names()
 	check("ogni quartiere e ogni boss hanno un tema che esiste", all_themes)
 	check("nel cortile suona la musica d'ambiente", audio.theme == "ambient")
 	main.set_process(false)   # qui il tema lo decide il test

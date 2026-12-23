@@ -164,7 +164,7 @@ note('city_gate', -12.4, 36.2, "Censimento",
      "Abitanti: quattrocentododici. Abitanti copiati: quattrocentododici.\nAbitanti che se ne sono accorti: uno. Lo abbiamo messo a disegnare.")
 for x, z in ((-12, 28.2), (-2, 28.2), (-12, 34)):
     solid([x - 0.5, 0, z - 0.5], [x + 0.5, 2.6, z + 0.5], 'stone', 'pillar')
-enemy(-4.0, 34.5, 'guardian')
+enemy(-4.0, 35.0, 'shield')
 enemy(-11.0, 31.0, 'skitter')
 chest('city_vault', -1.8, 36.3, 270, [1.0, 0.4, 0.5], "Un cuore di rame, ancora nella carta da imballo: salute massima +1.", bonus={'max_hp': 1})
 
@@ -195,7 +195,7 @@ for key, z in (('w3', 26), ('w1', 38), ('w2', 50)):
 lever('city_w1', -16.0, 28.4, 'w1', "Da qualche parte, sotto il pavimento, l'acqua comincia a correre verso sud.\nLa stanza accanto rimbomba.")
 lever('city_w2', -26.2, 48.2, 'w2', "L'acqua passa oltre: il rumore si sposta, ancora verso sud.")
 lever('city_w3', -26.2, 60.0, 'w3', "Un giro completo: l'acqua torna indietro, fino alla prima stanza.")
-chest('city_seal_water', -26.0, 28.6, 90, [0.35, 0.75, 1.0], "Il SIGILLO DELLA GOCCIA.\nÈ freddo e non si asciuga mai.", grants='s_water')
+chest('city_seal_water', -26.0, 28.6, 90, [0.35, 0.75, 1.0], "Il SIGILLO DELLA GOCCIA.\nÈ freddo e non si asciuga mai.", grants='s_water', requires='mb_water')
 chest('city_vial', -15.2, 60.4, 270, [0.4, 1.0, 0.8], "Una fiaschetta da idraulico: fiaschette massime +1.", bonus={'max_flasks': 1})
 shrine('city_locks', -17.6, 41.0, -16.0, 42.4)
 note('city_locks1', -15.4, 36.4, "Regola delle chiuse",
@@ -205,10 +205,10 @@ note('city_locks2', -26.6, 40.0, "Appunto bagnato",
 enemy(-16.5, 33.5, 'skitter')
 enemy(-15.5, 31.0, 'skitter')
 enemy(-25.5, 44.5, 'brute')
-enemy(-16.5, 55.0, 'guardian')
+enemy(-16.5, 55.0, 'bomber')
 enemy(-25.0, 53.0, 'sentinel')
-enemy(-25.5, 57.0, 'guardian')
-enemy(-25.5, 34.5, 'sentinel')
+enemy(-25.0, 57.6, 'shield')
+enemy(-24.7, 35.2, 'dam', grants='mb_water', toast="La Diga si ferma, e per un attimo si sente solo l'acqua.\nIl suo sigillo si allenta.")
 
 # --- D1 D2 D3: i Lanternai. Un solo raggio attraversa tre stanze passando dalle finestre ---------------------------
 zone('lights', 14, 25.5, 28.5, 62, [0.62, 0.52, 0.36], [1.0, 0.86, 0.56], [0.1, 0.07, 0.03])
@@ -227,19 +227,19 @@ P['beams'].append({
 wall('x', 57.5, 22, 28, [(24, 26.5, 'door')])
 wall('z', 22, 57.25, 61.75)
 gate('city_light', [24, 0, 57.25], [26.5, 2.0, 57.75], 'light', [25.2, 0, 56.2], "Una porta senza maniglia. Il cristallo accanto è spento.\nLa luce parte due stanze più a nord.", )
-chest('city_seal_light', 25.4, 60.3, 180, [1.0, 0.75, 0.3], "Il SIGILLO DELLA FIAMMA.\nFa luce senza scaldare, come i ricordi.", grants='s_light')
+chest('city_seal_light', 25.4, 60.3, 180, [1.0, 0.75, 0.3], "Il SIGILLO DELLA FIAMMA.\nFa luce senza scaldare, come i ricordi.", grants='s_light', requires='mb_light')
 chest('city_spring', 26.6, 36.4, 180, [0.7, 0.9, 1.0], "Una molla da orologio di precisione: stamina massima +30.", bonus={'max_stamina': 30})
 shrine('city_lights', 26.0, 47.0, 24.2, 46.2)
 note('city_lights1', 15.8, 36.6, "Turno di notte",
      "Il primo accende, il secondo passa, il terzo riceve. Mai nella stessa stanza.\nCosì nessuno dei tre può dire di aver fatto luce da solo.")
 note('city_lights2', 26.6, 52.0, "Lume",
      "Ho chiesto a Lume quale finestra fosse quella vera.\nHa risposto: quella da cui guardi. Da allora la tengo pulita.")
-enemy(21.0, 31.0, 'guardian')
+enemy(21.0, 31.0, 'bomber')
 enemy(26.5, 31.5, 'sentinel')
 enemy(20.0, 48.0, 'skitter')
-enemy(16.0, 47.8, 'skitter')
+enemy(16.6, 47.8, 'mender')
 enemy(26.0, 43.0, 'sentinel')
-enemy(20.5, 56.5, 'brute')
+enemy(20.8, 57.0, 'beacon', grants='mb_light', toast="Il Faro si spegne con un sospiro.\nAnche le luci, ogni tanto, vogliono dormire.")
 
 # --- B3 B4 A4: le Campane. Quattro campane in quattro stanze; l'ordine si deduce dalle pagine ------------------------
 zone('bells', -14, 50, 0, 74, [0.5, 0.46, 0.62], [0.95, 0.84, 1.0], [0.07, 0.05, 0.1])
@@ -253,7 +253,7 @@ P['bells'].append({'grants': 'bells', 'bells': [
 wall('x', 68.5, -28, -22, [(-26.5, -24, 'door')])
 wall('z', -22, 68.25, 74)
 gate('city_bells', [-26.5, 0, 68.25], [-24, 2.0, 68.75], 'bells', [-25.2, 0, 67.0], "Sulla porta è scolpita una giornata intera, dall'alba al silenzio.\nSi apre solo a chi la suona nell'ordine giusto.")
-chest('city_seal_bells', -25.2, 72.2, 180, [0.8, 0.6, 1.0], "Il SIGILLO DELLA CAMPANA.\nSe lo avvicini all'orecchio, è mattina.", grants='s_bells')
+chest('city_seal_bells', -25.2, 72.2, 180, [0.8, 0.6, 1.0], "Il SIGILLO DELLA CAMPANA.\nSe lo avvicini all'orecchio, è mattina.", grants='s_bells', requires='mb_bells')
 chest('city_powder', -7.0, 72.8, 180, [1.0, 0.55, 0.25], "Polvere da festa, mai usata: bombe massime +2.", bonus={'max_bombs': 2})
 shrine('city_bells', -2.4, 68.0, -4.0, 68.8)
 note('city_bell1', -12.4, 52.0, "La giornata, prima parte",
@@ -262,18 +262,18 @@ note('city_bell2', -15.6, 72.4, "La giornata, seconda parte",
      "Lo scriba si alzava con il profumo del pane. Appena taceva la campana del forno, la sua rispondeva.\nTra le due non è mai passato niente.")
 note('city_bell3', -12.6, 64.0, "La giornata, ultima parte",
      "Quando suonava la fontana, i bambini tornavano a casa.\nDopo di lei non suonava più nessuno.")
-enemy(-9.5, 56.5, 'guardian')
+enemy(-9.5, 56.5, 'shield')
 enemy(-4.0, 57.0, 'skitter')
 enemy(-9.0, 68.0, 'sentinel')
-enemy(-5.0, 71.0, 'guardian')
-enemy(-19.0, 70.5, 'brute')
+enemy(-5.0, 71.0, 'mender')
+enemy(-18.8, 71.2, 'ringer', grants='mb_bells', toast="L'ultimo rintocco del Campanaro resta nell'aria.\nPoi, finalmente, no.")
 enemy(-24.0, 65.8, 'skitter')
 
 # --- C3 C4 D4: i Calchi. Due arene, una colata da passare col rampino ------------------------------------------------
 zone('works', 0, 50, 14, 74.5, [0.62, 0.46, 0.4], [1.0, 0.78, 0.62], [0.11, 0.05, 0.04])
 zone('works', 14, 62, 28.5, 74.5, [0.62, 0.46, 0.4], [1.0, 0.78, 0.62], [0.11, 0.05, 0.04])
 gate('city_arena1', [5.5, 0, 61.75], [8.5, 2.0, 62.25], 'arena1', [7, 0, 60.4], "La grata sente i passi dei custodi.\nFinché qualcuno di loro si muove in questa stanza, resta chiusa.")
-for x, z, k in ((3.0, 57.0, 'guardian'), (11.0, 57.0, 'guardian'), (4.5, 59.5, 'skitter'), (9.5, 59.5, 'skitter')):
+for x, z, k in ((3.0, 57.0, 'guardian'), (11.0, 57.0, 'shield'), (4.5, 59.5, 'skitter'), (9.5, 59.5, 'skitter')):
     enemy(x, z, k, group='arena1')
 P['hooks'].append({'id': 'city_south', 'pos': [7.0, 0, 69.6], 'land': [7.0, 0.05, 70.6], 'range': 7.0, 'requires': 'hook'})
 P['hooks'].append({'id': 'city_north', 'pos': [7.0, 0, 64.9], 'land': [7.0, 0.05, 63.8], 'range': 5.6, 'requires': 'hook'})
@@ -283,7 +283,7 @@ wall('x', 68.5, 22, 28, [(24, 26.5, 'door')])
 wall('z', 22, 68.25, 74)
 gate('city_works', [24, 0, 68.25], [26.5, 2.0, 68.75], 'arena2', [25.2, 0, 67.0], "Una mano di gesso tiene chiusa la porta.\nNon la lascerà finché i suoi calchi stanno in piedi.")
 gate('city_works_short', [18.5, 0, 61.75], [21.5, 2.0, 62.25], 'arena2', [20, 0, 63.4], "Una scorciatoia verso i Lanternai, chiusa dalla stessa mano di gesso.")
-for x, z, k in ((17.5, 66.0, 'brute'), (24.0, 65.0, 'guardian'), (18.0, 71.5, 'guardian'), (20.0, 64.5, 'skitter'), (20.0, 68.0, 'skitter'), (26.5, 64.0, 'sentinel')):
+for x, z, k in ((18.4, 66.6, 'zero'), (24.0, 65.6, 'bomber'), (18.0, 71.5, 'guardian'), (20.0, 64.5, 'skitter'), (20.4, 69.4, 'mender'), (26.5, 64.0, 'sentinel')):
     enemy(x, z, k, group='arena2')
 chest('city_seal_works', 25.2, 72.2, 180, [1.0, 0.5, 0.45], "Il SIGILLO DELLA MANO.\nÈ la forma della tua. Anche le linee.", grants='s_works')
 note('city_works1', 1.6, 52.0, "Ordine di lavoro",
@@ -431,7 +431,7 @@ put('pipe', -14.55, 34.5, 90, (5.5, 0, 0))
 put('barrel', -14.6, 30.4)
 put('barrel', -14.6, 31.1)
 put('house', -26.9, 31.5, 90, (3.0, 2.5, 2.0), SKY)
-put('barrel', -27.4, 35.3)
+put('barrel', -27.4, 37.0)
 put('crate', -24.4, 37.2)
 put('bench', -14.6, 41.6, 270)
 put('lamp', -14.5, 49.4)
@@ -648,7 +648,7 @@ for i, (k, x0, z0, x1, z1, h, y) in enumerate(props):
         return (max(x0 - px, 0, px - x1) ** 2 + max(z0 - pz, 0, pz - z1) ** 2) ** 0.5
     pts = [('forziere ' + c['id'], c['pos'], 0.75) for c in P['chests']] + [('santuario ' + c['id'], c['pos'], 1.05) for c in P['shrines']]
     pts += [('arrivo ' + c['id'], c['spawn'], 0.8) for c in P['shrines']] + [('leva ' + c['id'], c['pos'], 0.75) for c in P['levers']]
-    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double') else 0.6) for e in P['enemies']]
+    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double', 'dam', 'beacon', 'ringer', 'zero') else 0.6) for e in P['enemies']]
     all_beams = [P['beam']] + P['beams']
     pts += [('oggetto ' + q['id'], q['pos'], 0.6) for q in P['items']]
     pts += [('stele', P['stone']['pos'], 1.4)] + [('segno ' + q['id'], q['pos'], 1.3) for q in P['glyphs']['plates']]
