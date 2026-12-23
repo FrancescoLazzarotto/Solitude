@@ -11,7 +11,7 @@ pub const SFX_NAMES: &[&str] = &[
     "swing", "swing2", "hit_enemy", "hit_player", "roll", "step", "step2", "step3", "step4", "blip",
     "chest_open", "item_get", "shrine_rest", "lever", "gate_open", "bridge_reveal", "enemy_windup",
     "enemy_lunge", "enemy_hurt", "enemy_die", "fall", "death", "page_open", "page_close", "lantern_on",
-    "heal", "drink", "shot",
+    "heal", "drink", "shot", "parry", "charged", "heavy", "boom", "fuse", "hook", "mirror", "talk",
 ];
 
 /// Ritorna l'audio mono dell'effetto (campioni f32 in [-1, 1]), o None se il nome non esiste.
@@ -45,6 +45,14 @@ pub fn render_sfx(name: &str, seed: u64) -> Option<Vec<f32>> {
         "heal" => (heal(), 0.6, 0.2),
         "drink" => (drink(seed), 0.45, 0.05),
         "shot" => (shot(seed), 0.55, 0.03),
+        "parry" => (parry(seed), 0.9, 0.15),
+        "charged" => (charged(), 0.5, 0.08),
+        "heavy" => (heavy(seed), 0.75, 0.05),
+        "boom" => (boom(seed), 0.95, 0.3),
+        "fuse" => (fuse(seed), 0.35, 0.05),
+        "hook" => (hook(seed), 0.55, 0.04),
+        "mirror" => (mirror(seed), 0.55, 0.1),
+        "talk" => (talk(), 0.3, 0.02),
         _ => return None,
     };
     remove_dc(&mut buf);
@@ -180,6 +188,130 @@ fn blip() -> Vec<f32> {
         let t = i as f32 / SR;
         let f = if t < 0.05 { 880.0 } else { 1320.0 };
         *s = o.sine(f) * smooth((0.12 - t) / 0.06).min(1.0);
+    }
+    out
+}
+
+/// Parata riuscita: un rintocco metallico breve e brillante, il "premio" piu' riconoscibile del combattimento.
+fn parry(seed: u64) -> Vec<f32> {
+    let mut rng = Rng::new(seed ^ 0x9A44);
+    let mut out = make(secs(0.7));
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / SR;
+        let mut v = rng.signed() * decay(t, 0.005) * 0.7;
+        for (k, f) in [1480.0f32, 2217.0, 3340.0, 4710.0].iter().enumerate() {
+            v += (TAU * f * t).sin() * decay(t, 0.22 / (k as f32 + 1.0)) * (0.5 / (k as f32 + 1.0));
+        }
+        *s = v;
+    }
+    reverb_mono(&out, 0.5, 0.4, 0.25, 0.4)
+}
+
+/// Colpo caricato pronto: due note che salgono.
+fn charged() -> Vec<f32> {
+    let mut out = make(secs(0.32));
+    let mut o = Osc::new(0.0);
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / SR;
+        let f = if t < 0.07 { 587.0 } else { 1174.0 };
+        *s = (o.tri(f) + (TAU * f * 2.0 * t).sin() * 0.2) * decay(t, 0.14);
+    }
+    out
+}
+
+/// Fendente pesante: un soffio lungo e basso con un colpo grave.
+fn heavy(seed: u64) -> Vec<f32> {
+    let mut rng = Rng::new(seed ^ 0x4EA7);
+    let n = secs(0.5);
+    let mut out = make(n);
+    let mut f = Svf::new(900.0, 1.4);
+    let mut phase = 0.0f32;
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / n as f32;
+        f.set(exp_lerp(1900.0, 220.0, t), 1.4);
+        let env = smooth(t / 0.12) * (1.0 - smooth((t - 0.4) / 0.6));
+        phase += exp_lerp(170.0, 48.0, t) / SR;
+        *s = f.process(rng.signed()).band * 2.6 * env + (phase * TAU).sin() * 0.7 * env;
+    }
+    out
+}
+
+/// Esplosione: botto grave, boato filtrato che si chiude, detriti che ricadono.
+fn boom(seed: u64) -> Vec<f32> {
+    let mut rng = Rng::new(seed ^ 0xB003);
+    let n = secs(1.3);
+    let mut out = make(n);
+    let mut f = Svf::new(3000.0, 0.8);
+    let mut phase = 0.0f32;
+    let mut debris = 0.0f32;
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / SR;
+        phase += (34.0 + 130.0 * decay(t, 0.06)) / SR;
+        f.set(exp_lerp(4200.0, 160.0, (t / 0.7).min(1.0)), 0.8);
+        let rumble = f.process(rng.signed()).low * decay(t, 0.28);
+        if t > 0.18 && rng.chance(0.0016) {
+            debris = rng.range(0.3, 0.9);
+        }
+        debris *= 0.985;
+        *s = soft_clip((phase * TAU).sin() * decay(t, 0.25) * 1.3 + rumble * 1.8) + debris * rng.signed() * 0.25 * decay(t, 0.6);
+    }
+    reverb_mono(&out, 0.7, 0.6, 0.25, 0.8)
+}
+
+/// Miccia: sfrigolio che cresce per tutta la durata (circa quanto la bomba impiega a scoppiare).
+fn fuse(seed: u64) -> Vec<f32> {
+    let mut rng = Rng::new(seed ^ 0xF05E);
+    let n = secs(1.05);
+    let mut out = make(n);
+    let mut f = Svf::new(5200.0, 1.2);
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / n as f32;
+        let flutter = 0.6 + 0.4 * (TAU * (12.0 + 20.0 * t) * t).sin();
+        *s = f.process(rng.signed()).band * (0.35 + 0.65 * t) * flutter;
+    }
+    out
+}
+
+/// Rampino: scatto della molla e fune che corre.
+fn hook(seed: u64) -> Vec<f32> {
+    let mut rng = Rng::new(seed ^ 0x400C);
+    let n = secs(0.42);
+    let mut out = make(n);
+    let mut f = Svf::new(1500.0, 2.5);
+    let mut o = Osc::new(0.0);
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / n as f32;
+        let freq = exp_lerp(300.0, 1500.0, t);
+        f.set(freq * 2.0, 2.5);
+        let zip = f.process(rng.signed() * 0.6 + o.saw(freq) * 0.5).band * smooth(t / 0.05) * (1.0 - smooth((t - 0.6) / 0.4));
+        *s = zip + rng.signed() * decay(t * 0.42, 0.006) * 0.8;
+    }
+    out
+}
+
+/// Specchio che gira sulla sua base: pietra che gratta e un tocco di vetro.
+fn mirror(seed: u64) -> Vec<f32> {
+    let mut rng = Rng::new(seed ^ 0x3177);
+    let mut out = make(secs(0.45));
+    let mut f = Svf::new(500.0, 1.8);
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / SR;
+        let grain = 0.5 + 0.5 * (TAU * 31.0 * t).sin();
+        *s = f.process(rng.signed()).band * grain * smooth(t / 0.03) * (1.0 - smooth((t - 0.18) / 0.12)) * 1.4;
+    }
+    let glass = fm_bell(1760.0, 0.35, 0.35, 2.76, 0.8);
+    mix_into(&mut out, &glass, secs(0.24), 0.7);
+    out
+}
+
+/// Voce dei robot nei dialoghi: una sillaba breve (il gioco ne cambia l'altezza per ogni personaggio).
+fn talk() -> Vec<f32> {
+    let mut out = make(secs(0.075));
+    let mut o = Osc::new(0.0);
+    let mut f = Svf::new(1300.0, 1.6);
+    for (i, s) in out.iter_mut().enumerate() {
+        let t = i as f32 / SR;
+        *s = f.process(o.square(330.0 + 40.0 * (TAU * 22.0 * t).sin())).low * smooth(t / 0.006) * smooth((0.075 - t) / 0.03);
     }
     out
 }

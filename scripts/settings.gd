@@ -6,9 +6,13 @@ extends RefCounted
 const Paths := preload("res://scripts/paths.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "bindings": {}}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "high", "bindings": {}}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
+## Risoluzione del 3D (l'interfaccia resta nitida): la leva piu' efficace su una GPU integrata.
+const QUALITIES := ["high", "medium", "low"]
+const QUALITY_NAMES := {"high": "Alta", "medium": "Media", "low": "Bassa"}
+const QUALITY_SCALE := {"high": 1.0, "medium": 0.8, "low": 0.62}
 const VOLUME_KEYS := ["master", "music", "sfx"]
 const UNIT_KEYS := ["master", "music", "sfx", "shake"]   # valori 0..1 (volumi e scuotimento della camera)
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
@@ -34,6 +38,9 @@ static func sanitize(d: Variant) -> Dictionary:
 	out["bindings"] = Bindings.sanitize((d as Dictionary).get("bindings", {}))
 	var vg: Variant = (d as Dictionary).get("vignette", true)
 	out["vignette"] = vg if vg is bool else true
+	var q: Variant = (d as Dictionary).get("quality", null)
+	if q is String and QUALITIES.has(q):
+		out["quality"] = q
 	var diff: Variant = (d as Dictionary).get("difficulty", null)
 	if diff is String and DIFFICULTIES.has(diff):
 		out["difficulty"] = diff
@@ -114,6 +121,9 @@ static func apply() -> void:
 		if idx != -1:
 			AudioServer.set_bus_volume_db(idx, to_db(float(current[k])))
 	Bindings.apply(current["bindings"])
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		tree.root.scaling_3d_scale = float(QUALITY_SCALE[current["quality"]])
 	if not Paths.is_test() and DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(current["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:

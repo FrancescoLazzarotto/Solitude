@@ -14,6 +14,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 8. **Camera dei segni** (sud del cortile): si apre quando le tre placche sono premute (anello, triangolo, rombo).
 9. **Serra** (est del cortile): il cancello di brina si apre con la **brace**; la **lente** e' nell'angolo nord-est (26, -1.5); sulla pedana, cuore e baccello.
 10. **Osservatorio** (a nord della Cisterna): il cancello si apre con la **lente**; sulla pedana la stella.
+11. **Gallerie** (a est del corridoio): le **bombe** stanno nella Fonderia a (24.5, -27.2) e abbattono il muro crepato a (10, -11.5). Dentro, il **rampino** a (13.6, -7.6) fa passare la voragine; oltre, i quattro specchi (soluzione nei dati: `beam`) aprono la porta di luce. Un altro muro crepato sta a sud del cortile, a (8.5, 10).
 
 ## Santuari (checkpoint)
 
@@ -24,6 +25,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | cistern | Cisterna | (-13, 7.5) |
 | obs | Osservatorio | (-13.5, -17.5) |
 | forge | Fonderia | (18, -27.8) |
+| mine | Gallerie | (12.3, -18.5) |
 
 ## Forzieri e ricompense
 
@@ -41,6 +43,10 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | seedpod | Serra | (26.5, 7.5) | stamina +20, fiaschette +1 |
 | lens | Serra | (26, -1.5) | chiave: lente |
 | star | Osservatorio | (-18, -24.5) | cuori +1, stamina +30, fiaschette +1 |
+| bombs | Fonderia | (24.5, -27.2) | chiave: bombe |
+| hook | Gallerie | (13.6, -7.6) | chiave: rampino |
+| vein | Gallerie | (26, -7.6) | cuori +1, stamina +30 |
+| cache | Cortile e altopiano | (8.75, 12.8) | fiaschette +1, bombe +2 |
 | core | Archivio | (2, -42.6) | chiave: nucleo, finale |
 
 ## Porte e cancelli
@@ -55,6 +61,9 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | serra | brace | (10, 2) |
 | seal | brace | (-1, -36.5) |
 | sanctum | Custode sconfitto | (0, -40.4) |
+| gallery | bombe | (10, -13) |
+| cache | bombe | (7.5, 10) |
+| light | enigma degli specchi | (25, -12) |
 
 ## Pagine di lore
 
@@ -75,6 +84,8 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | obs1 | L'osservatorio | (-24, -20) |
 | obs2 | La stella ferma | (-15.8, -22.6) |
 | sanctum | Ultima pagina | (7, -42.2) |
+| mine1 | Le gallerie | (16, -22.8) |
+| mine2 | Il primo Cartografo | (22.4, -7.4) |
 
 ## Nemici per zona
 
@@ -84,8 +95,9 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 - **Fonderia**: 2 guardiani, 2 sentinelle, 1 bruti, 2 scattanti
 - **Serra**: 2 scattanti, 1 sentinelle, 1 bruti, 1 guardiani
 - **Osservatorio**: 2 sentinelle, 2 guardiani, 1 bruti, 3 scattanti
+- **Gallerie**: 2 guardiani, 2 scattanti, 1 bruti
 
-Totali: 5 santuari, 13 forzieri, 15 pagine, 8 porte, 35 nemici.
+Totali: 6 santuari, 17 forzieri, 17 pagine, 11 porte, 40 nemici.
 
 ## Opzioni utili per provare
 

@@ -156,6 +156,12 @@ func _initialize() -> void:
 	p.state = p.State.DEAD
 	pm._unhandled_input(key(KEY_ESCAPE))
 	check("da morti la pausa non si apre", not pm.is_open())
+	print("=== QUALITA' ===")
+	check("qualita' predefinita alta, valori sconosciuti ricondotti", Settings.sanitize({}).quality == "high" and Settings.sanitize({"quality": "ultra"}).quality == "high" and Settings.sanitize({"quality": 3}).quality == "high")
+	pm._options.quality_btn.pressed.emit()
+	check("il pulsante passa a Media e abbassa la risoluzione 3D", Settings.get_value("quality") == "medium" and is_equal_approx(root.scaling_3d_scale, 0.8), str(root.scaling_3d_scale))
+	Settings.set_value("quality", "high")
+	check("tornando ad Alta e' piena", root.scaling_3d_scale == 1.0)
 	print("=== DIFFICOLTA' ===")
 	p.state = p.State.MOVE
 	p._invuln_time = 0.0

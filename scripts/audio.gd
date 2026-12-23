@@ -37,6 +37,7 @@ const SPACES := {
 	"forge": {"room": 0.45, "damp": 0.65, "wet": 0.1, "cutoff": 20500.0},
 	"cistern": {"room": 0.92, "damp": 0.3, "wet": 0.32, "cutoff": 6500.0},
 	"vault": {"room": 0.6, "damp": 0.5, "wet": 0.15, "cutoff": 20500.0},
+	"mine": {"room": 0.88, "damp": 0.35, "wet": 0.26, "cutoff": 9000.0},
 	"serra": {"room": 0.3, "damp": 0.75, "wet": 0.06, "cutoff": 20500.0},
 	"obs": {"room": 0.85, "damp": 0.35, "wet": 0.25, "cutoff": 20500.0},
 }

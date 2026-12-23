@@ -6,20 +6,21 @@ const Bindings := preload("res://scripts/bindings.gd")
 
 const TIPS := {
 	"dodge": {"text": "Un nemico si sta caricando: rotola di lato ({roll}) prima che colpisca.\nIl rotolo ti rende invulnerabile per un attimo.", "secs": 5.0},
-	"armor": {"text": "Il bruto ha la corazza: i tuoi colpi non lo fermano mentre carica.\nSchiva, poi colpiscilo quando recupera.", "secs": 5.5},
+	"armor": {"text": "Il bruto ha la corazza: i tuoi colpi non lo fermano mentre carica.\nSchiva e colpiscilo quando recupera, oppure tieni premuto {attack}: il colpo caricato la rompe.", "secs": 5.5},
 	"heal": {"text": "Ti resta un cuore. Usa {heal} per bere una fiaschetta e curarti:\nci vuole un attimo, meglio farlo lontano dai nemici.", "secs": 5.5},
+	"parry": {"text": "{parry} para i colpi, se premi un attimo prima che arrivino:\nil nemico resta stordito. Vale anche per i proiettili.", "secs": 6.0},
 	"map": {"text": "Usa {map} per aprire la mappa: si disegna da sola mentre esplori.\n{notebook} apre il taccuino con le pagine trovate.", "secs": 6.0},
 }
 
 ## Nomi dei comandi per dispositivo (l'ultimo usato): tastiera, pad, touch.
 const LABELS := {
-	"kb": {"roll": "Spazio", "heal": "Q", "map": "M", "notebook": "Tab"},
-	"pad": {"roll": "B", "heal": "RB", "map": "Back", "notebook": "Y"},
-	"touch": {"roll": "il pulsante di rotolo", "heal": "il pulsante della fiaschetta", "map": "il pulsante della mappa", "notebook": "Il pulsante del taccuino"},
+	"kb": {"attack": "J", "parry": "K", "roll": "Spazio", "heal": "Q", "map": "M", "notebook": "Tab"},
+	"pad": {"attack": "X", "parry": "LB", "roll": "B", "heal": "RB", "map": "Back", "notebook": "Y"},
+	"touch": {"attack": "il pulsante Colpo", "parry": "Il pulsante Para", "roll": "il pulsante di rotolo", "heal": "il pulsante della fiaschetta", "map": "il pulsante della mappa", "notebook": "Il pulsante del taccuino"},
 }
 
 ## Azione di gioco dietro ogni nome (per leggere i tasti scelti dal giocatore).
-const ACTION_OF := {"roll": "roll", "heal": "heal", "map": "toggle_map", "notebook": "toggle_notebook"}
+const ACTION_OF := {"attack": "attack", "parry": "parry", "roll": "roll", "heal": "heal", "map": "toggle_map", "notebook": "toggle_notebook"}
 
 ## "kb" | "pad" | "touch": l'ultimo dispositivo usato (su mobile sempre touch).
 var device := "kb"
@@ -99,4 +100,6 @@ func update(hud: Node, player: Node, enemies: Array, now: float) -> void:
 		return
 	# La mappa: dopo un po' di esplorazione, una volta sola.
 	if now >= 90.0 and show_once("map", hud):
+		return
+	if now >= 180.0 and show_once("parry", hud):
 		return

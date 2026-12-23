@@ -61,6 +61,10 @@ func _initialize() -> void:
 		avoid.append(c.global_position)
 	for pl: Dictionary in main._glyph_plates:
 		avoid.append((pl["it"] as Node3D).global_position)
+	for n: Dictionary in main._npcs.values():
+		avoid.append((n["node"] as Node3D).global_position)
+	for m: Node3D in main._mirror_its:
+		avoid.append(m.global_position)
 	for e in main.enemies:
 		avoid.append(e.global_position)
 	avoid.append(p.global_position)
@@ -94,6 +98,16 @@ func _initialize() -> void:
 	await phys(10)
 	await _compare("con tutte le chiavi (anche la porta del sacrario aperta)", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "lens", "warden"]), avoid)
 
+	# Bombe: la chiave da sola non apre nulla (nel gioco serve lo scoppio); il modello la considera "muro abbattibile".
+	main.grant_key("bombs", true)
+	check("avere le bombe non abbatte i muri da solo", main.walls_broken.is_empty() and not main._gates["gallery"]["col"].disabled)
+	main.break_wall("gallery", true)
+	main.break_wall("cache", true)
+	main.grant_key("hook", true)
+	main.grant_key("beam", true)
+	await phys(10)
+	await _compare("con i muri abbattuti e la porta di luce aperta", v, json, PackedStringArray(["lantern", "lever", "cog", "sigil", "glyphs", "forge", "ember", "lens", "warden", "bombs", "hook", "beam"]), avoid)
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)
@@ -115,7 +129,7 @@ func _compare(label: String, v: RefCounted, json: String, keys: PackedStringArra
 		if not near:
 			points.append(pt)
 	# Punti mirati: le porte (poche celle: a caso non le colpirebbe quasi mai) e la cima della rampa del sacrario.
-	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5), Rect2(-2.0, -37.5, 8.0, 2.0), Rect2(9.0, -34.5, 8.0, 6.0), Rect2(20.0, -41.0, 6.0, 4.0), Rect2(9.0, 1.0, 3.0, 6.0), Rect2(22.0, 2.0, 6.0, 8.0), Rect2(-21.0, -15.0, 6.0, 8.0), Rect2(-22.0, -28.0, 8.0, 8.0)]:
+	for zone: Rect2 in [Rect2(5.5, -21.0, 5.0, 2.0), Rect2(-0.5, -41.5, 5.0, 3.0), Rect2(5.5, -9.0, 5.0, 2.0), Rect2(-12.0, 1.0, 3.5, 6.0), Rect2(-3.0, 9.5, 6.0, 1.5), Rect2(-2.0, -37.5, 8.0, 2.0), Rect2(9.0, -34.5, 8.0, 6.0), Rect2(20.0, -41.0, 6.0, 4.0), Rect2(9.0, 1.0, 3.0, 6.0), Rect2(22.0, 2.0, 6.0, 8.0), Rect2(-21.0, -15.0, 6.0, 8.0), Rect2(-22.0, -28.0, 8.0, 8.0), Rect2(9.5, -14.0, 2.0, 5.0), Rect2(24.0, -13.0, 4.0, 2.0), Rect2(7.0, 9.5, 3.0, 1.5)]:
 		var zx := zone.position.x + CELL * 0.5
 		while zx < zone.end.x:
 			var zz := zone.position.y + CELL * 0.5

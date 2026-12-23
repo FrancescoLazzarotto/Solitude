@@ -1,0 +1,97 @@
+{
+  "npcs": [
+    {
+      "id": "bussola", "name": "Bussola", "pos": [3.6, 0, 8.0], "yaw": 235, "color": [0.95, 0.72, 0.3], "voice": 1.15, "style": "compass",
+      "dialogs": [
+        { "id": "b_intro", "once": true, "lines": [
+          "Oh! Ti muovi. Gli altri non si muovevano più da un pezzo.",
+          "Io sono Bussola. Indicavo il nord, finché il nord non è stato spostato.",
+          "Se cerchi da dove cominciare: sull'altopiano c'è una lanterna. Al buio, qui, le strade fanno finta di non esserci."
+        ] },
+        { "id": "b_pages5", "once": true, "min_notes": 5, "bonus": { "max_stamina": 20 }, "lines": [
+          "Quelle pagine... le stai raccogliendo tutte? La calligrafia la conosco.",
+          "Chi le ha scritte passava di qui ogni sera, e ogni sera mi chiedeva il nome. Io glielo dicevo volentieri.",
+          "Tieni, era la sua molla di riserva. (Stamina massima +20)"
+        ] },
+        { "id": "b_pages12", "once": true, "min_notes": 12, "bonus": { "max_flasks": 1 }, "lines": [
+          "Dodici pagine. Ormai lo sai anche tu di chi è quella calligrafia, vero?",
+          "Non te l'ho detto subito perché l'ultima volta non l'hai presa bene.",
+          "Sì: l'ultima volta. Prendi questa fiaschetta, l'avevi lasciata a me. (Fiaschette massime +1)"
+        ] },
+        { "id": "b_core", "keys": ["core"], "lines": [
+          "Hai trovato il nucleo e sei tornato lo stesso. Di solito, a questo punto, ricominciavi da capo.",
+          "Forse stavolta la mappa la finiamo."
+        ] },
+        { "id": "b_bombs", "keys": ["bombs"], "not_opened": ["cache"], "lines": [
+          "Bombe! Attento a dove le metti, qui è tutto più vecchio di me.",
+          "A proposito: nel muro a sud, vicino al pilastro, ci sono pietre che non ho mai visto invecchiare."
+        ] },
+        { "id": "b_warden", "keys": ["warden"], "lines": [
+          "Il Custode è caduto? Non era cattivo. Aveva un ordine solo e nessuno che lo sollevasse.",
+          "Credo che in fondo ti aspettasse."
+        ] },
+        { "id": "b_lantern", "keys": ["lantern"], "lines": [
+          "La lanterna! Allora ricominciano a vedersi, i ponti.",
+          "Se trovi pagine strappate, portamele: non so leggere, ma so riconoscere una mano."
+        ] },
+        { "id": "b_default", "lines": [
+          "L'altopiano è a nord. O almeno, dove una volta c'era il nord.",
+          "Un colpo solo a volte non basta: tieni ferma la spada, caricala, e poi lasciala andare."
+        ] }
+      ]
+    },
+    {
+      "id": "eco", "name": "Eco", "pos": [-1.2, 0, -24.4], "yaw": 215, "color": [0.62, 0.52, 0.95], "voice": 0.85, "style": "scribe",
+      "dialogs": [
+        { "id": "e_intro", "once": true, "lines": [
+          "Silenzio, per favore. Sto copiando.",
+          "Mi chiamo Eco. Ogni cosa che esiste qui, l'ho scritta almeno due volte.",
+          "Anche te. Scaffale ovest, terza fila. Non dirò quante copie."
+        ] },
+        { "id": "e_mine2", "once": true, "notes": ["mine2"], "bonus": { "max_hp": 1 }, "lines": [
+          "Hai letto la pagina delle gallerie. Allora posso smettere di fingere.",
+          "Il primo Cartografo non è scomparso: quando la mappa lo perdeva, io lo ricopiavo. Era il mio compito, e ne andavo fiero.",
+          "Ma ogni copia cominciava dal principio, e nessuna arrivava in fondo. Tu sei la prima che è tornata a chiedere.",
+          "Questo era suo. Quindi è tuo. (Salute massima +1)"
+        ] },
+        { "id": "e_core", "keys": ["core"], "lines": [
+          "Il nucleo è acceso. Per la prima volta da quando esisto, non ho niente da copiare.",
+          "È una sensazione strana. Credo si chiami pomeriggio."
+        ] },
+        { "id": "e_warden", "keys": ["warden"], "lines": [
+          "Senti che quiete, senza il Custode. Faceva la guardia alle copie perché nessuna si accorgesse di esserlo.",
+          "Sotto la fucina ci sono gallerie dove lui non poteva entrare. Se qualcosa è rimasto vero, è laggiù."
+        ] },
+        { "id": "e_default", "lines": [
+          "Il Custode si interrompe solo per due ragioni: un colpo davvero pesante, o qualcuno che gli ferma la mano all'ultimo istante.",
+          "L'ho scritto io, il suo manuale. Due volte."
+        ] }
+      ]
+    },
+    {
+      "id": "talpa", "name": "Talpa", "pos": [11.6, 0, -21.8], "yaw": 125, "color": [0.4, 0.75, 0.68], "voice": 0.65, "style": "miner",
+      "dialogs": [
+        { "id": "t_intro", "once": true, "lines": [
+          "Eri tu, il botto? Bel lavoro. Erano anni che aspettavo una porta.",
+          "Talpa. Scavo. Scavavo. Poi il pavimento ha finito di esserci.",
+          "Oltre la voragine c'è un anello: col rampino ci arrivi. Il mio è nel forziere a sud, ma il bruto ci si è affezionato."
+        ] },
+        { "id": "t_beam", "once": true, "keys": ["beam"], "bonus": { "max_bombs": 1 }, "lines": [
+          "La luce è arrivata in fondo! L'ho vista passare sul soffitto.",
+          "Noi giravamo quegli specchi a caso, sperando. Tu li hai letti.",
+          "Prendi, me ne avanzava una. (Bombe massime +1)"
+        ] },
+        { "id": "t_done", "keys": ["beam"], "lines": [
+          "Adesso che si vede qualcosa, quasi quasi ricomincio a scavare. Ma piano. E verso l'alto."
+        ] },
+        { "id": "t_hook", "keys": ["hook"], "lines": [
+          "Dall'altra parte ci sono gli specchi. La luce va dritta finché non trova un buon motivo per girare.",
+          "Uno specchio messo di taglio, invece, la lascia passare. Ci ho messo una vita a capirlo."
+        ] },
+        { "id": "t_default", "lines": [
+          "Il bruto ha la corazza. Una bomba sotto le ruote gliela fa dimenticare."
+        ] }
+      ]
+    }
+  ]
+}

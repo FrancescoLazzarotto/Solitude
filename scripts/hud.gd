@@ -4,7 +4,8 @@ extends CanvasLayer
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
-const HEART_SIZE := 22.0
+const HudIcon := preload("res://scripts/hud_icon.gd")
+const HEART_SIZE := 24.0
 const STAMINA_PER_POINT := 2.2   ## pixel per punto di stamina massima
 
 var _hearts: HBoxContainer
@@ -20,6 +21,9 @@ var _zone_tween: Tween
 var _max_hearts := 0
 var _flasks: HBoxContainer
 var _max_flasks := 0
+var _tool: HBoxContainer
+var _tool_icon: Control
+var _tool_text: Label
 var _help: Label
 var _help_sig := ""
 var _boss_root: Control
@@ -51,6 +55,21 @@ func _ready() -> void:
 	_flasks.position = Vector2(16.0, 64.0)
 	_flasks.add_theme_constant_override("separation", 5)
 	add_child(_flasks)
+
+	_tool = HBoxContainer.new()
+	_tool.position = Vector2(16.0, 94.0)
+	_tool.add_theme_constant_override("separation", 7)
+	_tool.visible = false
+	add_child(_tool)
+	_tool_icon = Control.new()
+	_tool_icon.set_script(HudIcon)
+	_tool_icon.custom_minimum_size = Vector2(24, 24)
+	_tool.add_child(_tool_icon)
+	_tool_text = Label.new()
+	_tool_text.add_theme_font_size_override("font_size", 16)
+	_tool_text.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_tool_text.add_theme_constant_override("outline_size", 6)
+	_tool.add_child(_tool_text)
 
 	var help := Label.new()
 	_help = help
@@ -85,6 +104,12 @@ func _ready() -> void:
 	_toast.add_theme_font_size_override("font_size", 22)
 	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_toast.add_theme_constant_override("outline_size", 8)
+	# Un velo scuro dietro al testo: leggibile anche sui pavimenti chiari.
+	var veil := StyleBoxFlat.new()
+	veil.bg_color = Color(0.03, 0.04, 0.08, 0.62)
+	veil.set_corner_radius_all(10)
+	veil.set_content_margin_all(12.0)
+	_toast.add_theme_stylebox_override("normal", veil)
 	_toast.modulate.a = 0.0
 	add_child(_toast)
 
@@ -150,30 +175,43 @@ func set_hp(current: int, maximum: int) -> void:
 	if maximum != _max_hearts:
 		_max_hearts = maximum
 		for c in _hearts.get_children():
+			c.get_parent().remove_child(c)   # subito: altrimenti per un frame le icone vecchie contano ancora e sfalsano i colori
 			c.queue_free()
 		for i in range(maximum):
-			var r := ColorRect.new()
+			var r := Control.new()
+			r.set_script(HudIcon)
 			r.custom_minimum_size = Vector2(HEART_SIZE, HEART_SIZE)
 			_hearts.add_child(r)
 	for i in range(_hearts.get_child_count()):
-		var heart := _hearts.get_child(i) as ColorRect
-		if heart != null:
-			heart.color = Color(0.9, 0.25, 0.3) if i < current else Color(0.25, 0.1, 0.12, 0.8)
+		_hearts.get_child(i).color = Color(0.9, 0.25, 0.3) if i < current else Color(0.25, 0.1, 0.12, 0.8)
 
 
 func set_flasks(current: int, maximum: int) -> void:
 	if maximum != _max_flasks:
 		_max_flasks = maximum
 		for c in _flasks.get_children():
+			c.get_parent().remove_child(c)   # subito: altrimenti per un frame le icone vecchie contano ancora e sfalsano i colori
 			c.queue_free()
 		for i in range(maximum):
-			var r := ColorRect.new()
-			r.custom_minimum_size = Vector2(12, 16)
+			var r := Control.new()
+			r.set_script(HudIcon)
+			r.kind = "flask"
+			r.custom_minimum_size = Vector2(17, 22)
 			_flasks.add_child(r)
 	for i in range(_flasks.get_child_count()):
-		var f := _flasks.get_child(i) as ColorRect
-		if f != null:
-			f.color = Color(0.35, 0.9, 0.75) if i < current else Color(0.1, 0.25, 0.22, 0.8)
+		_flasks.get_child(i).color = Color(0.35, 0.9, 0.75) if i < current else Color(0.1, 0.25, 0.22, 0.8)
+
+
+## Strumento in mano ("" = nessuno). Le bombe mostrano quante ne restano.
+func set_tool(id: String, count: int) -> void:
+	_tool.visible = id != ""
+	if id == "":
+		return
+	_tool_icon.kind = "bomb" if id == "bombs" else "hook"
+	_tool_icon.color = Color(1.0, 0.55, 0.25) if id == "bombs" else Color(0.5, 1.0, 0.75)
+	_tool_icon.modulate.a = 0.4 if id == "bombs" and count <= 0 else 1.0
+	_tool_icon.queue_redraw()
+	_tool_text.text = "×%d" % count if id == "bombs" else "Rampino"
 
 
 func set_stamina(current: float, maximum: float) -> void:
@@ -188,8 +226,8 @@ static func help_text() -> String:
 	var l := func(a: String, fallback: String) -> String:
 		var s := Bindings.current_label(a)
 		return s if s != "" else fallback
-	return "WASD muovi  ·  %s / click attacca  ·  %s rotola  ·  %s cura  ·  %s interagisci  ·  %s taccuino  ·  %s mappa  ·  Esc pausa" % [
-		l.call("attack", "J"), l.call("roll", "Spazio"), l.call("heal", "Q"), l.call("interact", "E"), l.call("toggle_notebook", "Tab"), l.call("toggle_map", "M")]
+	return "WASD muovi  ·  %s / click attacca  ·  %s rotola  ·  %s para  ·  %s cura  ·  %s strumento  ·  %s interagisci  ·  %s taccuino  ·  %s mappa  ·  Esc pausa" % [
+		l.call("attack", "J"), l.call("roll", "Spazio"), l.call("parry", "K"), l.call("heal", "Q"), l.call("tool", "F"), l.call("interact", "E"), l.call("toggle_notebook", "Tab"), l.call("toggle_map", "M")]
 
 
 func _process(_delta: float) -> void:
@@ -242,6 +280,7 @@ func show_zone(title: String) -> void:
 func toast(text: String, duration := 4.0) -> void:
 	_toast_until_ms = Time.get_ticks_msec() + int((duration + 0.8) * 1000.0)
 	_toast.text = text
+	_toast.offset_bottom = _toast.offset_top   # l'altezza la decide il testo
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
 	_toast.modulate.a = 1.0

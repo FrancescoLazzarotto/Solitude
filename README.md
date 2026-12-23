@@ -10,10 +10,13 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 
 ## Il gioco in breve
 - **Quattro zone sul percorso principale** (cortile, altopiano e corridoio, archivio con il Custode, fonderia) piu'
-  quattro zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio) e un finale. Progressione a chiavi: lanterna, leva,
+  cinque zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio, le Gallerie) e un finale. Progressione a chiavi: lanterna, leva,
   ingranaggio, brace, Custode... dimostrata dal validatore Rust (6 fasi).
 - **Cinque tipi di nemico** (guardiano, bruto, sentinella, scattante, Custode) con telegrafo e punti deboli.
-- **Enigma dei tre segni** (alla maniera della stele), pagine di lore da raccogliere, upgrade di cuori,
+- **Combattimento**: fendente, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili), rotolo.
+- **Strumenti**: bombe (muri crepati, nemici corazzati) e rampino (anelli oltre il vuoto, trascina i nemici leggeri).
+- **Personaggi**: Bussola, Eco e Talpa parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
+- **Enigma del raggio**: quattro specchi da orientare. **Enigma dei tre segni** (alla maniera della stele), pagine di lore da raccogliere, upgrade di cuori,
   stamina e fiaschette.
 - Luce, nebbia e pulviscolo cambiano da stanza a stanza.
 
@@ -26,7 +29,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 ```powershell
 .\tools\build.ps1                    # compila l'estensione nativa (profilo "fast") e copia la DLL in bin/
 .\tools\build.ps1 -Profile release   # con LTO
-.\tools\test.ps1                     # cargo test + 22 suite headless di Godot + controllo salvataggi (~3 min)
+.\tools\test.ps1                     # cargo test + 25 suite headless di Godot + controllo salvataggi (~3 min)
 .\tools\test.ps1 -SkipNative         # solo Godot (se il Rust non e' cambiato)
 .\tools\bench.ps1                    # benchmark (mediana su 3 giri)
 .\tools\export.ps1                   # esporta la versione Windows in build\ (servono i template di Godot)
@@ -39,6 +42,7 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 | Cartella | Contenuto |
 |---|---|
 | `scripts/` | GDScript del gioco (robot, nemici, livello, HUD, taccuino, mappa, pausa/opzioni, touch) |
+| `shaders/` | Pietra, foglie, fiamme, scia della spada (con `scripts/mesh_kit.gd` e `level_art.gd`: grafica tutta procedurale) |
 | `levels/slice.json` | Il livello **come dati**: solidi, rampe, santuari, forzieri, porte, leve, ponti, enigma, nemici, zone di luce |
 | `native/carto_core` | Logica nativa pura Rust (audio procedurale, validatore del livello), testabile con `cargo test` |
 | `native/carto_gd` | Involucro GDExtension che espone `carto_core` a Godot |
@@ -48,8 +52,8 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 | `docs/GUIDA.md` | Percorso di prova con le posizioni di santuari, forzieri, porte, pagine e nemici (si rigenera con `python tools/make_guide.py`) |
 
 ## Controlli
-WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - Q: fiaschetta di cura - E: interagisci -
-Tab: taccuino - M: mappa - Esc: pausa e opzioni (volumi, scuotimento camera, comandi, schermo intero, vignettatura, difficolta': Facile / Normale / Difficile). Gamepad mappato (A, X, B, RB, Y, Back, Start; non ancora
+WASD / frecce: muovi - J o click: attacca - Spazio/Shift: rotola - K o tasto destro: para - F: strumento - R: cambia strumento - Q: fiaschetta di cura - E: interagisci -
+Tab: taccuino - M: mappa - Esc: pausa e opzioni (volumi, scuotimento camera, comandi, schermo intero, vignettatura, qualita' grafica, difficolta': Facile / Normale / Difficile). Gamepad mappato (A, X, B, LB para, RB cura, RT strumento, croce destra cambia, Y, Back, Start; non ancora
 provato con un pad vero). Su mobile (o con `-- --carto-touch`) compaiono lo stick virtuale e i pulsanti a schermo.
 
 Il gioco salva da solo (santuari, forzieri, chiavi, pagine, mappa) in `user://save.json`; le opzioni stanno in

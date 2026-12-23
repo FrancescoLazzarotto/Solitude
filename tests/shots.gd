@@ -39,11 +39,22 @@ func _initialize() -> void:
 		["22_serra_pedana", Vector3(22.0, 0.05, 6.0), ["ember"]],
 		["23_cancello_osservatorio", Vector3(-18.0, 0.05, -5.0), ["sigil"]],
 		["24_osservatorio_ingresso", Vector3(-18.0, 0.05, -16.5), ["sigil", "lens"]],
+		["26_muro_crepato", Vector3(8.4, 0.05, -11.7), ["lever"]],
+		["27_gallerie_ingresso", Vector3(12.5, 0.05, -11.5), ["bombs"]],
+		["28_voragine", Vector3(15.3, 0.05, -18.0), ["hook"]],
+		["29_specchi", Vector3(25.0, 0.05, -17.5), []],
+		["30_vena", Vector3(26.0, 0.05, -9.5), ["beam"]],
+		["31_bussola", Vector3(2.6, 0.05, 8.6), []],
+		["32_scorta", Vector3(8.4, 0.05, 9.2), []],
+		["33_eco", Vector3(-0.2, 0.05, -23.6), []],
+		["34_talpa", Vector3(12.4, 0.05, -20.8), []],
 		["25_osservatorio_pedana", Vector3(-18.0, 0.05, -19.5), ["sigil", "lens"]],
 	]
 	for s: Array in spots:
 		for k: String in s[2]:
 			main.grant_key(k, true)
+		if s[0].begins_with("27"):
+			main.break_wall("gallery", true)
 		p.teleport_to(s[1])
 		main._snap_camera()
 		for e in main.enemies:   # con la fisica spenta il culling per distanza non si aggiorna da solo

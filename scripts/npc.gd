@@ -1,0 +1,119 @@
+extends Node3D
+## Un personaggio con cui parlare: modello procedurale (tre stili), respiro, sguardo che segue il robot vicino.
+## I dialoghi stanno in levels/story.json: vale il primo della lista le cui condizioni sono vere (`pick`).
+
+const MeshKit := preload("res://scripts/mesh_kit.gd")
+const LevelArt := preload("res://scripts/level_art.gd")
+const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92}
+
+var data: Dictionary
+var target: Node3D
+
+var _head: Node3D
+var _t := 0.0
+var _yaw := 0.0
+
+
+## Sceglie il dialogo. `ctx`: {keys, notes, opened, flags} (liste di stringhe).
+static func pick(dialogs: Array, ctx: Dictionary) -> Dictionary:
+	for d: Dictionary in dialogs:
+		if bool(d.get("once", false)) and str(d["id"]) in ctx["flags"]:
+			continue
+		if (ctx["notes"] as Array).size() < int(d.get("min_notes", 0)):
+			continue
+		if _count_in(d.get("keys", []), ctx["keys"]) == (d.get("keys", []) as Array).size() \
+				and _count_in(d.get("notes", []), ctx["notes"]) == (d.get("notes", []) as Array).size() \
+				and _count_in(d.get("not_opened", []), ctx["opened"]) == 0:
+			return d
+	return {}
+
+
+static func _count_in(wanted: Array, have: Array) -> int:
+	var n := 0
+	for x: Variant in wanted:
+		if str(x) in have:
+			n += 1
+	return n
+
+
+func _ready() -> void:
+	_yaw = deg_to_rad(float(data["yaw"]))
+	var c: Array = data["color"]
+	var mat := LevelArt.painted(Color(float(c[0]), float(c[1]), float(c[2])))
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(0.7, 1.0, 0.95)
+	glow.emission_enabled = true
+	glow.emission = Color(0.6, 1.0, 0.9)
+	glow.emission_energy_multiplier = 1.8
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.42
+	shape.height = 1.3
+	cs.shape = shape
+	cs.position.y = 0.65
+	body.add_child(cs)
+	add_child(body)
+	_head = Node3D.new()
+	_head.rotation.y = _yaw
+	add_child(_head)
+	var b := MeshKit.new()   # corpo
+	var h := MeshKit.new()   # testa
+	var e := MeshKit.new()   # occhi e luci
+	var dark := Color(0.4, 0.4, 0.45)
+	match str(data.get("style", "")):
+		"compass":   # una bussola su un treppiede: quadrante inclinato e ago
+			var tilt := Basis(Vector3.RIGHT, -0.75)
+			for i in range(3):
+				var r := Basis(Vector3.UP, TAU * i / 3.0)
+				b.frustum(0.06, 0.05, 0.62, 5, r * Vector3(0.34, 0, 0), dark, r * Basis(Vector3.BACK, 0.45))
+			b.frustum(0.2, 0.26, 0.3, 8, Vector3(0, 0.5, 0))
+			h.frustum(0.42, 0.46, 0.14, 12, Vector3(0, 0.02, 0.06), Color.WHITE, tilt)
+			h.frustum(0.36, 0.36, 0.03, 12, Vector3(0, 0.13, -0.04), Color(0.55, 0.6, 0.8), tilt)
+			e.box(Vector3(0.07, 0.05, 0.5), 0.02, Vector3(0, 0.2, -0.08), Color.WHITE, tilt)
+			for sx: float in [-0.16, 0.16]:
+				e.frustum(0.05, 0.05, 0.04, 8, Vector3(sx, 0.13, -0.2), Color.WHITE, tilt)
+		"scribe":   # uno scriba: tonaca a campana, cappuccio, libro aperto
+			b.frustum(0.46, 0.22, 0.95, 8)
+			b.frustum(0.24, 0.3, 0.1, 8, Vector3(0, 0.88, 0), dark)
+			h.frustum(0.24, 0.27, 0.2, 7, Vector3(0, 0.12, 0), Color(1.1, 1.1, 1.1))
+			h.frustum(0.3, 0.04, 0.42, 7, Vector3(0, 0.28, 0.04), dark, Basis(Vector3.RIGHT, 0.25))
+			h.box(Vector3(0.5, 0.05, 0.34), 0.02, Vector3(0, -0.22, -0.42), Color(1.5, 1.6, 1.0), Basis(Vector3.RIGHT, 0.5))
+			for sx: float in [-0.09, 0.09]:
+				e.box(Vector3(0.08, 0.08, 0.06), 0.02, Vector3(sx, 0.21, -0.24))
+		_:   # il minatore: tozzo, casco con lampada, grosse zampe da scavo
+			var forward := Basis(Vector3.RIGHT, -PI * 0.5)
+			b.box(Vector3(0.72, 0.62, 0.6), 0.16, Vector3(0, 0.42, 0))
+			for sx: float in [-1.0, 1.0]:
+				b.frustum(0.2, 0.08, 0.34, 5, Vector3(0.46 * sx, 0.36, -0.12), dark, Basis(Vector3.RIGHT, -2.2))
+				b.box(Vector3(0.22, 0.12, 0.32), 0.04, Vector3(0.2 * sx, 0.06, -0.04), dark)
+			h.box(Vector3(0.46, 0.34, 0.42), 0.12)
+			h.frustum(0.32, 0.18, 0.16, 8, Vector3(0, 0.14, 0), Color(2.3, 1.2, 0.35))
+			h.frustum(0.09, 0.03, 0.22, 6, Vector3(0, -0.06, -0.18), Color(1.3, 1.1, 1.1), forward)
+			e.frustum(0.08, 0.06, 0.06, 8, Vector3(0, 0.22, -0.24), Color.WHITE, forward)
+			for sx: float in [-0.13, 0.13]:
+				e.box(Vector3(0.07, 0.07, 0.05), 0.02, Vector3(sx, 0.05, -0.21))
+	_mesh(self, b.mesh(), mat).rotation.y = _yaw
+	_mesh(_head, h.mesh(), mat)
+	_mesh(_head, e.mesh(), glow)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_head.position.y = float(HEAD_Y.get(str(data.get("style", "")), 0.92)) + sin(_t * 1.8 + _yaw) * 0.025
+	var want := _yaw + sin(_t * 0.6) * 0.25
+	if target != null:
+		var d := target.global_position - global_position
+		d.y = 0.0
+		if d.length() < 5.0 and d.length() > 0.1:
+			want = atan2(-d.x, -d.z)
+	_head.rotation.y = lerp_angle(_head.rotation.y, want, 1.0 - exp(-5.0 * delta))
+
+
+func _mesh(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.visibility_range_end = 30.0
+	parent.add_child(mi)
+	return mi

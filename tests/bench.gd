@@ -26,6 +26,9 @@ var _phase := "avvio"
 func _initialize() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--quality="):
+			load("res://scripts/settings.gd").set_value("quality", a.substr(10))
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	_run()

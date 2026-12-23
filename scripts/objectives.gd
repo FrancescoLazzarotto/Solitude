@@ -22,6 +22,12 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 		return "La stele del cortile mostra tre segni. Da qualche parte stanno le placche."
 	if not keys.has("lens"):
 		return "A est del cortile, oltre una porta di brace, cresce un giardino."
+	if not keys.has("bombs"):
+		return "Nella Fucina, vicino al santuario, è rimasto qualcosa di rumoroso."
+	if not keys.has("hook"):
+		return "Nel corridoio oltre l'altopiano un muro è crepato. Dietro si sente un'eco."
+	if not keys.has("beam"):
+		return "Nelle Gallerie, oltre la voragine, un cristallo spento aspetta la luce."
 	var missing_c := chests.y - chests.x
 	var missing_n := notes.y - notes.x
 	if missing_c > 0 or missing_n > 0:

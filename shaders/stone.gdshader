@@ -1,0 +1,89 @@
+shader_type spatial;
+// Pietra procedurale in coordinate mondo: lastre irregolari sui piani, mattoni sfalsati sui muri, sporco e muschio.
+// COLOR (dai dati della zona): rgb = colore della patina, a = quanta. UV/UV2: posizione e misura della faccia in
+// metri, per consumare gli spigoli (UV2 = 0: faccia senza spigoli, come il pavimento).
+
+uniform vec3 tint : source_color = vec3(0.6);
+uniform vec3 hero = vec3(0.0, -1000.0, 0.0);   // il robot: cio' che lo copre alla camera si apre in un retino
+
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+
+varying vec3 wpos;
+varying vec3 wnrm;
+
+float hash(vec2 p) {
+	p = fract(p * vec2(0.1231, 0.4567));
+	p += dot(p, p + 19.19);
+	return fract(p.x * p.y * 95.43);
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+// Soglia ordinata 4x4 (Bayer): trasparenza "a retino", senza ordinamento ne' fusione.
+float bayer(vec2 px) {
+	ivec2 q = ivec2(px) & ivec2(3);
+	int m = ((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1);
+	return (float(m) + 0.5) / 16.0;
+}
+
+void fragment() {
+	if (!IN_SHADOW_PASS && hero.y > -100.0 && wpos.y > hero.y + 0.8) {
+		vec3 hv = (VIEW_MATRIX * vec4(hero + vec3(0.0, 0.6, 0.0), 1.0)).xyz;
+		if (VERTEX.z > hv.z + 0.7) {
+			float apart = length(VERTEX.xy / VERTEX.z - hv.xy / hv.z) * -hv.z;   // distanza a schermo, in metri attorno al robot
+			if (smoothstep(1.0, 2.3, apart) < bayer(FRAGCOORD.xy) - 0.1) {
+				discard;
+			}
+		}
+	}
+	vec3 an = abs(wnrm);
+	bool is_floor = an.y > 0.6;
+	vec2 p;
+	vec2 size;
+	vec2 cell;
+	if (is_floor) {
+		p = wpos.xz;
+		// Ogni riquadro di 2 m e' una lastra intera, due mezze o quattro quarti.
+		float h = hash(floor(p * 0.5) + 41.0);
+		size = h < 0.3 ? vec2(2.0) : (h < 0.55 ? vec2(1.0, 2.0) : (h < 0.8 ? vec2(2.0, 1.0) : vec2(1.0)));
+		cell = p / size;
+	} else {
+		p = vec2(an.x > an.z ? wpos.z : wpos.x, wpos.y);
+		size = vec2(1.1, 0.5);
+		cell = p / size;
+		cell.x += 0.5 * mod(floor(cell.y), 2.0);
+	}
+	vec2 f = fract(cell) * size;
+	float d = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
+	vec2 fwv = fwidth(p);
+	float fw = max(fwv.x, fwv.y);
+	float grout = 1.0 - smoothstep(0.018, 0.03 + fw * 1.5, d);
+	float bevel = 1.0 - smoothstep(0.03, 0.16, d);
+	float slab = hash(floor(cell) * size + 0.37);
+	float n = texture(noise_tex, p * 0.034).r * 0.6 + texture(noise_tex, p * 0.143 + 0.37).r * 0.4;
+
+	vec3 col = tint * mix(0.86, 1.08, slab) * (0.88 + 0.22 * n);
+	col *= 1.0 - 0.14 * bevel;
+	col = mix(col, col * 0.5, grout);
+
+	// Patina della zona: parte dalle fughe e dal piede dei muri.
+	float low = is_floor ? 0.0 : 0.22 * (1.0 - smoothstep(0.0, 1.8, wpos.y));
+	float patina = COLOR.a * smoothstep(0.5, 0.78, n + grout * 0.16 + bevel * 0.08 + low);
+	col = mix(col, COLOR.rgb * COLOR.rgb * (0.7 + 0.6 * n), patina * 0.75);
+
+	if (!is_floor) {
+		col *= mix(0.62, 1.0, smoothstep(-0.05, 0.8, wpos.y) + step(wpos.y, -0.05));   // ombra di contatto alla base
+		col *= mix(0.08, 1.0, smoothstep(-4.5, -0.1, wpos.y));                          // il vuoto inghiotte la luce
+	}
+	if (UV2.x > 0.0) {
+		vec2 e = min(UV, UV2 - UV);
+		float worn = 1.0 - smoothstep(0.015, 0.05 + fw, min(e.x, e.y) + 0.05 * n - 0.02);
+		col = mix(col, tint * 1.5, worn * 0.55);
+	}
+	ALBEDO = col;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.25;
+}

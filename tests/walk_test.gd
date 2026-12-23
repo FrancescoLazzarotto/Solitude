@@ -227,6 +227,10 @@ func _initialize() -> void:
 		avoid.append(Vector2((pl["it"] as Node3D).global_position.x, (pl["it"] as Node3D).global_position.z))
 	for lv: Dictionary in main._levers.values():
 		avoid.append(Vector2((lv["it"] as Node3D).global_position.x, (lv["it"] as Node3D).global_position.z))
+	for n: Dictionary in main._npcs.values():
+		avoid.append(Vector2((n["node"] as Node3D).global_position.x, (n["node"] as Node3D).global_position.z))
+	for m: Node3D in main._mirror_its:
+		avoid.append(Vector2(m.global_position.x, m.global_position.z))
 	var stone_pos: Array = JSON.parse_string(json)["props"]["stone"]["pos"]
 	avoid.append(Vector2(float(stone_pos[0]), float(stone_pos[2])))
 
@@ -328,6 +332,44 @@ func _initialize() -> void:
 		check("e' sulla pedana (0.4 m)", p.global_position.y > 0.3, str(p.global_position.y))
 		star.interact()
 		check("prende la stella", main.chests_opened.has("star"))
+
+	print("=== LE GALLERIE ===")
+	if await walk_to("dalla stella alle bombe (prima stanza della fonderia)", main.chest_its["bombs"].global_position):
+		main.chest_its["bombs"].interact()
+		check("prende le bombe", main.keys.has("bombs") and p.current_tool() == "bombs")
+	if await walk_to("dalla fonderia al muro crepato del corridoio", Vector3(8.6, 0.0, -11.7), 0.9):
+		p.facing = Vector3(1, 0, 0)
+		main.throw_bomb()
+		for i in range(100):
+			await physics_frame
+		check("una bomba vera abbatte il muro", main.walls_broken.has("gallery"), str(p.global_position))
+	if await walk_to("dal corridoio al rampino", main.chest_its["hook"].global_position):
+		main.chest_its["hook"].interact()
+		check("prende il rampino", p.current_tool() == "hook")
+	if await walk_to("dal rampino al bordo della voragine", Vector3(15.4, 0.0, -18.0), 0.8):
+		p.facing = Vector3(1, 0, 0)
+		main.fire_hook()
+		for i in range(60):
+			await physics_frame
+		check("vola oltre la voragine", p.global_position.x > 21.0 and p.global_position.y > -0.2, str(p.global_position))
+	for i in range(4):
+		if await walk_to("allo specchio %d" % (i + 1), main._mirror_its[i].global_position, 1.3):
+			while main.beam.states[i] != int(main._props["beam"]["mirrors"][i]["solution"]) and not main.beam.is_solved:
+				main._mirror_its[i].interact()
+	check("la luce arriva: la porta si apre", main.keys.has("beam"))
+	for i in range(130):
+		await physics_frame
+	if await walk_to("dagli specchi alla vena di luce", main.chest_its["vein"].global_position):
+		main.chest_its["vein"].interact()
+		check("prende la vena", main.chests_opened.has("vein"))
+	if await walk_to("ritorno al bordo", Vector3(21.6, 0.0, -17.8), 0.8):
+		p.facing = Vector3(-1, 0, 0)
+		main.fire_hook()
+		for i in range(60):
+			await physics_frame
+		check("e torna indietro", p.global_position.x < 16.0, str(p.global_position))
+	if await walk_to("dalle gallerie al santuario del cortile", home["pos"], 1.8):
+		pass
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

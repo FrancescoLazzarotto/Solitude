@@ -12,6 +12,8 @@ var stats: Dictionary = {}
 ## 0..1: l'ampiezza dello scuotimento e' trauma^2.
 var trauma := 0.0
 
+## Mesh costruite una volta sola e condivise (es. i corpi dei nemici, uguali per tipo).
+var _mesh_cache := {}
 var _pool: Array[CPUParticles3D] = []
 var _idx := 0
 var _time := 0.0
@@ -64,6 +66,32 @@ func burst(pos: Vector3, color: Color, amount := 14, speed := 1.0) -> void:
 	p.emitting = true
 
 
+## Lampo di un'esplosione: una sfera di luce che si allarga e svanisce.
+func flash(pos: Vector3, radius: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = cached_mesh("flash", func() -> Mesh:
+		var m := SphereMesh.new()
+		m.radius = 1.0
+		m.height = 2.0
+		m.radial_segments = 20
+		m.rings = 10
+		return m)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.7, 0.35, 0.85)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = pos
+	mi.scale = Vector3.ONE * radius * 0.3
+	var tw := create_tween().set_parallel()
+	tw.tween_property(mi, "scale", Vector3.ONE * radius, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.3)
+	tw.chain().tween_callback(mi.queue_free)
+
+
 ## Aggiunge "trauma" (0..1) allo scuotimento della camera.
 func add_trauma(amount: float) -> void:
 	trauma = minf(1.0, trauma + amount)
@@ -80,3 +108,9 @@ func shake_offset() -> Vector3:
 		return Vector3.ZERO
 	var a := trauma * trauma * SHAKE_AMPLITUDE * float(Settings.get_value("shake"))   # opzione: 0 = camera ferma (accessibilita')
 	return Vector3(sin(_time * 53.0), sin(_time * 71.0 + 1.3), sin(_time * 47.0 + 2.1)) * a
+
+
+func cached_mesh(key: String, make: Callable) -> Mesh:
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = make.call()
+	return _mesh_cache[key]

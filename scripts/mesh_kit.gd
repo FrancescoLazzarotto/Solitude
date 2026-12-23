@@ -1,0 +1,135 @@
+extends RefCounted
+## Piccolo costruttore di mesh procedurali "low poly": scatole smussate, tronchi di cono, sfere, ciuffi d'erba.
+## Tutto finisce in UNA mesh con i colori nei vertici (una draw call per oggetto, qualunque sia il dettaglio).
+## Il colore dei vertici moltiplica quello del materiale (vertex_color_use_as_albedo).
+
+var _st := SurfaceTool.new()
+
+
+func _init() -> void:
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+
+func mesh() -> ArrayMesh:
+	return _st.commit()
+
+
+## Poligono convesso piano, orientato verso l'esterno rispetto a `center` (coordinate locali, prima di `xf`).
+func poly(pts: PackedVector3Array, center: Vector3, xf: Transform3D, col: Color) -> void:
+	var n := (pts[1] - pts[0]).cross(pts[2] - pts[0])
+	if n.length_squared() < 1e-12:
+		return
+	n = n.normalized()
+	if n.dot(pts[0] - center) < 0.0:
+		n = -n
+		pts.reverse()
+	var wn := (xf.basis * n).normalized()
+	for i in range(1, pts.size() - 1):
+		# In Godot la faccia frontale e' in senso orario: ordine rovesciato rispetto alla normale.
+		for p: Vector3 in [pts[0], pts[i + 1], pts[i]]:
+			_st.set_normal(wn)
+			_st.set_color(col)
+			_st.add_vertex(xf * p)
+
+
+## Scatola con gli spigoli smussati di `c` metri (gli spigoli prendono luce: e' cio' che toglie l'aspetto "cubo").
+func box(size: Vector3, c: float, pos := Vector3.ZERO, col := Color.WHITE, basis := Basis.IDENTITY) -> void:
+	var xf := Transform3D(basis, pos)
+	var h := size * 0.5
+	c = clampf(c, 0.0, minf(h.x, minf(h.y, h.z)) * 0.95)
+	var i := h - Vector3(c, c, c)
+	for a in range(3):
+		var b := (a + 1) % 3
+		var d := (a + 2) % 3
+		for sa: float in [-1.0, 1.0]:
+			var face := PackedVector3Array()
+			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := Vector3.ZERO
+				p[a] = sa * h[a]
+				p[b] = s.x * i[b]
+				p[d] = s.y * i[d]
+				face.append(p)
+			poly(face, Vector3.ZERO, xf, col)
+			if c <= 0.0:
+				continue
+			for sb: float in [-1.0, 1.0]:   # smusso tra la faccia a e la faccia b, lungo d
+				var p0 := Vector3.ZERO
+				p0[a] = sa * h[a]
+				p0[b] = sb * i[b]
+				var p1 := Vector3.ZERO
+				p1[a] = sa * i[a]
+				p1[b] = sb * h[b]
+				var lo := Vector3.ZERO
+				lo[d] = -i[d]
+				poly(PackedVector3Array([p0 + lo, p1 + lo, p1 - lo, p0 - lo]), Vector3.ZERO, xf, col)
+	if c > 0.0:
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					poly(PackedVector3Array([
+						Vector3(sx * h.x, sy * i.y, sz * i.z), Vector3(sx * i.x, sy * h.y, sz * i.z), Vector3(sx * i.x, sy * i.y, sz * h.z)
+					]), Vector3.ZERO, xf, col)
+
+
+## Tronco di cono (o cono, con r1 = 0) con `sides` lati, asse Y locale, da y=0 a y=height.
+func frustum(r0: float, r1: float, height: float, sides: int, pos := Vector3.ZERO, col := Color.WHITE, basis := Basis.IDENTITY) -> void:
+	var xf := Transform3D(basis, pos)
+	var mid := Vector3(0, height * 0.5, 0)
+	var bottom := PackedVector3Array()
+	var top := PackedVector3Array()
+	for i in range(sides):
+		var a := TAU * (float(i) + 0.5) / float(sides)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		bottom.append(d * r0)
+		top.append(d * r1 + Vector3(0, height, 0))
+	for i in range(sides):
+		var j := (i + 1) % sides
+		if r1 <= 0.0001:
+			poly(PackedVector3Array([bottom[i], bottom[j], top[i]]), mid, xf, col)
+		elif r0 <= 0.0001:
+			poly(PackedVector3Array([bottom[i], top[j], top[i]]), mid, xf, col)
+		else:
+			poly(PackedVector3Array([bottom[i], bottom[j], top[j], top[i]]), mid, xf, col)
+	if r0 > 0.0001:
+		poly(bottom, mid, xf, col)
+	if r1 > 0.0001:
+		poly(top, mid, xf, col)
+
+
+## Scheggia di cristallo: prisma esagonale che si allarga appena e finisce a punta.
+func shard(r: float, height: float, pos := Vector3.ZERO, col := Color.WHITE, basis := Basis.IDENTITY) -> void:
+	var body := height * 0.7
+	frustum(r * 0.8, r, body, 6, pos, col, basis)
+	frustum(r, 0.0, height - body, 6, pos + basis * Vector3(0, body, 0), col, basis)
+
+
+## Ciuffo di foglie: lame piegate verso l'esterno. Colore del vertice: r = altezza (0 base, 1 punta), per vento e sfumatura.
+func tuft(blades: int, height: float, spread: float, width: float, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i in range(blades):
+		var a := TAU * float(i) / float(blades) + rng.randf_range(-0.25, 0.25)
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var side := Vector3(-out.z, 0.0, out.x)
+		var h := height * rng.randf_range(0.65, 1.1)
+		var s := spread * rng.randf_range(0.5, 1.15)
+		var base := out * 0.05
+		var mid := out * s * 0.45 + Vector3(0, h * 0.65, 0)
+		var tip := out * s + Vector3(0, h, 0)
+		var w := width * rng.randf_range(0.8, 1.2)
+		var quad := [base - side * w * 0.35, base + side * w * 0.35, mid + side * w * 0.5, mid - side * w * 0.5]
+		var ks := [0.0, 0.0, 0.65, 0.65]
+		# La normale punta in su (e un poco in fuori): la luce resta morbida, senza lame nere.
+		var n := (Vector3.UP + out * 0.5).normalized()
+		for t: Array in [[0, 1, 2], [0, 2, 3]]:
+			for k: int in t:
+				_leaf_vertex(quad[k], ks[k], n)
+		_leaf_vertex(quad[3], 0.65, n)
+		_leaf_vertex(quad[2], 0.65, n)
+		_leaf_vertex(tip, 1.0, n)
+
+
+func _leaf_vertex(p: Vector3, k: float, n: Vector3) -> void:
+	_st.set_normal(n)
+	_st.set_color(Color(k, k, k))
+	_st.add_vertex(p)

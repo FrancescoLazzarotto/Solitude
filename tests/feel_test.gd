@@ -127,7 +127,7 @@ func _initialize() -> void:
 	check("l'HUD mostra una fiaschetta per ogni scorta", hud._flasks.get_child_count() == 3)
 	var lit := 0
 	for c in hud._flasks.get_children():
-		if (c as ColorRect).color.a > 0.9:
+		if c.color.a > 0.9:
 			lit += 1
 	check("e tutte e tre sono 'piene'", lit == 3, str(lit))
 

@@ -31,7 +31,7 @@ func _initialize() -> void:
 	check("tutti i tipi sono noti", bad_kind == 0)
 	if ClassDB.class_exists("CartoLevel"):
 		var v: RefCounted = ClassDB.instantiate("CartoLevel")
-		var all_keys := PackedStringArray(["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core"])
+		var all_keys := PackedStringArray(["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam"])
 		var hs: PackedFloat32Array = v.heights(json, all_keys, pts)
 		for i in range(items.size()):
 			var y := float(items[i]["pos"][1])

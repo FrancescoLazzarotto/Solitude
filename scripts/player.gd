@@ -5,10 +5,12 @@ signal died
 signal fell
 signal stats_changed
 signal hit_landed
+signal tool_requested(tool: String)   ## il robot usa lo strumento in mano (bombe o rampino): ci pensa Main
 
-enum State { MOVE, ATTACK, ROLL, HURT, DEAD, DRINK }
+enum State { MOVE, ATTACK, ROLL, HURT, DEAD, DRINK, CHARGE, PARRY, GRAPPLE }
 
 const Settings := preload("res://scripts/settings.gd")
+const SlashShader := preload("res://shaders/slash.gdshader")
 
 # ---------------------------------------------------------------------------
 # VALORI DI "FEELING": cambiali per modificare la sensazione di gioco.
@@ -34,6 +36,22 @@ const ATTACK_CHAIN_TIME := 0.30    ## da qui si può concatenare un altro attacc
 const ATTACK_CANCEL_TIME := 0.20   ## da qui si può annullare l'attacco con un rotolo
 const AIM_ASSIST_RANGE := 3.2
 
+## Colpo caricato: tenendo premuto dopo un fendente ci si carica; al rilascio parte un colpo che rompe la corazza.
+const CHARGE_TIME := 0.5
+const CHARGE_MOVE_FACTOR := 0.35
+const HEAVY_COST := 30.0
+const HEAVY_TIME := 0.55
+const HEAVY_RANGE := 2.7
+const HEAVY_ARC_DOT := -0.1
+const HEAVY_DAMAGE := 3
+const HEAVY_LUNGE_SPEED := 7.0
+
+const PARRY_WINDOW := 0.2          ## la parata riesce se il colpo arriva entro questo tempo dalla pressione
+const PARRY_TIME := 0.45           ## durata totale: chi sbaglia resta scoperto
+const PARRY_COST := 12.0
+const PARRY_REWARD := 25.0         ## stamina resa da una parata riuscita
+const GRAPPLE_SPEED := 17.0
+
 const STAMINA_REGEN := 40.0
 const STAMINA_REGEN_DELAY := 0.7
 const INPUT_BUFFER := 0.15
@@ -52,6 +70,7 @@ const FLASK_HEAL := 2               ## cuori curati da una fiaschetta
 const DRINK_TIME := 0.7            ## tempo in cui si e' vulnerabili mentre si beve
 const DRINK_MOVE_FACTOR := 0.3     ## si puo' camminare piano mentre si beve
 const STEP_DISTANCE := 1.9         ## metri percorsi tra un passo e il successivo
+const RIG_Y := 0.55                ## quota del perno del corpo
 const STEP_SOUNDS: Array[StringName] = [&"step", &"step2", &"step3", &"step4"]
 
 var max_hp := 4
@@ -61,6 +80,12 @@ var flasks := 3
 var max_flasks := 3
 var stamina := 100.0
 var state: State = State.MOVE
+var tools: Array[String] = []      ## strumenti trovati, nell'ordine ("bombs", "hook")
+var tool_index := 0
+var bombs := 3
+var max_bombs := 3
+var charge_ready := false          ## il colpo caricato e' al massimo
+var heavy := false                 ## l'attacco in corso e' quello caricato
 var facing := Vector3(1.0, 0.0, 1.0).normalized()
 
 var _state_time := 0.0
@@ -80,6 +105,27 @@ var _visual: Node3D
 var _rig: Node3D
 var _sword_pivot: Node3D
 var _light: OmniLight3D
+var _feet: Array[MeshInstance3D] = []
+var _hand: MeshInstance3D          ## mano libera (l'altra regge la spada)
+var _slash: MeshInstance3D
+var _slash_mat: ShaderMaterial
+var _slash_tween: Tween
+var _walk_phase := 0.0
+var _walk_blend := 0.0             ## 0 = fermo, 1 = passo pieno
+var _idle_t := 0.0
+var _squash := 0.0                 ## molla di schiacciamento (atterraggi, colpi): >0 basso e largo
+var _squash_v := 0.0
+var _was_airborne := false
+var _attack_held := false          ## attacco mai rilasciato da quando e' partito il fendente
+var _parried := false
+var _grapple_from := Vector3.ZERO
+var _grapple_to := Vector3.ZERO
+var _grapple_time := 0.0
+var _rope: MeshInstance3D
+var _rope_end := Vector3.ZERO
+var _rope_t := 0.0
+var _blade_mat: StandardMaterial3D
+var _shield: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _swing_tween: Tween
 var _flash_tween: Tween
@@ -99,7 +145,7 @@ func _ready() -> void:
 	_visual.rotation.y = atan2(-facing.x, -facing.z)
 	add_child(_visual)
 	_rig = Node3D.new()
-	_rig.position.y = 0.55
+	_rig.position.y = RIG_Y
 	_visual.add_child(_rig)
 
 	_body_mat = _material(Color(0.78, 0.8, 0.84), 0.0)
@@ -127,10 +173,14 @@ func _ready() -> void:
 	_rig.add_child(_sword_pivot)
 	var blade := BoxMesh.new()
 	blade.size = Vector3(0.07, 0.07, 0.85)
-	_add_mesh(_sword_pivot, blade, _material(Color(0.8, 0.95, 1.0), 1.2), Vector3(0.0, 0.0, -0.5))
+	_blade_mat = _material(Color(0.8, 0.95, 1.0), 1.2)
+	_add_mesh(_sword_pivot, blade, _blade_mat, Vector3(0.0, 0.0, -0.5))
 	var hilt := BoxMesh.new()
 	hilt.size = Vector3(0.22, 0.08, 0.08)
 	_add_mesh(_sword_pivot, hilt, dark_mat, Vector3(0.0, 0.0, -0.08))
+
+	_build_slash()
+	_build_tools()
 
 	_light = OmniLight3D.new()
 	_light.light_color = Color(0.5, 0.9, 1.0)
@@ -176,6 +226,51 @@ func _build_details(dark_mat: StandardMaterial3D, glow_mat: StandardMaterial3D) 
 		var foot := _sphere(0.11)
 		var fm := _add_mesh(_rig, foot, dark_mat, Vector3(0.14 * sgn, -0.52, -0.04))
 		fm.scale = Vector3(1.0, 0.55, 1.4)
+		_feet.append(fm)
+	_hand = _add_mesh(_rig, _sphere(0.085), dark_mat, Vector3(-0.4, -0.12, -0.04))
+
+
+## Scia della spada: un arco orizzontale davanti al robot; lo shader ne accende solo il tratto appena percorso.
+func _build_slash() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 20
+	for i in range(n):
+		for q: Array in [[i, 0], [i, 1], [i + 1, 1], [i, 0], [i + 1, 1], [i + 1, 0]]:
+			var k := float(q[0]) / float(n)
+			var a := deg_to_rad(lerpf(-95.0, 95.0, k))
+			var r := 0.75 if q[1] == 0 else 1.75
+			st.set_uv(Vector2(k, float(q[1])))
+			st.add_vertex(Vector3(sin(a) * r, 0.0, -cos(a) * r))
+	_slash_mat = ShaderMaterial.new()
+	_slash_mat.shader = SlashShader
+	_slash = MeshInstance3D.new()
+	_slash.mesh = st.commit()
+	_slash.material_override = _slash_mat
+	_slash.position.y = 0.55
+	_slash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_slash.visible = false
+	_visual.add_child(_slash)
+
+
+## Fune del rampino e scudo di luce della parata (nascosti finche' non servono).
+func _build_tools() -> void:
+	var rope := BoxMesh.new()
+	rope.size = Vector3(0.05, 0.05, 1.0)
+	_rope = _add_mesh(self, rope, _material(Color(0.55, 1.0, 0.75), 1.5), Vector3.ZERO)
+	_rope.top_level = true
+	_rope.visible = false
+	_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rope.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var arc := TorusMesh.new()
+	arc.inner_radius = 0.5
+	arc.outer_radius = 0.6
+	arc.rings = 20
+	arc.ring_segments = 5
+	_shield = _add_mesh(_visual, arc, _material(Color(0.6, 0.95, 1.0), 2.0), Vector3(0.0, 0.65, -0.55))
+	_shield.rotation_degrees.x = 90.0
+	_shield.visible = false
+	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- Ciclo fisico ----------------------------------------------------------
@@ -193,6 +288,12 @@ func _physics_process(delta: float) -> void:
 	_buffer_time = maxf(0.0, _buffer_time - delta)
 	_read_input_buffer()
 	_regen_stamina(delta)
+	if not Input.is_action_pressed("attack"):
+		_attack_held = false
+	if state == State.GRAPPLE:
+		_tick_grapple()
+		_update_visual(delta)
+		return
 
 	match state:
 		State.MOVE:
@@ -205,6 +306,10 @@ func _physics_process(delta: float) -> void:
 			_tick_hurt(delta)
 		State.DRINK:
 			_tick_drink(delta)
+		State.CHARGE:
+			_tick_charge(delta)
+		State.PARRY:
+			_tick_parry(delta)
 
 	_apply_gravity(delta)
 	move_and_slide()
@@ -237,6 +342,14 @@ func _read_input_buffer() -> void:
 	elif Input.is_action_just_pressed("roll"):
 		_buffer_action = &"roll"
 		_buffer_time = INPUT_BUFFER
+	elif InputMap.has_action("parry") and Input.is_action_just_pressed("parry"):
+		_buffer_action = &"parry"
+		_buffer_time = INPUT_BUFFER
+	elif InputMap.has_action("tool") and Input.is_action_just_pressed("tool"):
+		_buffer_action = &"tool"
+		_buffer_time = INPUT_BUFFER
+	elif InputMap.has_action("tool_next") and Input.is_action_just_pressed("tool_next"):
+		next_tool()
 
 
 func _regen_stamina(delta: float) -> void:
@@ -262,11 +375,17 @@ func _tick_move(delta: float) -> void:
 		_footsteps(delta)
 	if _buffer_time > 0.0 and _buffer_action == &"heal":
 		_start_drink()
+	elif _buffer_time > 0.0 and _buffer_action == &"tool":
+		_buffer_time = 0.0
+		if current_tool() != "":
+			tool_requested.emit(current_tool())
 	elif _buffer_time > 0.0 and stamina > 0.0:
 		if _buffer_action == &"roll":
 			_start_roll()
 		elif _buffer_action == &"attack":
 			_start_attack()
+		elif _buffer_action == &"parry":
+			_start_parry()
 
 
 func _footsteps(delta: float) -> void:
@@ -290,6 +409,7 @@ func _start_roll() -> void:
 	facing = _roll_dir
 	state = State.ROLL
 	_state_time = 0.0
+	Fx.burst(global_position + Vector3(0, 0.1, 0), Color(0.75, 0.75, 0.7, 0.55), 8, 0.45)   # sbuffo di polvere
 	Audio.play(&"roll", global_position)
 	stats_changed.emit()
 
@@ -313,6 +433,8 @@ func _start_attack() -> void:
 		facing = dir.normalized()
 	_assist_aim()
 	state = State.ATTACK
+	heavy = false
+	_attack_held = true
 	_state_time = 0.0
 	_hit_done = false
 	_swing_flip = not _swing_flip
@@ -322,7 +444,7 @@ func _start_attack() -> void:
 
 
 func _tick_attack(delta: float) -> void:
-	var lunge := ATTACK_LUNGE_SPEED if _state_time < 0.15 else 0.0
+	var lunge := (HEAVY_LUNGE_SPEED if heavy else ATTACK_LUNGE_SPEED) if _state_time < 0.15 else 0.0
 	velocity.x = move_toward(velocity.x, facing.x * lunge, ACCEL * 3.0 * delta)
 	velocity.z = move_toward(velocity.z, facing.z * lunge, ACCEL * 3.0 * delta)
 
@@ -334,12 +456,175 @@ func _tick_attack(delta: float) -> void:
 		if _buffer_action == &"roll" and _state_time > ATTACK_CANCEL_TIME:
 			_start_roll()
 			return
-		if _buffer_action == &"attack" and _state_time > ATTACK_CHAIN_TIME:
+		if _buffer_action == &"parry" and _state_time > ATTACK_CANCEL_TIME and not heavy:
+			_start_parry()
+			return
+		if _buffer_action == &"attack" and _state_time > ATTACK_CHAIN_TIME and not heavy:
 			_start_attack()
 			return
-	if _state_time >= ATTACK_TIME:
+	if _state_time >= (HEAVY_TIME if heavy else ATTACK_TIME):
+		state = State.CHARGE if (_attack_held and not heavy and stamina > 0.0) else State.MOVE
+		heavy = false
+		charge_ready = false
+		_state_time = 0.0
+
+
+## Si cammina piano con la spada indietro; al rilascio parte il colpo (se la carica e' piena), altrimenti si annulla.
+func _tick_charge(delta: float) -> void:
+	var dir := _move_input()
+	if dir.length_squared() > 0.01:
+		facing = dir.normalized()
+	var target := dir * WALK_SPEED * CHARGE_MOVE_FACTOR
+	velocity.x = move_toward(velocity.x, target.x, ACCEL * delta)
+	velocity.z = move_toward(velocity.z, target.z, ACCEL * delta)
+	_stamina_delay = maxf(_stamina_delay, 0.1)
+	if not charge_ready and _state_time >= CHARGE_TIME:
+		charge_ready = true
+		Audio.play(&"charged", global_position)
+		Fx.burst(global_position + Vector3(0, 0.9, 0), Color(0.6, 0.95, 1.0), 14, 0.6)
+	if _buffer_time > 0.0 and stamina > 0.0 and _buffer_action in [&"roll", &"parry"]:
+		charge_ready = false
+		if _buffer_action == &"roll":
+			_start_roll()
+		else:
+			_start_parry()
+		return
+	if not Input.is_action_pressed("attack"):
+		if charge_ready:
+			_start_heavy()
+		else:
+			state = State.MOVE
+			_state_time = 0.0
+
+
+func _start_heavy() -> void:
+	charge_ready = false
+	stamina = maxf(0.0, stamina - HEAVY_COST)
+	_stamina_delay = STAMINA_REGEN_DELAY
+	_assist_aim()
+	state = State.ATTACK
+	heavy = true
+	_attack_held = false
+	_state_time = 0.0
+	_hit_done = false
+	_swing_flip = not _swing_flip
+	_play_swing()
+	Audio.play(&"heavy", global_position)
+	stats_changed.emit()
+
+
+func _start_parry() -> void:
+	_buffer_time = 0.0
+	stamina = maxf(0.0, stamina - PARRY_COST)
+	_stamina_delay = STAMINA_REGEN_DELAY
+	state = State.PARRY
+	_parried = false
+	_state_time = 0.0
+	Audio.play(&"swing", global_position, -6.0, 1.5)
+	stats_changed.emit()
+
+
+func _tick_parry(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
+	velocity.z = move_toward(velocity.z, 0.0, FRICTION * delta)
+	if _state_time >= PARRY_TIME:
 		state = State.MOVE
 		_state_time = 0.0
+
+
+## Chi attacca lo chiede prima di colpire: true = colpo parato (e l'attaccante ne paga le conseguenze).
+func try_parry(from_pos: Vector3) -> bool:
+	if state != State.PARRY or _state_time > PARRY_WINDOW:
+		return false
+	var to := from_pos - global_position
+	to.y = 0.0
+	if to.length_squared() > 0.001:
+		facing = to.normalized()
+	_parried = true
+	_invuln_time = maxf(_invuln_time, 0.35)
+	stamina = minf(max_stamina, stamina + PARRY_REWARD)
+	state = State.MOVE   # subito liberi di punire
+	_state_time = 0.0
+	Audio.play(&"parry", global_position)
+	Fx.burst(global_position + facing * 0.6 + Vector3(0, 0.8, 0), Color(0.75, 0.95, 1.0), 24, 1.3)
+	Fx.add_trauma(0.35)
+	_hit_stop(HIT_STOP * 1.6)
+	stats_changed.emit()
+	return true
+
+
+# --- Strumenti --------------------------------------------------------------
+
+func current_tool() -> String:
+	return "" if tools.is_empty() else tools[tool_index % tools.size()]
+
+
+func add_tool(id: String) -> void:
+	if id not in tools:
+		tools.append(id)
+		tool_index = tools.size() - 1   # l'ultimo trovato va subito in mano
+		stats_changed.emit()
+
+
+func next_tool() -> void:
+	if tools.size() > 1:
+		tool_index = (tool_index + 1) % tools.size()
+		Audio.play(&"blip", null, -10.0)
+		stats_changed.emit()
+
+
+func add_max_bombs(amount: int) -> void:
+	max_bombs += amount
+	bombs = max_bombs
+	stats_changed.emit()
+
+
+## Volo col rampino fino a `to`: niente gravita' ne' ostacoli (la portata degli anelli la controlla chi lo lancia).
+func start_grapple(to: Vector3) -> void:
+	state = State.GRAPPLE
+	_state_time = 0.0
+	_buffer_time = 0.0
+	_grapple_from = global_position
+	_grapple_to = to
+	_grapple_time = maxf(0.15, _grapple_from.distance_to(to) / GRAPPLE_SPEED)
+	var d := to - global_position
+	d.y = 0.0
+	if d.length_squared() > 0.001:
+		facing = d.normalized()
+	velocity = Vector3.ZERO
+	_invuln_time = maxf(_invuln_time, _grapple_time)
+	show_rope(to + Vector3(0, 0.6, 0), _grapple_time)
+
+
+func _tick_grapple() -> void:
+	var t := clampf(_state_time / _grapple_time, 0.0, 1.0)
+	global_position = _grapple_from.lerp(_grapple_to, t) + Vector3(0, sin(t * PI) * 0.7, 0)
+	if t >= 1.0:
+		velocity = Vector3.ZERO
+		state = State.MOVE
+		_state_time = 0.0
+		_squash_v += 5.0
+		_safe_history.clear()
+		_safe_history.append(_grapple_to)
+
+
+func show_rope(end: Vector3, seconds: float) -> void:
+	_rope_end = end
+	_rope_t = seconds
+
+
+func _update_rope(delta: float) -> void:
+	_rope_t -= delta
+	_rope.visible = _rope_t > 0.0
+	if not _rope.visible:
+		return
+	var a := global_position + Vector3(0, 0.6, 0)
+	var len := a.distance_to(_rope_end)
+	if len < 0.1:
+		_rope.visible = false
+		return
+	var up := Vector3.UP if absf((_rope_end - a).normalized().y) < 0.95 else Vector3.RIGHT
+	_rope.global_transform = Transform3D(Basis.looking_at(_rope_end - a, up) * Basis.from_scale(Vector3(1, 1, len)), (a + _rope_end) * 0.5)
 
 
 func _start_drink() -> void:
@@ -398,16 +683,19 @@ func _do_hit() -> void:
 		var dy := d.y
 		d.y = 0.0
 		var dist := d.length()
-		if dist > ATTACK_RANGE or absf(dy) > 1.6:
+		if dist > (HEAVY_RANGE if heavy else ATTACK_RANGE) or absf(dy) > 1.6:
 			continue
-		if dist > 0.4 and facing.dot(d / dist) < ATTACK_ARC_DOT:
+		if dist > 0.4 and facing.dot(d / dist) < (HEAVY_ARC_DOT if heavy else ATTACK_ARC_DOT):
 			continue
-		n.call("take_damage", ATTACK_DAMAGE, global_position)
+		if heavy:
+			n.call("take_damage", HEAVY_DAMAGE, global_position, true)
+		else:
+			n.call("take_damage", ATTACK_DAMAGE, global_position)
 		Audio.play(&"hit_enemy", (n as Node3D).global_position)
 		hit_any = true
 	if hit_any:
 		hit_landed.emit()
-		_hit_stop(HIT_STOP)
+		_hit_stop(HIT_STOP * (1.8 if heavy else 1.0))
 
 
 func _hit_stop(duration: float) -> void:
@@ -419,7 +707,7 @@ func _hit_stop(duration: float) -> void:
 # --- Danni, vita, stamina --------------------------------------------------
 
 func is_invulnerable() -> bool:
-	return _invuln_time > 0.0 or (state == State.ROLL and _state_time < ROLL_IFRAMES)
+	return _invuln_time > 0.0 or state == State.GRAPPLE or (state == State.ROLL and _state_time < ROLL_IFRAMES)
 
 
 func is_dead() -> bool:
@@ -446,6 +734,8 @@ func take_damage(amount: int, from_pos: Vector3) -> bool:
 		_die()
 		return true
 	state = State.HURT
+	heavy = false
+	charge_ready = false
 	_state_time = 0.0
 	return true
 
@@ -463,9 +753,13 @@ func revive(pos: Vector3) -> void:
 	hp = max_hp
 	stamina = max_stamina
 	state = State.MOVE
+	heavy = false
+	charge_ready = false
 	_state_time = 0.0
 	_invuln_time = 1.0
 	_rig.rotation = Vector3.ZERO
+	_rig.scale = Vector3.ONE
+	_rig.position.y = RIG_Y
 	teleport_to(pos)
 	stats_changed.emit()
 
@@ -482,6 +776,7 @@ func teleport_to(pos: Vector3) -> void:
 func heal_full() -> void:
 	hp = max_hp
 	flasks = max_flasks
+	bombs = max_bombs
 	stamina = max_stamina
 	stats_changed.emit()
 
@@ -557,14 +852,86 @@ func _has_ground_around(pos: Vector3) -> bool:
 
 func _update_visual(delta: float) -> void:
 	_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(-facing.x, -facing.z), 1.0 - exp(-18.0 * delta))
-	if state == State.ROLL:
-		_rig.rotation.x = -TAU * clampf(_state_time / ROLL_TIME, 0.0, 1.0)
-	else:
-		_rig.rotation.x = 0.0
+	_animate(delta)
+	_update_rope(delta)
+	_shield.visible = state == State.PARRY and _state_time <= PARRY_WINDOW
+	_blade_mat.emission_energy_multiplier = 1.2
+	if state == State.CHARGE:
+		var k := clampf(_state_time / CHARGE_TIME, 0.0, 1.0)
+		_blade_mat.emission_energy_multiplier = 5.0 + 2.0 * sin(_idle_t * 24.0) if charge_ready else lerpf(1.2, 3.5, k)
+		if _swing_tween == null or not _swing_tween.is_valid():
+			_sword_pivot.rotation_degrees = _sword_pivot.rotation_degrees.lerp(Vector3(10.0, -130.0, 0.0), 1.0 - exp(-14.0 * delta))
+	elif state == State.MOVE and (_swing_tween == null or not _swing_tween.is_valid()):
+		_sword_pivot.rotation_degrees = _sword_pivot.rotation_degrees.lerp(SWORD_REST, 1.0 - exp(-14.0 * delta))
 	_visual.visible = _invuln_time <= 0.0 or state == State.ROLL or int(_invuln_time * 16.0) % 2 == 0
 
 
+## Passo, respiro, inclinazione e molla: tutto procedurale e solo sul modello (la fisica non ne sa nulla).
+func _animate(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var walking := speed > 0.4 and is_on_floor() and state != State.ROLL
+	_walk_blend = move_toward(_walk_blend, clampf(speed / WALK_SPEED, 0.0, 1.0) if walking else 0.0, delta * 7.0)
+	_walk_phase = fmod(_walk_phase + speed * delta * PI / STEP_DISTANCE * 2.0, TAU)
+	_idle_t += delta
+
+	if is_on_floor():
+		if _was_airborne:
+			_squash_v += 5.0
+		_was_airborne = false
+	elif velocity.y < -3.0:
+		_was_airborne = true
+	_squash_v += (-_squash * 260.0 - _squash_v * 18.0) * delta
+	_squash = clampf(_squash + _squash_v * delta, -0.3, 0.3)
+
+	var swing := sin(_walk_phase)
+	for i in range(_feet.size()):
+		var s := swing if i == 0 else -swing
+		var lift := maxf(0.0, cos(_walk_phase) * (1.0 if i == 0 else -1.0))
+		_feet[i].position = Vector3(-0.14 if i == 0 else 0.14, -0.52 + lift * 0.13 * _walk_blend, -0.04 - s * 0.2 * _walk_blend)
+	_hand.position = Vector3(-0.4, -0.12 + absf(swing) * 0.04 * _walk_blend, -0.04 + swing * 0.18 * _walk_blend)
+
+	var breath := sin(_idle_t * 2.4) * 0.012 * (1.0 - _walk_blend)
+	if state == State.ROLL:
+		var t := clampf(_state_time / ROLL_TIME, 0.0, 1.0)
+		_rig.rotation = Vector3(-TAU * t, 0.0, 0.0)
+		_rig.position.y = RIG_Y - 0.1 * sin(t * PI)
+		_rig.scale = Vector3.ONE * (1.0 - 0.14 * sin(t * PI))   # si raccoglie mentre rotola
+		return
+	_rig.position.y = RIG_Y + absf(cos(_walk_phase)) * 0.05 * _walk_blend + breath
+	_rig.scale = Vector3(1.0 + _squash * 0.5, 1.0 - _squash + breath, 1.0 + _squash * 0.5)
+	var lean := -0.13 * _walk_blend
+	if state == State.DRINK:
+		lean = 0.32 * sin(clampf(_state_time / DRINK_TIME, 0.0, 1.0) * PI)   # testa all'indietro
+	elif state == State.HURT:
+		lean = 0.3
+	elif state == State.CHARGE:
+		lean = 0.12
+	elif state == State.PARRY:
+		lean = -0.1
+	elif state == State.ATTACK:
+		lean = (-0.4 if heavy else -0.2) * (1.0 - clampf(_state_time / ATTACK_TIME, 0.0, 1.0))
+	var k := 1.0 - exp(-16.0 * delta)
+	_rig.rotation.x = lerp_angle(_rig.rotation.x, lean, k)
+	_rig.rotation.z = lerpf(_rig.rotation.z, swing * 0.045 * _walk_blend, k)
+
+
+func _play_slash() -> void:
+	if _slash_tween != null and _slash_tween.is_valid():
+		_slash_tween.kill()
+	_slash.visible = true
+	_slash.scale = Vector3.ONE * (1.45 if heavy else 1.0)
+	_slash_mat.set_shader_parameter("color", Color(1.0, 0.85, 0.45) if heavy else Color(0.45, 0.85, 1.0))
+	_slash_mat.set_shader_parameter("reverse", _swing_flip)
+	_slash_mat.set_shader_parameter("fade", 1.0)
+	_slash_tween = create_tween()
+	_slash_tween.tween_method(func(v: float) -> void: _slash_mat.set_shader_parameter("progress", v), 0.0, 1.0, 0.16) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_slash_tween.tween_method(func(v: float) -> void: _slash_mat.set_shader_parameter("fade", v), 1.0, 0.0, 0.14)
+	_slash_tween.tween_callback(func() -> void: _slash.visible = false)
+
+
 func _play_swing() -> void:
+	_play_slash()
 	if _swing_tween != null and _swing_tween.is_valid():
 		_swing_tween.kill()
 	var from := -85.0 if _swing_flip else 85.0

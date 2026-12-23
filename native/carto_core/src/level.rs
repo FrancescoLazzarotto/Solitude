@@ -150,6 +150,32 @@ pub struct Glyphs {
     pub plates: Vec<Plate>,
 }
 
+/// Anello per il rampino: con la chiave `requires`, da qualunque punto entro `range` si vola a `land`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Hook {
+    pub id: String,
+    pub pos: V3,
+    pub land: V3,
+    pub range: f32,
+    pub requires: String,
+}
+
+/// Specchio girevole dell'enigma del raggio.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Mirror {
+    pub id: String,
+    pub pos: V3,
+    pub radius: f32,
+}
+
+/// Enigma del raggio: chi raggiunge tutti gli specchi puo' orientarli e ottenere la chiave `grants`
+/// (che una soluzione esista davvero lo verifica `tests/puzzle_test.gd`, che la gioca).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Beam {
+    pub grants: String,
+    pub mirrors: Vec<Mirror>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Props {
     pub player_start: V3,
@@ -164,6 +190,10 @@ pub struct Props {
     pub notes: Vec<Note>,
     #[serde(default)]
     pub glyphs: Option<Glyphs>,
+    #[serde(default)]
+    pub hooks: Vec<Hook>,
+    #[serde(default)]
+    pub beam: Option<Beam>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -259,6 +289,19 @@ impl Level {
             }
             granted.insert(gl.grants.as_str());
         }
+        unique("anelli", p.hooks.iter().map(|x| &x.id))?;
+        if let Some(b) = &p.beam {
+            if b.mirrors.is_empty() {
+                return Err("enigma del raggio: serve almeno uno specchio".into());
+            }
+            unique("specchi", b.mirrors.iter().map(|x| &x.id))?;
+            granted.insert(b.grants.as_str());
+        }
+        for h in &p.hooks {
+            if !granted.contains(h.requires.as_str()) {
+                return Err(format!("anello '{}': la chiave '{}' non viene concessa da nessuno", h.id, h.requires));
+            }
+        }
         for g in &p.gates {
             if !granted.contains(g.opened_by.as_str()) {
                 return Err(format!("cancello '{}': la chiave '{}' non viene concessa da nessuno", g.id, g.opened_by));
@@ -284,6 +327,8 @@ pub struct Grid {
     pub h: usize,
     /// Quota della superficie calpestabile per cella; NaN = vuoto (niente su cui stare).
     pub top: Vec<f32>,
+    /// Voli col rampino disponibili con queste chiavi: (x, z, raggio, quota, cella di arrivo).
+    pub hooks: Vec<(f32, f32, f32, f32, usize)>,
 }
 
 impl Grid {
@@ -310,6 +355,13 @@ impl Grid {
         let (ix, iz) = self.cell_of(x, z)?;
         let t = self.top[self.idx(ix, iz)];
         (!t.is_nan()).then_some(t)
+    }
+
+    /// Dalla cella `i` si puo' agganciare l'anello `h`?
+    fn in_hook_range(&self, i: usize, h: &(f32, f32, f32, f32, usize)) -> bool {
+        let (x, z) = self.center(i % self.w, i / self.w);
+        let d = ((x - h.0).powi(2) + (z - h.1).powi(2)).sqrt();
+        d <= h.2 && (self.top[i] - h.3).abs() <= INTERACT_DY
     }
 
     #[inline]
@@ -357,7 +409,7 @@ pub fn build_grid(level: &Level, keys: &BTreeSet<String>) -> Grid {
     let z0 = (minz / CELL).floor() * CELL;
     let w = ((maxx - x0) / CELL).ceil() as usize + 1;
     let h = ((maxz - z0) / CELL).ceil() as usize + 1;
-    let mut grid = Grid { x0, z0, w, h, top: vec![f32::NAN; w * h] };
+    let mut grid = Grid { x0, z0, w, h, top: vec![f32::NAN; w * h], hooks: Vec::new() };
 
     let bridges: Vec<&Bridge> = level.props.bridges.iter().filter(|b| keys.contains(&b.requires)).collect();
     let closed_gates: Vec<&Gate> = level.props.gates.iter().filter(|g| !keys.contains(&g.opened_by)).collect();
@@ -390,6 +442,14 @@ pub fn build_grid(level: &Level, keys: &BTreeSet<String>) -> Grid {
             grid.top[i] = slot;
         }
     }
+    for k in level.props.hooks.iter().filter(|k| keys.contains(&k.requires)) {
+        if let Some((ix, iz)) = grid.cell_of(k.land[0], k.land[2]) {
+            let land = grid.idx(ix, iz);
+            if grid.walkable(land) {
+                grid.hooks.push((k.pos[0], k.pos[2], k.range, k.pos[1], land));
+            }
+        }
+    }
     grid
 }
 
@@ -405,6 +465,12 @@ pub fn reach_from(grid: &Grid, x: f32, z: f32) -> Vec<bool> {
     let mut queue = VecDeque::from([(sx, sz)]);
     while let Some((cx, cz)) = queue.pop_front() {
         let a = grid.idx(cx, cz);
+        for h in &grid.hooks {
+            if !seen[h.4] && grid.in_hook_range(a, h) {
+                seen[h.4] = true;
+                queue.push_back((h.4 % grid.w, h.4 / grid.w));
+            }
+        }
         for dz in -1i32..=1 {
             for dx in -1i32..=1 {
                 if dx == 0 && dz == 0 {
@@ -530,6 +596,13 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             }
         }
     }
+    if let Some(b) = &p.beam {
+        for m in &b.mirrors {
+            if item_reached(grid, reach, m.pos, m.radius) {
+                items.insert(format!("mirror:{}", m.id));
+            }
+        }
+    }
     for (n, e) in p.enemies.iter().enumerate() {
         if let Some((ix, iz)) = grid.cell_of(e.pos[0], e.pos[2]) {
             if reach[grid.idx(ix, iz)] {
@@ -564,6 +637,11 @@ pub fn analyze(level: &Level) -> Analysis {
         if let Some(gl) = &level.props.glyphs {
             if gl.plates.iter().all(|pl| items.contains(&format!("plate:{}", pl.id))) {
                 gained.insert(gl.grants.clone());
+            }
+        }
+        if let Some(b) = &level.props.beam {
+            if b.mirrors.iter().all(|m| items.contains(&format!("mirror:{}", m.id))) {
+                gained.insert(b.grants.clone());
             }
         }
         // Si assume che il giocatore sappia sconfiggere chi raggiunge (la difficolta' e' un altro discorso).
@@ -611,7 +689,20 @@ pub fn trapped_cells(level: &Level, keys: &BTreeSet<String>) -> Vec<V3> {
         }
     }
     // Ricerca all'indietro: da `b` si puo' tornare indietro verso ogni `a` con can_step(a, b).
+    let mut hook_done = vec![false; grid.hooks.len()];
     while let Some(b) = queue.pop_front() {
+        // Se l'arrivo di un anello e' al sicuro, lo e' anche ogni cella da cui lo si aggancia.
+        for (n, h) in grid.hooks.iter().enumerate() {
+            if h.4 == b && !hook_done[n] {
+                hook_done[n] = true;
+                for i in 0..safe.len() {
+                    if !safe[i] && grid.walkable(i) && grid.in_hook_range(i, h) {
+                        safe[i] = true;
+                        queue.push_back(i);
+                    }
+                }
+            }
+        }
         let (bx, bz) = ((b % grid.w) as i32, (b / grid.w) as i32);
         for dz in -1i32..=1 {
             for dx in -1i32..=1 {
@@ -676,16 +767,16 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "core"]);
-        assert_eq!(l.props.enemies.len(), 35);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core"]);
+        assert_eq!(l.props.enemies.len(), 40);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(
             kinds,
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter", "guardian", "skitter", "brute", "guardian", "skitter"]
         );
-        assert_eq!(l.props.shrines.len(), 5);
-        assert_eq!(l.props.notes.len(), 15);
+        assert_eq!(l.props.shrines.len(), 6);
+        assert_eq!(l.props.notes.len(), 17);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -739,9 +830,9 @@ mod tests {
         assert!(a.stages[0].keys.is_empty());
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
-        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge"]));
-        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs"]));   // brace e tre segni arrivano nella fase 3
-        assert_eq!(a.stages[5].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core"]));
+        assert_eq!(a.stages[3].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "bombs"]));
+        assert_eq!(a.stages[4].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "bombs", "ember", "glyphs", "hook"]));   // brace e tre segni arrivano nella fase 3
+        assert_eq!(a.stages[5].keys, set(&["lantern", "lever", "cog", "sigil", "warden", "forge", "bombs", "ember", "glyphs", "hook", "lens", "core", "beam"]));
     }
 
     #[test]
@@ -1007,6 +1098,37 @@ mod tests {
     }
 
     #[test]
+    fn the_galleries_need_bombs_then_the_hook_then_the_light() {
+        let l = slice();
+        let a = analyze(&l);
+        assert_eq!(a.first_stage_with("chest:bombs"), Some(2), "le bombe stanno nella prima stanza della fonderia");
+        for f in ["shrine:mine", "chest:hook", "note:mine1", "chest:cache"] {
+            assert_eq!(a.first_stage_with(f), Some(3), "{f}: dietro un muro crepato, servono le bombe");
+        }
+        for f in ["mirror:m1", "mirror:m2", "mirror:m3", "mirror:m4"] {
+            assert_eq!(a.first_stage_with(f), Some(4), "{f}: oltre la voragine, serve il rampino");
+        }
+        for f in ["chest:vein", "note:mine2"] {
+            assert_eq!(a.first_stage_with(f), Some(5), "{f}: dietro la porta di luce");
+        }
+        let start = l.props.player_start;
+        let vein = l.props.chests.iter().find(|c| c.id == "vein").unwrap();
+        let m1 = &l.props.beam.as_ref().unwrap().mirrors[0];
+        assert!(!can_reach(&l, &["lever", "hook"], start, m1.pos, m1.radius), "senza bombe non si entra");
+        assert!(!can_reach(&l, &["lever", "bombs"], start, m1.pos, m1.radius), "senza rampino la voragine ferma");
+        assert!(can_reach(&l, &["lever", "bombs", "hook"], start, m1.pos, m1.radius));
+        assert!(!can_reach(&l, &["lever", "bombs", "hook"], start, vein.pos, vein.radius), "senza raggio la porta resta chiusa");
+        assert!(can_reach(&l, &["lever", "bombs", "hook", "beam"], start, vein.pos, vein.radius));
+        // Mutazione: togliendo l'anello del ritorno, l'altra sponda diventa una trappola e il validatore lo dice.
+        let mut one_way = slice();
+        one_way.props.hooks.retain(|h| h.id != "west");
+        assert!(!trapped_cells(&one_way, &a.final_stage().keys).is_empty());
+        let mut l = slice();
+        l.props.hooks[0].requires = "liana".into();
+        assert!(l.check_structure().unwrap_err().contains("anello"));
+    }
+
+    #[test]
     fn the_forge_needs_the_lever_before_the_bridge_appears() {
         let l = slice();
         let hall = l.props.shrines.iter().find(|s| s.id == "hall").unwrap();
@@ -1131,7 +1253,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));

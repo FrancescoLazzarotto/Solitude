@@ -19,9 +19,10 @@ def region(x, z):
 
 
 NAMES = {'serra': 'Serra', 'obs': 'Osservatorio', 'forge': 'Fonderia', 'hall': 'Archivio', 'cistern': 'Cisterna',
-         'vault': 'Camera dei segni', 'cortile/altopiano': 'Cortile e altopiano'}
+         'vault': 'Camera dei segni', 'mine': 'Gallerie', 'cortile/altopiano': 'Cortile e altopiano'}
 KEYS = {'lantern': 'lanterna', 'lever': 'leva', 'cog': 'ingranaggio', 'sigil': 'sigillo', 'warden': 'Custode sconfitto',
-        'forge': 'ponte della fonderia', 'ember': 'brace', 'glyphs': 'tre segni', 'lens': 'lente', 'core': 'nucleo'}
+        'forge': 'ponte della fonderia', 'ember': 'brace', 'glyphs': 'tre segni', 'lens': 'lente', 'core': 'nucleo', 'bombs': 'bombe',
+        'hook': 'rampino', 'beam': 'enigma degli specchi'}
 
 out = []
 w = out.append
@@ -40,6 +41,7 @@ route = [
     "**Camera dei segni** (sud del cortile): si apre quando le tre placche sono premute (anello, triangolo, rombo).",
     "**Serra** (est del cortile): il cancello di brina si apre con la **brace**; la **lente** e' nell'angolo nord-est (26, -1.5); sulla pedana, cuore e baccello.",
     "**Osservatorio** (a nord della Cisterna): il cancello si apre con la **lente**; sulla pedana la stella.",
+    "**Gallerie** (a est del corridoio): le **bombe** stanno nella Fonderia a (24.5, -27.2) e abbattono il muro crepato a (10, -11.5). Dentro, il **rampino** a (13.6, -7.6) fa passare la voragine; oltre, i quattro specchi (soluzione nei dati: `beam`) aprono la porta di luce. Un altro muro crepato sta a sud del cortile, a (8.5, 10).",
 ]
 for i, r in enumerate(route, 1):
     w("%d. %s" % (i, r))
@@ -54,7 +56,7 @@ for c in p['chests']:
     if c.get('grants'):
         cont.append("chiave: " + KEYS.get(c['grants'], c['grants']))
     b = c.get('bonus', {})
-    for k, lab in (('max_hp', 'cuori'), ('max_stamina', 'stamina'), ('max_flasks', 'fiaschette')):
+    for k, lab in (('max_hp', 'cuori'), ('max_stamina', 'stamina'), ('max_flasks', 'fiaschette'), ('max_bombs', 'bombe')):
         if k in b:
             cont.append("%s +%g" % (lab, b[k]))
     if c.get('ending'):

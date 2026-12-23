@@ -17,6 +17,7 @@ const ROWS := [
 var sliders: Dictionary = {}
 var fullscreen: CheckButton
 var difficulty_btn: Button
+var quality_btn: Button
 var vignette: CheckButton
 var controls_btn: Button
 var controls_box: VBoxContainer
@@ -29,7 +30,7 @@ var _labels: Dictionary = {}
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", 9)
 	custom_minimum_size = Vector2(360, 0)
 	var title := Label.new()
 	title.text = "Opzioni"
@@ -70,6 +71,14 @@ func _ready() -> void:
 	vignette.button_pressed = bool(Settings.get_value("vignette"))
 	vignette.toggled.connect(func(on: bool) -> void: Settings.set_value("vignette", on))
 	add_child(vignette)
+	quality_btn = Button.new()
+	quality_btn.custom_minimum_size = Vector2(0, 36)
+	quality_btn.pressed.connect(func() -> void:
+		var i := Settings.QUALITIES.find(str(Settings.get_value("quality")))
+		Settings.set_value("quality", Settings.QUALITIES[(i + 1) % Settings.QUALITIES.size()])
+		_update_quality_text())
+	add_child(quality_btn)
+	_update_quality_text()
 	difficulty_btn = Button.new()
 	difficulty_btn.custom_minimum_size = Vector2(0, 40)
 	difficulty_btn.pressed.connect(_cycle_difficulty)
@@ -197,6 +206,10 @@ func _cycle_difficulty() -> void:
 	var i := Settings.DIFFICULTIES.find(Settings.difficulty())
 	Settings.set_value("difficulty", Settings.DIFFICULTIES[(i + 1) % Settings.DIFFICULTIES.size()])
 	_update_difficulty_text()
+
+
+func _update_quality_text() -> void:
+	quality_btn.text = "Qualità grafica: " + str(Settings.QUALITY_NAMES[Settings.get_value("quality")])
 
 
 func _update_difficulty_text() -> void:

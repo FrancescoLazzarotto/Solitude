@@ -17,12 +17,25 @@ const ObjectivesScript := preload("res://scripts/objectives.gd")
 const MapViewScript := preload("res://scripts/map_view.gd")
 const TipsScript := preload("res://scripts/tips.gd")
 const DecorScript := preload("res://scripts/decor.gd")
+const MeshKit := preload("res://scripts/mesh_kit.gd")
+const LevelArt := preload("res://scripts/level_art.gd")
+const BombScript := preload("res://scripts/bomb.gd")
+const BeamPuzzleScript := preload("res://scripts/beam_puzzle.gd")
+const NpcScript := preload("res://scripts/npc.gd")
+const DialogueScript := preload("res://scripts/dialogue.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
 const BATCH_CELL := 32.0
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const LEVEL_PATH := "res://levels/slice.json"
+const STORY_PATH := "res://levels/story.json"
+const BLAST_RADIUS := 2.5        ## nemici e muri crepati
+const BLAST_SELF_RADIUS := 1.5   ## il robot si fa male solo se resta vicino
+const BLAST_DAMAGE := 3
+const CULL_RADIUS := 20.0        ## oltre questa distanza dal robot un oggetto e' di sicuro fuori schermo
+const PULL_RANGE := 6.5          ## portata del rampino sui nemici
+const TOOL_KEYS := ["bombs", "hook"]   ## chiavi che sono anche strumenti
 const MENU_PATH := "res://scenes/menu.tscn"
 
 # --- Camera (prospettiva con angolo fisso, alla Tunic) ---
@@ -91,10 +104,10 @@ var _level: Dictionary = {}
 var _props: Dictionary = {}
 var _shrine_pos := Vector3.ZERO
 var _cam_offset := Vector3.ZERO
+var _stone_mats: Array[ShaderMaterial] = []
 var _cam_focus := Vector3.ZERO
 var _nearest: Node3D
 var _dying := false
-var _grid_tex: ImageTexture
 ## id -> {it, pos, spawn, light}
 var _shrines: Dictionary = {}
 ## id -> {body, col, opened_by, hint_it}
@@ -108,6 +121,14 @@ var _chest_data: Dictionary = {}
 ## id -> {it, mesh, data}
 var _notes: Dictionary = {}
 var _end_ready := false
+var dialogue: CanvasLayer
+var beam: Node3D                       ## enigma degli specchi (BeamPuzzle)
+var _npcs: Dictionary = {}             ## id -> {node, it, data}
+var flags: Array[String] = []          ## dialoghi "una volta sola" gia' sentiti
+var walls_broken: Array[String] = []   ## muri crepati abbattuti (id dei cancelli con `crack`)
+var _hooks: Array[Dictionary] = []     ## {id, pos, land, range, mat}
+var _mirror_its: Array[Node3D] = []
+var _cull_t := 0.0
 
 
 func _ready() -> void:
@@ -120,7 +141,6 @@ func _ready() -> void:
 	checkpoint_pos = LevelData.v3(first["spawn"])
 	checkpoint_id = str(first["id"])
 	_setup_input()
-	_grid_tex = _make_grid_texture()
 	_build_environment()
 	_build_level()
 	_build_props()
@@ -144,6 +164,9 @@ func _setup_input() -> void:
 	_add_action(&"attack", [KEY_J], [JOY_BUTTON_X], [], [MOUSE_BUTTON_LEFT])
 	_add_action(&"roll", [KEY_SPACE, KEY_SHIFT], [JOY_BUTTON_B], [])
 	_add_action(&"heal", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	_add_action(&"parry", [KEY_K], [JOY_BUTTON_LEFT_SHOULDER], [], [MOUSE_BUTTON_RIGHT])
+	_add_action(&"tool", [KEY_F], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
+	_add_action(&"tool_next", [KEY_R], [JOY_BUTTON_DPAD_RIGHT], [])
 	_add_action(&"toggle_notebook", [KEY_TAB], [JOY_BUTTON_Y], [])
 	_add_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START], [])
 	_add_action(&"toggle_map", [KEY_M], [JOY_BUTTON_BACK], [])
@@ -214,9 +237,16 @@ func _build_environment() -> void:
 
 
 func _build_level() -> void:
+	var noise := LevelArt.noise_texture()
 	var mats := {}
 	for key: String in _level["materials"]:
-		mats[key] = _world_mat(LevelData.color(_level["materials"][key]))
+		var tint := LevelData.color(_level["materials"][key])
+		match key:
+			"inlay": mats[key] = _mat(tint, 0.12)   # intarsi: una vena di luce nel pavimento
+			"void": mats[key] = _mat(tint)
+			_:
+				mats[key] = LevelArt.stone_material(tint, noise)
+				_stone_mats.append(mats[key])
 	# I solidi statici condividono pochi materiali: una mesh unica per (materiale, zona di 16 m) invece di una per scatola.
 	# Meno draw call (anche nel passaggio delle ombre); la collisione resta una scatola per solido.
 	var batches := {}
@@ -231,7 +261,11 @@ func _build_level() -> void:
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			batches[key] = {"st": st, "mat": mats[sd["mat"]]}
-		_add_box_faces(batches[key]["st"], lo, hi)
+		var patina := LevelArt.patina(zone_at((lo + hi) * 0.5))
+		_add_box_faces(batches[key]["st"], lo, hi, patina, sd["mat"] != "ground")
+		if str(sd["id"]).contains("pillar"):
+			for t: Array in LevelArt.pillar_trim(lo, hi):
+				_add_box_faces(batches[key]["st"], t[0], t[1], patina, true)
 	for key: String in batches:
 		var mi := MeshInstance3D.new()
 		mi.name = "Batch_" + key.replace("|", "_").replace("-", "m")
@@ -252,8 +286,20 @@ func _build_props() -> void:
 	_build_glyphs()
 	_build_bridges()
 	_build_notes()
+	_build_hooks()
+	_build_beam()
+	_build_npcs()
 	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)
 		decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
+	var shelves: Array = []
+	for sd: Dictionary in _level["solids"]:
+		if str(sd["id"]).begins_with("shelf_"):
+			var lo := LevelData.v3(sd["min"])
+			shelves.append([lo, LevelData.v3(sd["max"]), lo.x < 2.0])   # il fianco verso il centro della sala (x = 2)
+	if not shelves.is_empty():
+		var books := LevelArt.books(shelves)
+		books.visibility_range_end = VIS_RANGE + 10.0
+		add_child(books)
 
 
 func _build_shrines() -> void:
@@ -270,16 +316,23 @@ func _build_shrine(sd: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	body.add_child(_box_collision(Vector3(0.9, 1.6, 0.9), Vector3(0, 0.8, 0)))
 	root.add_child(body)
-	var base := BoxMesh.new()
-	base.size = Vector3(1.4, 0.3, 1.4)
-	_mesh(root, base, _mat(Color(0.4, 0.42, 0.48)), Vector3(0, 0.15, 0))
-	var pillar := BoxMesh.new()
-	pillar.size = Vector3(0.7, 1.5, 0.7)
-	_mesh(root, pillar, _mat(Color(0.5, 0.52, 0.58)), Vector3(0, 0.95, 0))
+	_mesh(root, LevelArt.shrine_mesh(), LevelArt.painted(Color(0.5, 0.53, 0.6)), Vector3.ZERO)
+	var glow := _mat(Color(0.4, 1.0, 0.9), 2.2)
 	var orb := SphereMesh.new()
-	orb.radius = 0.22
-	orb.height = 0.44
-	_mesh(root, orb, _mat(Color(0.4, 1.0, 0.9), 3.0), Vector3(0, 1.95, 0))
+	orb.radius = 0.2
+	orb.height = 0.4
+	_mesh(root, orb, glow, Vector3(0, 1.95, 0))
+	# Un anello inclinato gira attorno alla sfera: il santuario e' vivo.
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.33
+	ring.outer_radius = 0.37
+	ring.rings = 24
+	ring.ring_segments = 6
+	var spin := Node3D.new()
+	spin.position = Vector3(0, 1.95, 0)
+	root.add_child(spin)
+	_mesh(spin, ring, glow, Vector3.ZERO).rotation_degrees.x = 24.0
+	create_tween().set_loops().tween_property(spin, "rotation:y", TAU, 7.0).from(0.0)
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.4, 1.0, 0.9)
 	light.light_energy = 1.6
@@ -300,9 +353,7 @@ func _build_stone() -> void:
 	var body := StaticBody3D.new()
 	body.add_child(_box_collision(Vector3(1.4, 2.4, 0.6), Vector3(0, 1.2, 0)))
 	root.add_child(body)
-	var slab := BoxMesh.new()
-	slab.size = Vector3(1.4, 2.4, 0.6)
-	_mesh(root, slab, _mat(Color(0.42, 0.44, 0.48)), Vector3(0, 1.2, 0))
+	_mesh(root, LevelArt.slab_mesh(Vector3(1.4, 2.4, 0.6)), LevelArt.painted(Color(0.42, 0.44, 0.48)), Vector3.ZERO)
 	var glow := _mat(Color(0.3, 0.9, 1.0), 1.8)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.14
@@ -347,19 +398,23 @@ func _make_chest(pos: Vector3, yaw: float, radius: float, glow_color: Color, pro
 	# "relic": reliquia di metallo scuro con fasce luminose del colore del forziere (ingranaggio, nucleo); altrimenti legno e ottone.
 	var wood := _mat(Color(0.15, 0.19, 0.25)) if relic else _mat(Color(0.5, 0.33, 0.2))
 	var trim := _mat(glow_color, 2.4) if relic else _mat(Color(0.85, 0.72, 0.4), 0.4)
-	var base := BoxMesh.new()
-	base.size = Vector3(0.9, 0.5, 0.6)
-	_mesh(root, base, wood, Vector3(0, 0.25, 0))
+	var base := MeshKit.new()
+	base.box(Vector3(0.9, 0.46, 0.6), 0.05, Vector3(0, 0.25, 0))
+	for sx: float in [-0.38, 0.38]:   # montanti agli angoli e piedini
+		base.box(Vector3(0.14, 0.5, 0.66), 0.03, Vector3(sx, 0.25, 0), Color(0.65, 0.65, 0.65))
+	wood.vertex_color_use_as_albedo = true
+	_mesh(root, base.mesh(), wood, Vector3.ZERO)
 	var lid_pivot := Node3D.new()
 	lid_pivot.name = "LidPivot"
 	lid_pivot.position = Vector3(0, 0.5, -0.3)
 	root.add_child(lid_pivot)
-	var lid := BoxMesh.new()
-	lid.size = Vector3(0.94, 0.22, 0.64)
-	_mesh(lid_pivot, lid, wood, Vector3(0, 0.11, 0.3))
-	var band := BoxMesh.new()
-	band.size = Vector3(0.14, 0.26, 0.68)
-	_mesh(lid_pivot, band, trim, Vector3(0, 0.11, 0.3))
+	var lid := MeshKit.new()
+	lid.box(Vector3(0.94, 0.26, 0.64), 0.11, Vector3(0, 0.1, 0.3))
+	_mesh(lid_pivot, lid.mesh(), wood, Vector3.ZERO)
+	var band := MeshKit.new()
+	band.box(Vector3(0.12, 0.29, 0.68), 0.11, Vector3(0, 0.1, 0.3))
+	band.box(Vector3(0.2, 0.2, 0.08), 0.03, Vector3(0, -0.04, 0.63))   # la serratura
+	_mesh(lid_pivot, band.mesh(), trim, Vector3.ZERO)
 	var light := OmniLight3D.new()
 	light.name = "ChestLight"
 	light.light_color = glow_color
@@ -457,21 +512,38 @@ func _sync_notebook() -> void:
 
 
 func _build_gates() -> void:
-	var iron := _mat(Color(0.3, 0.22, 0.22))
+	var iron := LevelArt.painted(Color(0.34, 0.28, 0.29), 0.6)
+	var colors := _key_colors()
 	for gd: Dictionary in _props["gates"]:
 		var id := str(gd["id"])
-		var body := _box(LevelData.v3(gd["min"]), LevelData.v3(gd["max"]), iron)
-		var lock := BoxMesh.new()
-		lock.size = Vector3(0.7, 0.7, 0.2)
-		_mesh(body, lock, _mat(Color(1.0, 0.25, 0.2), 2.5), Vector3(0, 0.6, 0.2))
+		var lo := LevelData.v3(gd["min"])
+		var hi := LevelData.v3(gd["max"])
+		var body := _box_body(lo, hi)
+		var crack := bool(gd.get("crack", false))
+		if crack:   # muro crepato: niente serratura, lo apre solo un'esplosione
+			_mesh(body, LevelArt.cracked_wall_mesh(hi - lo), LevelArt.painted(Color(0.46, 0.42, 0.44), 0.9), Vector3.ZERO)
+		else:
+			_mesh(body, LevelArt.gate_mesh(hi - lo), iron, Vector3.ZERO)
+		# La serratura ha il colore della chiave che la apre: si capisce da lontano (e si ricorda) quale oggetto serve.
+		if not crack:
+			_mesh(body, LevelArt.gate_lock_mesh(hi - lo), _mat(colors.get(str(gd["opened_by"]), Color(1.0, 0.25, 0.2)), 1.7), Vector3(0, 0.35, 0))
 		var hint_it: Node3D = null
 		if gd.get("hint") != null:
 			var text := str(gd.get("hint_text", "Il cancello è sbarrato. Non si apre da questo lato."))
-			hint_it = _make_interactable(self, LevelData.v3(gd["hint"]), "Esamina il cancello", float(gd.get("hint_radius", 2.4)), func() -> void:
+			hint_it = _make_interactable(self, LevelData.v3(gd["hint"]), "Esamina il muro" if bool(gd.get("crack", false)) else "Esamina il cancello", float(gd.get("hint_radius", 2.4)), func() -> void:
 				hud.toast(text, 4.0))
 			if gate_hint_it == null:
 				gate_hint_it = hint_it
-		_gates[id] = {"body": body, "col": body.get_child(0) as CollisionShape3D, "opened_by": str(gd["opened_by"]), "hint_it": hint_it}
+		_gates[id] = {"body": body, "col": body.get_child(0) as CollisionShape3D, "opened_by": str(gd["opened_by"]), "hint_it": hint_it, "crack": crack}
+
+
+## Colore di ogni chiave: quello del forziere che la contiene; leve, segni e Custode hanno il loro.
+func _key_colors() -> Dictionary:
+	var out := {"lever": Color(1.0, 0.25, 0.2), "forge": Color(1.0, 0.25, 0.2), "glyphs": Color(0.3, 0.9, 1.0), "warden": Color(1.0, 0.65, 0.15), "beam": Color(1.0, 0.45, 0.8)}
+	for c: Dictionary in _props["chests"]:
+		if c.get("grants") != null and c.has("glow"):
+			out[str(c["grants"])] = LevelData.color(c["glow"])
+	return out
 
 
 func _build_levers() -> void:
@@ -480,9 +552,11 @@ func _build_levers() -> void:
 		var lever_root := Node3D.new()
 		lever_root.position = LevelData.v3(ld["pos"])
 		add_child(lever_root)
-		var lbase := BoxMesh.new()
-		lbase.size = Vector3(0.7, 0.4, 0.7)
-		_mesh(lever_root, lbase, _mat(Color(0.4, 0.42, 0.48)), Vector3(0, 0.2, 0))
+		var lbase := MeshKit.new()
+		lbase.box(Vector3(0.8, 0.16, 0.8), 0.04, Vector3(0, 0.08, 0), Color(0.75, 0.75, 0.8))
+		for sx: float in [-0.17, 0.17]:   # le due guance tra cui scorre l'asta
+			lbase.box(Vector3(0.16, 0.42, 0.56), 0.06, Vector3(sx, 0.3, 0))
+		_mesh(lever_root, lbase.mesh(), LevelArt.painted(Color(0.42, 0.44, 0.5)), Vector3.ZERO)
 		var pivot := Node3D.new()
 		pivot.name = "LeverPivot"
 		pivot.position = Vector3(0, 0.4, 0)
@@ -516,12 +590,7 @@ func _build_glyphs() -> void:
 		var body := StaticBody3D.new()
 		body.add_child(_box_collision(Vector3(0.9, 1.3, 0.3), Vector3(0, 0.65, 0)))
 		root.add_child(body)
-		var slab := BoxMesh.new()
-		slab.size = Vector3(0.9, 1.3, 0.3)
-		_mesh(root, slab, _mat(Color(0.42, 0.44, 0.48)), Vector3(0, 0.65, 0))
-		var base := BoxMesh.new()
-		base.size = Vector3(1.2, 0.2, 0.7)
-		_mesh(root, base, _mat(Color(0.34, 0.36, 0.42)), Vector3(0, 0.1, 0))
+		_mesh(root, LevelArt.slab_mesh(Vector3(0.9, 1.3, 0.3)), LevelArt.painted(Color(0.42, 0.44, 0.48)), Vector3.ZERO)
 		var glow := _mat(Color(0.3, 0.9, 1.0), 0.2)
 		_glyph_mesh(root, str(pd["kind"]), glow, Vector3(0, 0.78, 0.17))
 		var light := OmniLight3D.new()
@@ -593,6 +662,208 @@ func press_glyph(idx: int) -> void:
 		hud.toast("I segni si spengono: l'ordine è sbagliato.\n(La stele nel cortile li mostra dall'alto in basso.)", 3.5)
 
 
+## Anelli del rampino: un palo con un cerchio luminoso, che si accende quando hai il rampino e sei a portata.
+func _build_hooks() -> void:
+	var post := MeshKit.new()
+	post.frustum(0.22, 0.16, 0.12, 6)
+	post.frustum(0.07, 0.05, 1.25, 6, Vector3(0, 0.1, 0))
+	var post_mesh := post.mesh()
+	var mat := LevelArt.painted(Color(0.42, 0.42, 0.48))
+	for hd: Dictionary in _props.get("hooks", []):
+		var root := Node3D.new()
+		root.position = LevelData.v3(hd["pos"])
+		add_child(root)
+		_mesh(root, post_mesh, mat, Vector3.ZERO)
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.19
+		ring.outer_radius = 0.28
+		ring.rings = 18
+		ring.ring_segments = 6
+		var glow := _mat(Color(0.5, 1.0, 0.75), 0.4)
+		_mesh(root, ring, glow, Vector3(0, 1.55, 0)).rotation_degrees = Vector3(90.0, 45.0, 0.0)
+		_hooks.append({"id": str(hd["id"]), "pos": root.position, "land": LevelData.v3(hd["land"]), "range": float(hd["range"]), "mat": glow})
+
+
+func _build_beam() -> void:
+	if not _props.has("beam"):
+		return
+	beam = Node3D.new()
+	beam.set_script(BeamPuzzleScript)
+	add_child(beam)
+	beam.setup(_props["beam"], _level["solids"])
+	beam.solved.connect(_on_beam_solved)
+	var i := 0
+	for m: Dictionary in _props["beam"]["mirrors"]:
+		_mirror_its.append(_make_interactable(self, LevelData.v3(m["pos"]), "Gira lo specchio", float(m["radius"]), beam.turn.bind(i)))
+		i += 1
+
+
+## Specchi, personaggi, santuari e forzieri fuori dall'inquadratura non si disegnano (nemmeno nelle ombre).
+func _cull_far() -> void:
+	var at := player.global_position
+	if beam != null:
+		beam.visible = at.distance_to(beam.center) < CULL_RADIUS + 5.0
+	for n: Dictionary in _npcs.values():
+		(n["node"] as Node3D).visible = at.distance_to((n["node"] as Node3D).global_position) < CULL_RADIUS
+	for sh: Dictionary in _shrines.values():
+		((sh["it"] as Node3D).get_parent() as Node3D).visible = at.distance_to(sh["pos"]) < CULL_RADIUS + 6.0   # con la portata della luce
+	for it: Node3D in chest_its.values():
+		(it.get_parent() as Node3D).visible = at.distance_to(it.global_position) < CULL_RADIUS + 5.0
+
+
+func _on_beam_solved() -> void:
+	grant_key(str(_props["beam"]["grants"]))
+	hud.toast("La luce arriva al cristallo.\nLa porta ricorda cosa vuol dire aprirsi.", 4.5)
+	Audio.play(&"chest_open", player.global_position)
+	_autosave()
+
+
+func _build_npcs() -> void:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(STORY_PATH)) != OK or not (json.data is Dictionary):
+		push_error("Storia illeggibile: " + STORY_PATH)
+		return
+	for nd: Dictionary in json.data["npcs"]:
+		var id := str(nd["id"])
+		var n := Node3D.new()
+		n.set_script(NpcScript)
+		n.data = nd
+		n.position = LevelData.v3(nd["pos"])
+		add_child(n)
+		_npcs[id] = {"node": n, "data": nd, "it": _make_interactable(n, Vector3.ZERO, "Parla con " + str(nd["name"]), 1.9, talk_to.bind(id))}
+
+
+func talk_to(id: String) -> void:
+	var nd: Dictionary = _npcs[id]["data"]
+	var d := NpcScript.pick(nd["dialogs"], {"keys": keys, "notes": notes_found, "opened": chests_opened, "flags": flags})
+	if d.is_empty() or dialogue.is_open() or get_tree().paused:
+		return
+	dialogue.start(str(nd["name"]), LevelData.color(nd["color"]), d["lines"], float(nd.get("voice", 1.0)))
+	if bool(d.get("once", false)):
+		# Il regalo si da' subito (e si salva): chiudere il gioco a meta' dialogo non lo fa perdere ne' ripetere.
+		flags.append(str(d["id"]))
+		if d.has("bonus"):
+			_apply_bonus(d["bonus"])
+			Audio.play(&"item_get", player.global_position, -3.0)
+		_autosave()
+
+
+func _apply_bonus(bonus: Dictionary) -> void:
+	if bonus.has("max_hp"):
+		player.add_max_hp(int(bonus["max_hp"]))
+	if bonus.has("max_stamina"):
+		player.add_max_stamina(float(bonus["max_stamina"]))
+	if bonus.has("max_flasks"):
+		player.add_max_flasks(int(bonus["max_flasks"]))
+	if bonus.has("max_bombs"):
+		player.add_max_bombs(int(bonus["max_bombs"]))
+
+
+func _on_tool_requested(tool: String) -> void:
+	if tool == "bombs":
+		throw_bomb()
+	elif tool == "hook":
+		fire_hook()
+
+
+func throw_bomb() -> void:
+	if player.bombs <= 0:
+		hud.toast("Bombe finite. Il santuario le ricarica.", 1.8)
+		return
+	player.bombs -= 1
+	var b := Node3D.new()
+	b.set_script(BombScript)
+	b.velocity = player.facing * 4.6 + Vector3(0, 5.0, 0)
+	b.exclude = [player.get_rid()] as Array[RID]
+	b.exploded.connect(_explode)
+	b.position = player.global_position + player.facing * 0.3 + Vector3(0, 0.9, 0)
+	add_child(b)
+	_sync_hud()
+
+
+func _explode(pos: Vector3) -> void:
+	Audio.play(&"boom", pos, 2.0)
+	Fx.burst(pos, Color(1.0, 0.75, 0.35), 34, 2.0)
+	Fx.burst(pos + Vector3(0, 0.3, 0), Color(0.45, 0.42, 0.42, 0.8), 26, 1.1)
+	Fx.flash(pos, BLAST_RADIUS)
+	Fx.add_trauma(0.65)
+	for e in enemies:
+		if e.alive and e.global_position.distance_to(pos) < BLAST_RADIUS + 0.4:
+			e.take_damage(BLAST_DAMAGE, pos, true)
+	if not bool(player.call("is_dead")) and player.global_position.distance_to(pos) < BLAST_SELF_RADIUS:
+		player.take_damage(1, pos)
+	for id: String in _gates:
+		var g: Dictionary = _gates[id]
+		if g["crack"] and id not in walls_broken:
+			var center: Vector3 = (g["body"] as Node3D).global_position
+			var half: Vector3 = ((g["col"] as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			if pos.clamp(center - half, center + half).distance_to(pos) < BLAST_RADIUS - 0.3:   # dal punto del muro piu' vicino
+				break_wall(id)
+
+
+## Abbatte un muro crepato. `instant` = ripristino del salvataggio, senza effetti.
+func break_wall(id: String, instant := false) -> void:
+	if id in walls_broken or not _gates.has(id) or not bool(_gates[id]["crack"]):
+		return
+	walls_broken.append(id)
+	var g: Dictionary = _gates[id]
+	if g["hint_it"] != null:
+		(g["hint_it"] as Node3D).set("enabled", false)
+	var body: StaticBody3D = g["body"]
+	var col: CollisionShape3D = g["col"]
+	body.visible = false
+	if instant:
+		col.disabled = true
+		return
+	col.set_deferred("disabled", true)
+	var size: Vector3 = (col.shape as BoxShape3D).size
+	for k: float in [-0.3, 0.0, 0.3]:
+		Fx.burst(body.global_position + (Vector3(k * size.x, 0, 0) if size.x > size.z else Vector3(0, 0, k * size.z)), Color(0.6, 0.55, 0.55), 20, 1.3)
+	Audio.play(&"chest_open", body.global_position, -4.0)
+	_autosave()
+
+
+## Il rampino: prima gli anelli a portata (davanti al robot), poi i nemici leggeri.
+func fire_hook() -> void:
+	Audio.play(&"hook", player.global_position)
+	# Con piu' anelli davanti vince quello che porta piu' lontano: vicino al bordo c'e' anche quello della propria sponda.
+	var best := {}
+	var best_d := 3.0
+	for h: Dictionary in _hooks:
+		var d: Vector3 = h["pos"] - player.global_position
+		d.y = 0.0
+		var gain := player.global_position.distance_to(h["land"])
+		if d.length() <= float(h["range"]) and gain > best_d and player.facing.dot(d.normalized()) > 0.45:
+			best = h
+			best_d = gain
+	if not best.is_empty():
+		player.start_grapple(best["land"])
+		return
+	var prey: CharacterBody3D = null
+	best_d = PULL_RANGE
+	for e in enemies:
+		var d: Vector3 = e.global_position - player.global_position
+		if not e.alive or absf(d.y) > 1.2:
+			continue
+		d.y = 0.0
+		if d.length() < best_d and player.facing.dot(d.normalized()) > 0.6 and _clear_line(e):
+			prey = e
+			best_d = d.length()
+	if prey == null:
+		player.show_rope(player.global_position + player.facing * 3.5 + Vector3(0, 0.6, 0), 0.12)
+		return
+	player.show_rope(prey.global_position + Vector3(0, 0.6, 0), 0.2)
+	if not prey.pull_to(player.global_position):   # troppo pesante
+		Fx.burst(prey.global_position + Vector3(0, 0.8, 0), Color(0.7, 0.88, 1.0), 10)
+		Audio.play(&"enemy_hurt", prey.global_position, -4.0, 0.6)
+
+
+func _clear_line(e: CharacterBody3D) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 0.7, 0), e.global_position + Vector3(0, 0.6, 0))
+	q.exclude = [player.get_rid(), e.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 func _build_bridges() -> void:
 	for bd: Dictionary in _props["bridges"]:
 		var bmin := LevelData.v3(bd["min"])
@@ -608,11 +879,10 @@ func _build_bridges() -> void:
 		mat.albedo_color = Color(0.4, 0.95, 1.0, 0.0)
 		mat.emission_enabled = true
 		mat.emission = Color(0.4, 0.95, 1.0)
-		mat.emission_energy_multiplier = 1.5
+		mat.emission_energy_multiplier = 0.35
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var bm := BoxMesh.new()
-		bm.size = bmax - bmin
-		var mi := _mesh(body, bm, mat, Vector3.ZERO)
+		# Entrambi i ponti si percorrono lungo z.
+		var mi := _mesh(body, LevelArt.bridge_mesh(bmax - bmin, true), mat, Vector3.ZERO)
 		mi.visible = false
 		_bridges[str(bd["id"])] = {"col": col, "mesh": mi, "mat": mat, "center": center, "requires": str(bd["requires"])}
 
@@ -629,6 +899,9 @@ func _build_player() -> void:
 	player.connect("died", _on_player_died)
 	player.connect("fell", _on_player_fell)
 	player.connect("stats_changed", _sync_hud)
+	player.connect("tool_requested", _on_tool_requested)
+	for id: String in _npcs:
+		_npcs[id]["node"].target = player
 
 
 func _build_enemies() -> void:
@@ -726,6 +999,7 @@ static func zone_title(id: String) -> String:
 		"vault": return "La Camera dei Segni"
 		"serra": return "La Serra"
 		"obs": return "L'Osservatorio"
+		"mine": return "Le Gallerie"
 	return ""
 
 
@@ -779,6 +1053,7 @@ func _snap_camera() -> void:
 	camera.global_position = _cam_focus + _cam_offset
 	if motes != null:
 		motes.global_position = _cam_focus + Vector3(0, 1.0, 0)
+	_cull_t = 0.0
 	_update_tint(0.0, true)   # un teletrasporto (santuario, respawn) non deve far "scivolare" i colori
 
 
@@ -810,10 +1085,13 @@ func _build_ui() -> void:
 	map_view.setup(FileAccess.get_file_as_string(LEVEL_PATH), _level, func() -> PackedStringArray: return PackedStringArray(keys))
 	map_view.player = player
 	map_view.markers = _map_markers
+	dialogue = CanvasLayer.new()
+	dialogue.set_script(DialogueScript)
+	add_child(dialogue)
 	pause_menu = CanvasLayer.new()
 	pause_menu.set_script(PauseMenuScript)
 	pause_menu.can_open = func() -> bool:
-		return not notebook.visible and not map_view.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
+		return not dialogue.visible and not notebook.visible and not map_view.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
 	pause_menu.objective_text = func() -> String:
 		return ObjectivesScript.next_step(keys, Vector2i(chests_opened.size(), chest_its.size()), Vector2i(notes_found.size(), _notes.size()), ending_reached)
 	pause_menu.menu_requested.connect(go_to_menu)
@@ -837,6 +1115,7 @@ func _sync_hud() -> void:
 	hud.set_hp(player.hp, player.max_hp)
 	hud.set_stamina(player.stamina, player.max_stamina)
 	hud.set_flasks(player.flasks, player.max_flasks)
+	hud.set_tool(player.current_tool(), player.bombs)
 
 
 # ===========================================================================
@@ -863,6 +1142,16 @@ func _process(delta: float) -> void:
 	if motes != null:
 		motes.global_position = _cam_focus + Vector3(0, 1.0, 0)
 	Audio.set_listener(player.global_position + Vector3(0, 1.0, 0), deg_to_rad(CAMERA_YAW_DEG))
+	_cull_t -= delta
+	if _cull_t <= 0.0:
+		_cull_t = 0.25
+		_cull_far()
+	for h: Dictionary in _hooks:
+		var lit := keys.has("hook") and player.global_position.distance_to(h["pos"]) < float(h["range"])
+		(h["mat"] as StandardMaterial3D).emission_energy_multiplier = 2.4 + sin(play_time * 6.0) * 0.6 if lit else 0.4
+	DecorScript.set_walker(decor_nodes, player.global_position)
+	for m in _stone_mats:
+		m.set_shader_parameter("hero", target_pos - Vector3(0, 0.8, 0))
 	_update_interaction()
 	_update_boss_bar()
 
@@ -977,12 +1266,7 @@ func open_chest(id: String) -> void:
 	_open_chest_visual(it)
 	chests_opened.append(id)
 	var bonus: Dictionary = c.get("bonus", {})
-	if bonus.has("max_hp"):
-		player.add_max_hp(int(bonus["max_hp"]))
-	if bonus.has("max_stamina"):
-		player.add_max_stamina(float(bonus["max_stamina"]))
-	if bonus.has("max_flasks"):
-		player.add_max_flasks(int(bonus["max_flasks"]))
+	_apply_bonus(bonus)
 	if c.get("grants") != null:
 		grant_key(str(c["grants"]))
 	hud.toast(str(c.get("toast", "")), 5.0)
@@ -1079,18 +1363,25 @@ func grant_key(key: String, instant := false) -> void:
 	keys.append(key)
 	if key == "lantern":
 		player.set_lantern(true)
+	if key in TOOL_KEYS:
+		player.add_tool(key)
 	for id: String in _bridges:
 		var b: Dictionary = _bridges[id]
 		if b["requires"] == key:
 			_reveal_bridge(b, instant)
 	for id: String in _gates:
 		var g: Dictionary = _gates[id]
-		if g["opened_by"] == key:
+		if g["opened_by"] == key and not g["crack"]:
 			_open_gate(g, instant)
 	if _props.has("glyphs") and key == str(_props["glyphs"]["grants"]):
 		glyph_progress = _glyph_plates.size()
 		for i in range(_glyph_plates.size()):
 			_light_plate(i, true)
+	if beam != null and key == str(_props["beam"]["grants"]):
+		if not beam.is_solved:
+			beam.set_solved()
+		for it in _mirror_its:
+			it.set("enabled", false)
 	if instant:
 		for e in enemies:
 			if e.grants == key:
@@ -1147,6 +1438,8 @@ func _known_keys() -> Array[String]:
 	for e: Dictionary in _props["enemies"]:
 		if e.get("grants") != null:
 			known.append(str(e["grants"]))
+	if _props.has("beam"):
+		known.append(str(_props["beam"]["grants"]))
 	return known
 
 
@@ -1159,6 +1452,9 @@ func get_save_data() -> Dictionary:
 		"max_hp": player.max_hp,
 		"max_stamina": player.max_stamina,
 		"max_flasks": player.max_flasks,
+		"max_bombs": player.max_bombs,
+		"flags": flags.duplicate(),
+		"walls": walls_broken.duplicate(),
 		"explored": map_view.serialize() if map_view != null else "",
 		"deaths": deaths,
 		"play_time": play_time,
@@ -1198,6 +1494,17 @@ func apply_save_data(d: Dictionary) -> void:
 	player.max_hp = clampi(int(d.get("max_hp", player.max_hp)), 1, 40)
 	player.max_stamina = clampf(float(d.get("max_stamina", player.max_stamina)), 10.0, 1000.0)
 	player.max_flasks = clampi(int(d.get("max_flasks", player.max_flasks)), 0, 20)
+	player.max_bombs = clampi(int(d.get("max_bombs", player.max_bombs)), 0, 20)
+	for id: Variant in _list(d, "walls"):
+		break_wall(str(id), true)
+	var known_flags := {}
+	for nid: String in _npcs:
+		for dl: Dictionary in _npcs[nid]["data"]["dialogs"]:
+			if bool(dl.get("once", false)):
+				known_flags[str(dl["id"])] = true
+	for f: Variant in _list(d, "flags"):
+		if known_flags.has(str(f)) and str(f) not in flags:
+			flags.append(str(f))
 	var known := _known_keys()
 	for k: Variant in _list(d, "keys"):
 		if known.has(str(k)):
@@ -1264,30 +1571,6 @@ func _mat(color: Color, emission_energy: float = 0.0) -> StandardMaterial3D:
 	return m
 
 
-func _world_mat(tint: Color) -> StandardMaterial3D:
-	## Materiale con griglia di piastrelle in coordinate-mondo (funziona anche su rampe e muri).
-	var m := StandardMaterial3D.new()
-	m.albedo_color = tint
-	m.albedo_texture = _grid_tex
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-	m.roughness = 0.85
-	return m
-
-
-func _make_grid_texture() -> ImageTexture:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in range(64):
-		for x in range(64):
-			var edge := x < 2 or y < 2
-			var c := 0.78 if edge else 1.0
-			var n := 0.96 + 0.04 * sin(float(x) * 0.7) * sin(float(y) * 0.9)
-			img.set_pixel(x, y, Color(c * n, c * n, c * n, 1.0))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-
 func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -1326,8 +1609,9 @@ func _box_body(a: Vector3, b: Vector3) -> StaticBody3D:
 	return body
 
 
-func _add_box_faces(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
+func _add_box_faces(st: SurfaceTool, a: Vector3, b: Vector3, patina: Color, edges: bool) -> void:
 	## 12 triangoli di una scatola, con normali per faccia; in Godot la faccia frontale e' oraria.
+	## Colore = patina della zona; UV/UV2 = posizione e misura della faccia in metri (spigoli consumati, vedi stone.gdshader).
 	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
 	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
 	var c := (lo + hi) * 0.5
@@ -1349,8 +1633,14 @@ func _add_box_faces(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
 				p2 = tmp
 				cross = -cross
 			var n := -cross.normalized()
+			var axis := n.abs().max_axis_index()
+			var u := (axis + 1) % 3
+			var w := (axis + 2) % 3
 			for pt: Vector3 in [p0, p1, p2]:
 				st.set_normal(n)
+				st.set_color(patina)
+				st.set_uv(Vector2(pt[u] - lo[u], pt[w] - lo[w]))
+				st.set_uv2(Vector2(hi[u] - lo[u], hi[w] - lo[w]) if edges else Vector2.ZERO)
 				st.add_vertex(pt)
 
 
@@ -1377,6 +1667,7 @@ func _add_wedge(start: Vector3, end: Vector3, width: float, mat: Material) -> St
 	var tris := [[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4], [0, 4, 5], [0, 5, 1], [0, 2, 4], [1, 5, 3]]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var patina := LevelArt.patina(zone_at(center))
 	for t: Array in tris:
 		var a: Vector3 = p[t[0]]
 		var b: Vector3 = p[t[1]]
@@ -1392,6 +1683,7 @@ func _add_wedge(start: Vector3, end: Vector3, width: float, mat: Material) -> St
 		var n := -cross.normalized()
 		for v: Vector3 in [a, b, c]:
 			st.set_normal(n)
+			st.set_color(patina)
 			st.add_vertex(v)
 	var body := StaticBody3D.new()
 	var mi := MeshInstance3D.new()

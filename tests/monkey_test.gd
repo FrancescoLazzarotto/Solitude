@@ -6,7 +6,7 @@ extends SceneTree
 
 const SECONDS_PER_RUN := 150.0
 const SEEDS := [101, 2027, 777]
-const ACTIONS := ["attack", "roll", "heal", "interact"]
+const ACTIONS := ["attack", "attack", "roll", "heal", "interact", "parry", "tool", "tool_next"]
 
 var fails := 0
 var main: Node
@@ -20,7 +20,7 @@ func check(name: String, cond: bool, extra := "") -> void:
 
 
 func release_all() -> void:
-	for a in ["move_left", "move_right", "move_up", "move_down", "attack", "roll", "heal", "interact", "toggle_notebook", "toggle_map", "pause"]:
+	for a in ["move_left", "move_right", "move_up", "move_down", "attack", "roll", "heal", "interact", "parry", "tool", "tool_next", "toggle_notebook", "toggle_map", "pause"]:
 		Input.action_release(a)
 
 
@@ -36,6 +36,8 @@ func world_ok() -> String:
 		return "stamina fuori limiti: %f/%f" % [p.stamina, p.max_stamina]
 	if p.flasks < 0 or p.flasks > p.max_flasks:
 		return "fiaschette fuori limiti"
+	if p.bombs < 0 or p.bombs > p.max_bombs:
+		return "bombe fuori limiti"
 	for e in main.enemies:
 		var q: Vector3 = e.global_position
 		if not (is_finite(q.x) and is_finite(q.y) and is_finite(q.z)):
@@ -64,6 +66,10 @@ func run(seed_value: int) -> void:
 	for cid: String in main.chest_its.keys():
 		if cid != "core":
 			interest.append((main.chest_its[cid] as Node3D).global_position)
+	for n: Dictionary in main._npcs.values():
+		interest.append((n["node"] as Node3D).global_position)
+	for m: Node3D in main._mirror_its:
+		interest.append(m.global_position)
 	for nid: String in main._notes.keys():
 		interest.append((main._notes[nid]["it"] as Node3D).global_position)
 	for f in range(frames):
@@ -100,7 +106,7 @@ func run(seed_value: int) -> void:
 		elif f % 20 == 3:
 			Input.action_release("toggle_notebook")
 			Input.action_release("toggle_map")
-			if held != "":
+			if held != "" and not (held == "attack" and f % 3 != 0):   # a volte l'attacco resta premuto: carica
 				Input.action_release(held)
 				held = ""
 		# Se un menu ha messo il gioco in pausa, lo si chiude (un giocatore lo farebbe).
@@ -109,6 +115,8 @@ func run(seed_value: int) -> void:
 				main.notebook.close()
 			if main.map_view.visible:
 				main.map_view.close()
+			if main.dialogue.visible:
+				main.dialogue.advance()
 		# A volte un teletrasporto a un santuario (come un respawn) per coprire tutto il livello.
 		if f % 600 == 599:
 			var sid: String = shrine_ids[rng.randi() % shrine_ids.size()]
@@ -159,8 +167,10 @@ func _initialize() -> void:
 		await physics_frame
 		p = main.player
 		# Tutte le chiavi tranne il nucleo (che farebbe partire il finale) e il Custode vivo.
-		for k in ["lantern", "lever", "cog", "sigil", "forge", "ember", "glyphs", "lens"]:
+		for k in ["lantern", "lever", "cog", "sigil", "forge", "ember", "glyphs", "lens", "bombs", "hook"]:
 			main.grant_key(k, true)
+		for w in ["gallery", "cache"]:
+			main.break_wall(w, true)
 		await physics_frame
 		print("=== SEME %d ===" % seed_value)
 		await run(seed_value)

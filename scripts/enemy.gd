@@ -12,9 +12,10 @@ enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, STAGGER, DEAD }
 
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const Settings := preload("res://scripts/settings.gd")
+const MeshKit := preload("res://scripts/mesh_kit.gd")
 
 ## Parametri per tipo. Il guardiano ha esattamente i valori originali.
-const CULL_DIST := 24.0   # distanza dal giocatore oltre la quale il modello non si disegna
+const CULL_DIST := 20.0   # distanza dal giocatore oltre la quale il modello non si disegna (l'angolo piu' lontano dell'inquadratura sta a ~19 m)
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const KINDS := {
 	"guardian": {
@@ -77,8 +78,14 @@ var _t := 0.0
 var _lock_dir := Vector3.FORWARD
 var _lock_aim := Vector3.FORWARD   ## direzione di tiro in 3D (verso il petto del bersaglio)
 var _hit_done := false
+var _stun := 0.0          ## > 0: stordito piu' a lungo del solito (parata, colpo caricato, bomba, rampino)
+var _exposed := false     ## dopo una parata: il prossimo colpo fa 1 danno in piu'
 var _visual: Node3D
 var _cull_t := 0.0
+var _wheels: MeshInstance3D            ## ruote (guardiano, bruto, Custode)
+var _legs: Array[MeshInstance3D] = []  ## coppie di zampe diagonali (scattante)
+var _core: MeshInstance3D              ## nucleo del Custode
+var _anim_t := 0.0
 var _model: Node3D
 var _col: CollisionShape3D
 var _body_mat: StandardMaterial3D
@@ -113,7 +120,8 @@ func _ready() -> void:
 	_visual.add_child(_model)
 	_body_mat = StandardMaterial3D.new()
 	_body_mat.albedo_color = _body_color
-	_body_mat.roughness = 0.7
+	_body_mat.roughness = 0.6
+	_body_mat.vertex_color_use_as_albedo = true   # sfumature dei pezzi nei vertici, tinta del tipo nel materiale
 	_body_mat.rim_enabled = true   # bordo di luce dello stesso colore del corpo, piu' chiaro: i nemici si leggono nel buio
 	_body_mat.rim = 0.5
 	_body_mat.rim_tint = 0.4
@@ -155,62 +163,170 @@ func _ready() -> void:
 
 
 func _build_walker_model() -> void:
-	var body := BoxMesh.new()
-	body.size = Vector3(0.9, 0.55, 1.1)
-	_add_mesh(body, _body_mat, Vector3(0.0, 0.5, 0.0))
-	var back := BoxMesh.new()
-	back.size = Vector3(0.6, 0.3, 0.6)
-	_add_mesh(back, _body_mat, Vector3(0.0, 0.9, 0.15))
-	var eye := BoxMesh.new()
-	eye.size = Vector3(0.5, 0.12, 0.08)
-	_add_mesh(eye, _eye_mat, Vector3(0.0, 0.58, -0.56))
-	for sx: float in [-0.5, 0.5]:
-		var wheel := CylinderMesh.new()
-		wheel.top_radius = 0.22
-		wheel.bottom_radius = 0.22
-		wheel.height = 0.16
-		var mi := _add_mesh(wheel, _body_mat, Vector3(sx, 0.22, 0.0))
-		mi.rotation_degrees.z = 90.0
-	if kind == "brute" or kind == "warden":
-		# Punte sulla schiena: si legge a colpo d'occhio che e' quello pericoloso.
-		for sx: float in [-0.22, 0.0, 0.22]:
-			var spike := PrismMesh.new()
-			spike.size = Vector3(0.14, 0.34, 0.14)
-			_add_mesh(spike, _body_mat, Vector3(sx, 1.18, 0.15))
+	_add_mesh(Fx.cached_mesh("enemy_" + kind, _walker_body.bind(kind)), _body_mat, Vector3.ZERO)
+	_add_mesh(Fx.cached_mesh("enemy_eye_" + kind, _walker_eye.bind(kind)), _eye_mat, Vector3.ZERO)
+	if kind == "skitter":
+		for i in range(2):
+			_legs.append(_add_mesh(Fx.cached_mesh("enemy_legs_%d" % i, _leg_pair.bind(i)), _body_mat, Vector3(0, 0.42, 0)))
+	else:
+		_wheels = _add_mesh(Fx.cached_mesh("enemy_wheels", _wheel_pair), _body_mat, Vector3(0, 0.25, 0))
 	if kind == "warden":
-		# Il nucleo luminoso sulla schiena e due piastre sulle spalle: sembra un archivio che cammina.
+		# Il nucleo luminoso sulla schiena: sembra un archivio che cammina.
 		var core_mat := StandardMaterial3D.new()
 		core_mat.albedo_color = Color(0.4, 1.0, 0.9)
 		core_mat.emission_enabled = true
 		core_mat.emission = Color(0.4, 1.0, 0.9)
-		core_mat.emission_energy_multiplier = 3.0
-		var core := SphereMesh.new()
-		core.radius = 0.16
-		core.height = 0.32
-		_add_mesh(core, core_mat, Vector3(0.0, 0.95, 0.5))
-		for sx: float in [-0.55, 0.55]:
-			var plate := BoxMesh.new()
-			plate.size = Vector3(0.12, 0.5, 0.7)
-			_add_mesh(plate, _body_mat, Vector3(sx, 0.85, 0.0))
+		core_mat.emission_energy_multiplier = 1.8
+		_core = _add_mesh(Fx.cached_mesh("enemy_core", func() -> Mesh:
+			var k := MeshKit.new()
+			k.frustum(0.0, 0.17, 0.18, 6)
+			k.frustum(0.17, 0.0, 0.18, 6, Vector3(0, 0.18, 0))
+			return k.mesh()), core_mat, Vector3(0.0, 1.22, 0.3))
+
+
+## Il corpo in una mesh sola (davanti = -Z). Ogni tipo ha una sagoma che si riconosce dall'alto.
+static func _walker_body(k_kind: String) -> Mesh:
+	var k := MeshKit.new()
+	var dark := Color(0.45, 0.45, 0.5)
+	var light := Color(1.45, 1.4, 1.35)
+	match k_kind:
+		"skitter":   # un insetto: corpo basso e appuntito, coda alzata
+			k.box(Vector3(0.66, 0.34, 0.8), 0.14, Vector3(0, 0.5, 0.05))
+			k.frustum(0.24, 0.04, 0.5, 5, Vector3(0, 0.52, -0.25), light, Basis(Vector3.RIGHT, -PI * 0.5))
+			k.frustum(0.13, 0.02, 0.55, 5, Vector3(0, 0.6, 0.35), dark, Basis(Vector3.RIGHT, 0.6))
+			for sx: float in [-0.17, 0.17]:
+				k.frustum(0.03, 0.01, 0.4, 4, Vector3(sx, 0.64, -0.2), dark, Basis(Vector3.RIGHT, -0.7) * Basis(Vector3.BACK, -sx * 2.0))
+			return k.mesh()
+		"brute":
+			k.box(Vector3(0.96, 0.62, 1.12), 0.14, Vector3(0, 0.54, 0))
+			k.box(Vector3(0.74, 0.34, 0.62), 0.1, Vector3(0, 0.94, 0.12), light)
+			k.box(Vector3(1.04, 0.24, 0.22), 0.07, Vector3(0, 0.36, -0.58), dark)   # ariete
+			for sx: float in [-1.0, 1.0]:   # corna piegate in avanti
+				k.frustum(0.11, 0.07, 0.26, 6, Vector3(0.36 * sx, 0.92, -0.2), light, Basis(Vector3.BACK, -0.9 * sx))
+				k.frustum(0.07, 0.0, 0.34, 6, Vector3(0.56 * sx, 1.08, -0.2), light, Basis(Vector3.RIGHT, -0.9))
+			for i in range(3):
+				k.frustum(0.09, 0.0, 0.3, 4, Vector3(0, 1.08, -0.05 + 0.2 * i), dark, Basis(Vector3.RIGHT, 0.35))
+		"warden":
+			k.box(Vector3(0.9, 0.6, 1.08), 0.12, Vector3(0, 0.54, 0))
+			k.box(Vector3(0.62, 0.42, 0.56), 0.1, Vector3(0, 0.98, -0.1), light)
+			k.box(Vector3(0.5, 0.24, 0.42), 0.06, Vector3(0, 0.92, 0.32), dark)
+			for sx: float in [-1.0, 1.0]:   # spallacci a libro aperto
+				k.box(Vector3(0.14, 0.58, 0.82), 0.05, Vector3(0.56 * sx, 0.88, 0.02), Color.WHITE, Basis(Vector3.BACK, -0.18 * sx))
+				k.box(Vector3(0.08, 0.48, 0.72), 0.03, Vector3(0.65 * sx, 0.88, 0.02), Color(2.4, 2.0, 1.5), Basis(Vector3.BACK, -0.18 * sx))
+			for i in range(5):   # corona
+				var a := (float(i) - 2.0) * 0.5
+				k.frustum(0.06, 0.0, 0.3 if i == 2 else 0.22, 4, Vector3(sin(a) * 0.26, 1.16, -0.12 - cos(a) * 0.16), Color(2.6, 2.0, 1.1))
+		_:   # guardiano: un elmo su ruote
+			k.box(Vector3(0.86, 0.5, 1.06), 0.13, Vector3(0, 0.5, 0))
+			k.box(Vector3(0.6, 0.34, 0.6), 0.12, Vector3(0, 0.86, 0.1), light)
+			k.box(Vector3(0.1, 0.16, 0.66), 0.03, Vector3(0, 1.04, 0.1), dark)      # cresta
+			k.box(Vector3(0.94, 0.12, 0.9), 0.04, Vector3(0, 0.36, 0), dark)
+			k.frustum(0.05, 0.05, 0.3, 6, Vector3(0.24, 0.9, 0.36), dark)           # scarico
+	return k.mesh()
+
+
+static func _walker_eye(k_kind: String) -> Mesh:
+	var k := MeshKit.new()
+	match k_kind:
+		"skitter":
+			for sx: float in [-0.15, 0.15]:
+				k.box(Vector3(0.13, 0.1, 0.1), 0.03, Vector3(sx, 0.62, -0.34))
+		"brute":
+			for sx: float in [-0.18, 0.18]:
+				k.box(Vector3(0.2, 0.1, 0.1), 0.03, Vector3(sx, 0.72, -0.55), Color.WHITE, Basis(Vector3.BACK, sx * 1.6))
+		"warden":
+			k.box(Vector3(0.44, 0.09, 0.1), 0.03, Vector3(0, 1.02, -0.38))
+			k.box(Vector3(0.09, 0.26, 0.1), 0.03, Vector3(0, 0.98, -0.39))
+		_:
+			k.box(Vector3(0.5, 0.11, 0.1), 0.03, Vector3(0, 0.6, -0.52))
+	return k.mesh()
+
+
+## Due ruote dentate sullo stesso asse (l'origine e' l'asse: per farle girare basta ruotare il nodo).
+static func _wheel_pair() -> Mesh:
+	var k := MeshKit.new()
+	var axle := Basis(Vector3.BACK, PI * 0.5)
+	for sx: float in [-0.5, 0.5]:
+		k.frustum(0.22, 0.22, 0.17, 10, Vector3(sx + 0.085, 0, 0), Color(0.5, 0.5, 0.55), axle)
+		k.frustum(0.1, 0.1, 0.21, 6, Vector3(sx + 0.105, 0, 0), Color(1.5, 1.4, 1.3), axle)
+		for i in range(6):
+			var b := Basis(Vector3.RIGHT, TAU * i / 6.0)
+			k.box(Vector3(0.18, 0.09, 0.1), 0.02, Vector3(sx, 0, 0) + b * Vector3(0, 0.22, 0), Color(0.35, 0.35, 0.4), b)
+	return k.mesh()
+
+
+## Coppia di zampe in diagonale (0: davanti a sinistra + dietro a destra; 1: l'altra).
+static func _leg_pair(which: int) -> Mesh:
+	var k := MeshKit.new()
+	for e: Vector2 in ([Vector2(-1, -1), Vector2(1, 1)] if which == 0 else [Vector2(1, -1), Vector2(-1, 1)]):
+		var hip := Vector3(0.26 * e.x, 0.06, 0.24 * e.y)
+		var knee := Vector3(0.52 * e.x, 0.24, 0.42 * e.y)
+		var foot := Vector3(0.66 * e.x, -0.4, 0.56 * e.y)
+		for seg: Array in [[hip, knee, 0.06, 0.05], [knee, foot, 0.06, 0.015]]:
+			var d: Vector3 = seg[1] - seg[0]
+			k.frustum(seg[2], seg[3], d.length(), 5, seg[0], Color(1.1, 1.1, 1.15), Basis(Quaternion(Vector3.UP, d.normalized())))
+	return k.mesh()
 
 
 func _build_sentinel_model() -> void:
-	var base := CylinderMesh.new()
-	base.top_radius = 0.38
-	base.bottom_radius = 0.48
-	base.height = 0.5
-	_add_mesh(base, _body_mat, Vector3(0.0, 0.25, 0.0))
-	var dome := SphereMesh.new()
-	dome.radius = 0.4
-	dome.height = 0.8
-	_add_mesh(dome, _body_mat, Vector3(0.0, 0.85, 0.0))
-	var eye := BoxMesh.new()
-	eye.size = Vector3(0.3, 0.16, 0.12)
-	_add_mesh(eye, _eye_mat, Vector3(0.0, 0.9, -0.36))
-	for sx: float in [-0.3, 0.3]:
-		var fin := PrismMesh.new()
-		fin.size = Vector3(0.08, 0.4, 0.3)
-		_add_mesh(fin, _body_mat, Vector3(sx, 0.75, 0.15))
+	_add_mesh(Fx.cached_mesh("enemy_sentinel", func() -> Mesh:
+		var k := MeshKit.new()
+		k.frustum(0.52, 0.46, 0.16, 8, Vector3.ZERO, Color(0.6, 0.6, 0.65))
+		k.frustum(0.36, 0.26, 0.38, 8, Vector3(0, 0.16, 0))
+		k.frustum(0.3, 0.44, 0.16, 8, Vector3(0, 0.54, 0), Color(1.35, 1.35, 1.35))
+		k.frustum(0.44, 0.4, 0.2, 8, Vector3(0, 0.7, 0))
+		k.frustum(0.4, 0.16, 0.24, 8, Vector3(0, 0.9, 0), Color(1.2, 1.2, 1.2))
+		k.frustum(0.05, 0.0, 0.28, 4, Vector3(0, 1.12, 0), Color(0.6, 0.6, 0.65))
+		k.frustum(0.13, 0.11, 0.2, 8, Vector3(0, 0.82, -0.32), Color(0.5, 0.5, 0.55), Basis(Vector3.RIGHT, -PI * 0.5))   # bocca da fuoco
+		for sx: float in [-1.0, 1.0]:
+			k.box(Vector3(0.08, 0.42, 0.34), 0.03, Vector3(0.44 * sx, 0.84, 0.08), Color(0.7, 0.7, 0.75), Basis(Vector3.BACK, -0.25 * sx))
+		return k.mesh()), _body_mat, Vector3.ZERO)
+	_add_mesh(Fx.cached_mesh("enemy_sentinel_eye", func() -> Mesh:
+		var k := MeshKit.new()
+		k.frustum(0.085, 0.07, 0.05, 8, Vector3(0, 0.82, -0.51), Color.WHITE, Basis(Vector3.RIGHT, -PI * 0.5))
+		k.frustum(0.42, 0.42, 0.03, 8, Vector3(0, 0.885, 0))   # filo luminoso sotto la calotta: si vede da ogni lato
+		return k.mesh()), _eye_mat, Vector3.ZERO)
+
+
+## Vita ai modelli: ruote che girano, zampe che corrono, tremito mentre caricano, sguardo che vaga a riposo.
+## Solo grafica (sul nodo _model): direzione di tiro, scala e collisioni non cambiano.
+func _animate(delta: float) -> void:
+	_anim_t += delta
+	var sc: float = _cfg["scale"]
+	var forward := -_visual.global_basis.z
+	var speed := (velocity.x * forward.x + velocity.z * forward.z) / maxf(0.01, _visual.global_basis.z.length())
+	if _wheels != null:
+		_wheels.rotation.x = fmod(_wheels.rotation.x - speed * delta / (0.26 * sc), TAU)
+	var moving := clampf(absf(speed) / 2.0, 0.0, 1.0)
+	for i in range(_legs.size()):
+		var ph := _anim_t * 22.0 + PI * i
+		_legs[i].rotation = Vector3(sin(ph) * 0.3 * moving, 0.0, cos(ph) * 0.1 * moving)
+		_legs[i].position.y = 0.42 + maxf(0.0, cos(ph)) * 0.1 * moving
+	if _core != null:
+		_core.rotation.y = fmod(_anim_t * (3.5 if enraged else 1.2), TAU)
+		_core.position.y = 1.22 + sin(_anim_t * 2.0) * 0.05
+	var pitch := 0.0
+	var yaw := 0.0
+	var shiver := 0.0
+	match state:
+		State.IDLE:
+			yaw = sin(_anim_t * 0.7 + spawn_position.x) * 0.4
+		State.WINDUP:
+			var k := clampf(_t / float(_cfg["windup"]), 0.0, 1.0)
+			pitch = 0.2 * k if kind != "sentinel" else 0.0
+			shiver = sin(_anim_t * 70.0) * 0.03 * k
+		State.ATTACK:
+			pitch = -0.22
+		State.RECOVER:
+			pitch = -0.1 * maxf(0.0, 1.0 - _t * 2.5)
+		State.STAGGER:
+			pitch = 0.3
+			if _stun > 0.0:   # stordito: barcolla
+				yaw = sin(_anim_t * 9.0) * 0.35
+	var f := 1.0 - exp(-14.0 * delta)
+	_model.rotation.x = lerpf(_model.rotation.x, pitch, f)
+	_model.rotation.y = lerpf(_model.rotation.y, yaw, f * 0.4)
+	_model.position = Vector3(shiver, absf(sin(_anim_t * 11.0)) * 0.035 * moving, 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -291,8 +407,11 @@ func _physics_process(delta: float) -> void:
 			velocity.z = _lock_dir.z * float(_cfg["lunge_speed"])
 			if not _hit_done and dist < float(_cfg["hit_range"]):
 				_hit_done = true
-				target.call("take_damage", int(_cfg["damage"]), global_position)
-			if _t >= float(_cfg["lunge_time"]):
+				if target.has_method("try_parry") and bool(target.call("try_parry", global_position)):
+					parried()
+				else:
+					target.call("take_damage", int(_cfg["damage"]), global_position)
+			if state == State.ATTACK and _t >= float(_cfg["lunge_time"]):
 				_enter(State.RECOVER)
 		State.RECOVER:
 			_damp(delta, 35.0)
@@ -300,14 +419,19 @@ func _physics_process(delta: float) -> void:
 				_enter(State.CHASE)
 		State.STAGGER:
 			_damp(delta, 14.0)
-			if _t >= float(_cfg["stagger"]):
+			if _t >= maxf(_stun, float(_cfg["stagger"])):
 				_enter(State.CHASE)
 
 	move_and_slide()
+	if _model.visible:
+		_animate(delta)
 
 
 func _enter(new_state: State) -> void:
 	state = new_state
+	if new_state != State.STAGGER:
+		_stun = 0.0
+		_exposed = false
 	_t = 0.0
 	_hit_done = false
 	_warn.visible = new_state == State.WINDUP
@@ -407,16 +531,46 @@ func vanish() -> void:
 	_visual.visible = false
 
 
-func take_damage(amount: int, from_pos: Vector3) -> void:
+## Interrompe qualunque azione (anche di chi ha la corazza) e lascia il nemico inerme per `secs`.
+func stun(secs: float) -> void:
 	if not alive:
 		return
-	hp -= amount
+	_enter(State.STAGGER)
+	_stun = secs
+
+
+## Il robot ha parato lo scatto: stordito a lungo, spinto indietro e scoperto per un colpo.
+func parried() -> void:
+	stun(1.0 if kind == "warden" else 1.5)
+	_exposed = true
+	velocity = -_lock_dir * 5.0
+
+
+## Il rampino trascina verso `pos` i nemici leggeri. Ritorna false se e' troppo pesante (o una torretta).
+func pull_to(pos: Vector3) -> bool:
+	if not alive or kind in ["brute", "warden", "sentinel"]:
+		return false
+	var d := pos - global_position
+	d.y = 0.0
+	stun(0.9)
+	velocity = d.normalized() * sqrt(28.0 * maxf(0.0, d.length() - 1.4))   # con l'attrito dello stordimento si ferma li' davanti
+	return true
+
+
+## `heavy`: colpo caricato o bomba, rompe la corazza.
+func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
+	if not alive:
+		return
+	if _exposed:
+		_exposed = false
+		amount += 1
+	hp = maxi(0, hp - amount)
 	if kind == "warden" and not enraged and hp > 0 and hp <= max_hp / 2:
 		_enrage()
 	_flash()
 	# Corazza: chi ha "armor" non si interrompe mentre carica o scatta (altrimenti basterebbe martellare il tasto
 	# per bloccarlo per sempre e batterlo senza mai farlo agire: scoperto da tests/duel_test.gd).
-	var armored: bool = bool(_cfg.get("armor", false)) and (state == State.WINDUP or state == State.ATTACK)
+	var armored: bool = not heavy and bool(_cfg.get("armor", false)) and (state == State.WINDUP or state == State.ATTACK)
 	if not armored:
 		var away := global_position - from_pos
 		away.y = 0.0
@@ -430,8 +584,12 @@ func take_damage(amount: int, from_pos: Vector3) -> void:
 		_die()
 		return
 	Audio.play(&"enemy_hurt", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
-	if not armored:
+	if heavy:
+		stun(0.7 if kind == "warden" else 1.0)
+	elif not armored:
+		var left := _stun - _t if state == State.STAGGER else 0.0   # colpire uno stordito non lo sveglia prima
 		_enter(State.STAGGER)
+		_stun = maxf(0.0, left)
 
 
 func _die() -> void:
@@ -456,6 +614,8 @@ func reset() -> void:
 	state = State.IDLE
 	_t = 0.0
 	enraged = false
+	_stun = 0.0
+	_exposed = false
 	_attacks = 0
 	_cfg = KINDS.get(kind, KINDS["guardian"])
 	_eye_mat.albedo_color = Color(1.0, 0.65, 0.15) if kind == "warden" else Color(1.0, 0.25, 0.2)

@@ -9,9 +9,15 @@ const ACTIONS := [
 	["roll", "Rotola", [KEY_SPACE, KEY_SHIFT]],
 	["heal", "Cura", [KEY_Q]],
 	["interact", "Interagisci", [KEY_E]],
+	["parry", "Para", [KEY_K]],
+	["tool", "Strumento", [KEY_F]],
+	["tool_next", "Cambia strumento", [KEY_R]],
 	["toggle_notebook", "Taccuino", [KEY_TAB]],
 	["toggle_map", "Mappa", [KEY_M]],
 ]
+## Azioni arrivate dopo: chi aveva gia' assegnato il loro tasto predefinito ad altro riceve qui un tasto libero.
+const NEW_ACTIONS := ["parry", "tool", "tool_next"]
+const SPARE_KEYS := [KEY_L, KEY_H, KEY_G, KEY_B, KEY_N, KEY_V]
 ## Tasti che non si possono assegnare: movimento e pausa.
 const RESERVED := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ESCAPE]
 
@@ -54,6 +60,14 @@ static func sanitize(raw: Variant) -> Dictionary:
 			continue
 		used[k] = true
 		out[id] = k
+	for id: String in NEW_ACTIONS:
+		if out.has(id) or not used.has(int(default_keys(id)[0])):
+			continue
+		for k: int in SPARE_KEYS:
+			if not used.has(k):
+				used[k] = true
+				out[id] = k
+				break
 	return out
 
 
