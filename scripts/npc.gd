@@ -16,6 +16,7 @@ var _body: MeshInstance3D
 var _walk: Array[Vector3] = []   ## chi passeggia va avanti e indietro fra questi punti; si ferma quando il robot si avvicina
 var _leg := 0
 var _pause := 0.0
+var _mark: MeshInstance3D
 const WALK_SPEED := 0.9
 
 
@@ -28,7 +29,9 @@ static func pick(dialogs: Array, ctx: Dictionary) -> Dictionary:
 			continue
 		if _count_in(d.get("keys", []), ctx["keys"]) == (d.get("keys", []) as Array).size() \
 				and _count_in(d.get("notes", []), ctx["notes"]) == (d.get("notes", []) as Array).size() \
-				and _count_in(d.get("not_opened", []), ctx["opened"]) == 0:
+				and _count_in(d.get("not_opened", []), ctx["opened"]) == 0 \
+				and _count_in(d.get("flags", []), ctx["flags"]) == (d.get("flags", []) as Array).size() \
+				and _count_in(d.get("not_flags", []), ctx["flags"]) == 0:
 			return d
 	return {}
 
@@ -185,8 +188,29 @@ func move_to(pos: Vector3, yaw_degrees: float) -> void:
 	_body.rotation.y = _yaw
 
 
+## Il segno sopra la testa: questo personaggio ha qualcosa di nuovo da dire o da chiedere.
+func set_mark(on: bool) -> void:
+	if _mark == null:
+		if not on:
+			return
+		var k := MeshKit.new()
+		k.frustum(0.0, 0.13, 0.16, 4)
+		k.frustum(0.13, 0.0, 0.3, 4, Vector3(0, 0.16, 0))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(1.0, 0.85, 0.35)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.75, 0.25)
+		m.emission_energy_multiplier = 1.8
+		_mark = _mesh(self, k.mesh(), m)
+		_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mark.visible = on
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if _mark != null and _mark.visible:
+		_mark.position.y = 1.75 + sin(_t * 3.0) * 0.07
+		_mark.rotation.y = _t * 1.6
 	_head.position.y = float(HEAD_Y.get(str(data.get("style", "")), 0.92)) + sin(_t * 1.8 + _yaw) * 0.025
 	var near := target != null and target.global_position.distance_to(global_position) < 2.4
 	if not _walk.is_empty() and not near:

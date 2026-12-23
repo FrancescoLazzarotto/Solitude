@@ -1154,6 +1154,12 @@
       {"kind": "lamp", "pos": [23.375, 0.0, -23.375], "yaw": 0, "zone": "mine"},
       {"kind": "sacks", "pos": [28.625, 0.0, -8.125], "yaw": 0, "zone": "mine"},
       {"kind": "lamp", "pos": [28.875, 0.0, -10.875], "yaw": 0, "zone": "mine"}
+    ],
+    "items": [
+      {"id": "yeast", "pos": [20.6, 0.0, -2.7], "radius": 1.7, "needs": "qb_start", "name": "il lievito madre", "text": "Un vaso coperto da un panno, caldo come se respirasse.\nÈ cresciuto per tutto questo tempo, senza che nessuno glielo chiedesse.", "color": [0.95, 0.85, 0.6]},
+      {"id": "kite", "pos": [-26.6, 0.0, -23.6], "radius": 1.7, "needs": "qd_start", "name": "l'aquilone", "text": "Un aquilone di carta da mappe. Sul retro, a matita: «per quando torna il vento».", "color": [1.0, 0.5, 0.5]},
+      {"id": "amethyst", "pos": [28.6, 0.0, -22.4], "radius": 1.7, "needs": "qe_start", "name": "un'ametista grezza", "text": "Un cristallo che trattiene la luce un attimo più del dovuto.\nSembra che ci stia pensando.", "color": [0.85, 0.5, 1.0]},
+      {"id": "medal", "pos": [-27.3, 0.4, 0.0], "radius": 1.7, "needs": "qf_start", "name": "la medaglia di Ulisse", "text": "Una medaglia da guardiano, lucidata da poco.\nDietro c'è inciso: «se mi dimentico, ricordamelo tu».", "color": [1.0, 0.8, 0.4]}
     ]
   }
 }

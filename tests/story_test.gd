@@ -65,7 +65,7 @@ func _initialize() -> void:
 	for n: Dictionary in story["npcs"]:
 		pts.append(Vector2(n["pos"][0], n["pos"][2]))
 		var last: Dictionary = (n["dialogs"] as Array).back()
-		if last.has("keys") or last.has("once") or last.has("min_notes") or last.has("notes"):
+		if last.has("flags") or last.has("keys") or last.has("once") or last.has("min_notes") or last.has("notes"):
 			problems.append("%s: l'ultimo dialogo deve valere sempre" % n["id"])
 		for d: Dictionary in n["dialogs"]:
 			if ids.has(d["id"]):

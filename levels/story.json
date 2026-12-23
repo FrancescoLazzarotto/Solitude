@@ -346,6 +346,19 @@
           ]
         },
         {
+          "quest": true,
+          "once": true,
+          "id": "qc_eco",
+          "flags": [
+            "qc_start"
+          ],
+          "lines": [
+            "Un nome per un calco? Non è previsto. Nel manuale c'è una pagina apposta per dire che non è previsto.",
+            "...L'ho scritta io, quella pagina. Due volte. Tieni: è una riga bianca del registro grande, tagliata con cura.",
+            "Portala al contabile, all'ingresso della città. Se la incolla lui, esiste. Funziona così da sempre, purtroppo."
+          ]
+        },
+        {
           "id": "e_end",
           "keys": [
             "atlas"
@@ -863,6 +876,44 @@
       "hat": 3,
       "dialogs": [
         {
+          "quest": true,
+          "once": true,
+          "id": "qb_done",
+          "flags": [
+            "qb_oreste"
+          ],
+          "bonus": {
+            "max_flasks": 1
+          },
+          "lines": [
+            "Ha detto che era salato? Era SALATO? Il mio pane di ieri non sapeva di niente, quello di oggi è sbagliato!",
+            "È il giorno più bello della mia vita. Tieni, e se domani viene storto anche quello, torna. (Fiaschette massime +1)"
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qb_bread",
+          "flags": [
+            "it_yeast"
+          ],
+          "lines": [
+            "È vivo! Guarda, si muove! Il mio non si muove, il mio aspetta.",
+            "Dammi un attimo... ecco. Una pagnotta. È tutta storta. Non ne avevo mai vista una storta.",
+            "Portala a Oreste, sulla panchina in piazza. È l'unico che si ricorda che sapore dovrebbe avere."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qb_start",
+          "lines": [
+            "Il mio pane è perfetto. È perfetto da sempre, ed è questo il guaio: è copiato. Non lievita, arriva già lievitato.",
+            "Il giardiniere della Serra teneva un vaso di lievito vero, lungo il muro dei rampicanti. Se è ancora vivo...",
+            "Lo so, è assurdo. Ma l'unica cosa che cresceva da sola, qui, stava in quella serra."
+          ]
+        },
+        {
           "id": "cz_mica_0",
           "keys": [
             "bells"
@@ -910,6 +961,34 @@
       ],
       "dialogs": [
         {
+          "quest": true,
+          "once": true,
+          "id": "qa_done",
+          "flags": [
+            "qa_pesca",
+            "qa_vetro",
+            "qa_nove"
+          ],
+          "bonus": {
+            "max_stamina": 25
+          },
+          "lines": [
+            "Tutte e tre? Consegnate? E le hanno... aperte?",
+            "In tutti questi anni nessuno mi aveva mai chiesto cosa ci fosse scritto. Erano fogli bianchi: copiavano le buste, non le lettere.",
+            "Ma questa, in fondo alla borsa, no. È indirizzata a chi consegna le altre. Dice solo: «Grazie di averlo chiesto». (Stamina massima +25)"
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qa_start",
+          "lines": [
+            "Senti, tu che cammini tanto. Ho tre lettere e due gambe che ormai conoscono solo questa piazza.",
+            "Una per la pescatrice delle Chiuse, una per la vetraia dei Lanternai, una per Calco Nove, ai Calchi.",
+            "Non leggerle! Cioè, leggile pure. Cioè, fa' che le leggano loro."
+          ]
+        },
+        {
           "id": "cz_posta_0",
           "keys": [
             "tower"
@@ -946,6 +1025,44 @@
       "style": "citizen",
       "hat": 0,
       "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qf_done",
+          "flags": [
+            "it_medal"
+          ],
+          "bonus": {
+            "max_hp": 1
+          },
+          "lines": [
+            "Questa è sua. L'ha lucidata. Capisci? Non si ricordava chi era, e la lucidava lo stesso.",
+            "Ulisse faceva la guardia alla cisterna, e un giorno ha smesso di rispondere e ha cominciato a caricare chiunque. Dicevano: è un bruto. Era mio fratello.",
+            "Gliela riporto io, quando dorme. Tu tieni questo. Il cuore di uno che aspetta diventa grosso per forza. (Salute massima +1)"
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qb_oreste",
+          "flags": [
+            "qb_bread"
+          ],
+          "lines": [
+            "Pane? Da Mica? Ah, no, grazie, ne ho già... aspetta. È storto.",
+            "È salato. Accidenti, è troppo salato. Dille che è troppo salato. E dille che ne voglio ancora."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qf_start",
+          "lines": [
+            "Siediti un momento. No? Neanche gli altri si siedono mai.",
+            "Avevo un fratello, Ulisse, di guardia alla vecchia cisterna, a ovest del cortile. Prima di noi copie c'erano già i guardiani.",
+            "Portava una medaglia. Se passi di là, guarda in fondo, sulla pedana. Non voglio che lo svegli. Voglio solo sapere se ce l'ha ancora."
+          ]
+        },
         {
           "id": "cz_nonni_0",
           "keys": [
@@ -994,6 +1111,77 @@
       ],
       "dialogs": [
         {
+          "quest": true,
+          "once": true,
+          "id": "qc_conta",
+          "flags": [
+            "qc_eco"
+          ],
+          "lines": [
+            "Una riga in più? Quattrocentotredici? Ma il numero è quattrocentododici da... da sempre.",
+            "Oh. Che strano. L'ho scritto e non è crollato niente.",
+            "Vai, diglielo. E digli che il campo «nome» è obbligatorio."
+          ]
+        },
+        {
+          "quest": true,
+          "once": false,
+          "id": "qg_ask",
+          "flags": [
+            "qg_start"
+          ],
+          "not_flags": [
+            "qg_done"
+          ],
+          "lines": [
+            "Allora? Quanti calchi FINITI ci sono, in piedi, nella prima stanza dei Calchi? Quelli ancora nello stampo non contano."
+          ],
+          "choices": [
+            {
+              "text": "Quattro",
+              "lines": [
+                "Quattro? No, no. Ricordo che ne mancava uno, e mi dava fastidio. Riconta, per piacere."
+              ]
+            },
+            {
+              "text": "Cinque",
+              "set": [
+                "qg_done"
+              ],
+              "bonus": {
+                "max_bombs": 1,
+                "max_stamina": 10
+              },
+              "lines": [
+                "Cinque! Sì! Era quello sull'angolo, si nasconde sempre dietro agli altri.",
+                "Prendi, l'avevo messa a bilancio sotto «imprevisti». E tu lo sei. (Bombe massime +1, stamina massima +10)"
+              ]
+            },
+            {
+              "text": "Sei",
+              "lines": [
+                "Sei? Hai contato anche quello nello stampo. Lui non è pronto, non si offende. Riconta."
+              ]
+            },
+            {
+              "text": "Non lo so ancora",
+              "lines": [
+                "Almeno sei onesto. Io a questo punto di solito invento."
+              ]
+            }
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qg_start",
+          "lines": [
+            "Mi serve un favore da contabile. Nella prima stanza dei Calchi ci sono delle statue finite, in piedi sul piedistallo.",
+            "Quante sono? Io ogni volta arrivo a quattro, ma il registro dice un altro numero e non voglio dirti quale.",
+            "Se ci sono guardie in giro, contale dopo."
+          ]
+        },
+        {
           "id": "cz_conta_0",
           "keys": [
             "atlas"
@@ -1029,6 +1217,18 @@
       "style": "citizen",
       "hat": 0,
       "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qa_pesca",
+          "flags": [
+            "qa_start"
+          ],
+          "lines": [
+            "Una lettera? Per me? Aspetta, ho le mani bagnate. No, non le ho bagnate. Quasi mi dispiace.",
+            "È vuota. Un foglio bianco. Sai che ti dico? È la cosa più bella che mi abbiano mai scritto. Ci disegno un pesce."
+          ]
+        },
         {
           "id": "cz_pesca_0",
           "keys": [
@@ -1083,6 +1283,44 @@
         ]
       ],
       "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qe_done",
+          "flags": [
+            "it_amethyst"
+          ],
+          "bonus": {
+            "max_stamina": 20
+          },
+          "lines": [
+            "Eccola! Guarda: la luce ci entra, ci pensa, e ne esce viola. Il vetro non sa farlo, il vetro obbedisce.",
+            "Ne faccio una finestra. La prima di questo quartiere che non lascia passare la luce com'era.",
+            "Tieni questi, li portavo io: con gli occhi riposati si corre di più. (Stamina massima +20)"
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qa_vetro",
+          "flags": [
+            "qa_start"
+          ],
+          "lines": [
+            "Dal postino? Di solito mi porta solo buste.",
+            "Anche questa è bianca. Però in controluce... si vede la trama della carta. Ogni foglio è diverso. Non me n'ero mai accorta."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qe_start",
+          "lines": [
+            "Tu che vai dappertutto: sai cos'è un colore che non ho mai visto? No? Neanch'io, è questo il punto.",
+            "I minatori parlavano di cristalli viola, nelle Gallerie oltre la voragine, in fondo dove comincia il raggio.",
+            "Portamene uno. Uno solo. Voglio sapere cosa succede alla luce quando ci ripensa."
+          ]
+        },
         {
           "id": "cz_vetro_0",
           "keys": [
@@ -1165,6 +1403,33 @@
       ],
       "dialogs": [
         {
+          "quest": true,
+          "once": true,
+          "id": "qd_done",
+          "flags": [
+            "it_kite"
+          ],
+          "bonus": {
+            "max_bombs": 1,
+            "max_stamina": 10
+          },
+          "lines": [
+            "IL MIO AQUILONE! Dov'era? All'Osservatorio? Ma è lontanissimo! È andato più lontano di me!",
+            "Il signore dei telescopi diceva che il vento non c'è più. Ma se è arrivato fin lì, un po' di vento c'era.",
+            "Tieni, erano per la festa. Fanno il botto. (Bombe massime +1, stamina massima +10)"
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qd_start",
+          "lines": [
+            "Hai visto un aquilone? È fatto con una mappa, perché così se si perde sa dov'è.",
+            "È volato su, su, oltre il muro, verso la casa dei telescopi. Dopo la cisterna. Io lì non ci posso andare, c'è buio.",
+            "Se lo trovi non piegarlo!"
+          ]
+        },
+        {
           "id": "cz_bimba_0",
           "keys": [
             "bells"
@@ -1200,6 +1465,73 @@
       "hat": 0,
       "dialogs": [
         {
+          "quest": true,
+          "once": true,
+          "id": "qc_done",
+          "flags": [
+            "qc_conta"
+          ],
+          "bonus": {
+            "max_hp": 1
+          },
+          "lines": [
+            "C'è una riga con dentro me? Una riga sola? Leggimela ancora.",
+            "...Adesso però bisogna scriverci qualcosa. Il contabile dice che lo spazio è di cinque lettere. Scegli tu: sei l'unico che me l'ha chiesto. (Salute massima +1)"
+          ],
+          "choices": [
+            {
+              "text": "Riso",
+              "set": [
+                "name_riso"
+              ],
+              "lines": [
+                "Riso. Perché rido! E perché si mangia. Due motivi in quattro lettere. Me ne avanza una, la tengo per dopo."
+              ]
+            },
+            {
+              "text": "Nove",
+              "set": [
+                "name_nove"
+              ],
+              "lines": [
+                "Nove. Come prima. Ma prima era un numero, e adesso me l'ha dato qualcuno. È tutta un'altra parola."
+              ]
+            },
+            {
+              "text": "Primo",
+              "set": [
+                "name_primo"
+              ],
+              "lines": [
+                "Primo? Io? Ma ce n'è già uno.",
+                "...Ah. No. Hai ragione. Di me, sono il primo."
+              ]
+            }
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qa_nove",
+          "flags": [
+            "qa_start"
+          ],
+          "lines": [
+            "A chi è indirizzata? «Al nono calco, ultimo scaffale». Sono io! Esisto anche per la posta!",
+            "È bianca. Meno male. Avevo paura che ci fosse scritto di tornare indietro."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qc_start",
+          "lines": [
+            "Posso chiederti una cosa? Tu ce l'hai, un nome? Uno vero, non un numero.",
+            "Io sono il nono. Ma se domani buttano l'ottavo, chi sono?",
+            "Quello della torre dei libri, Eco: lui scrive i nomi delle cose. Se gliene chiedessi uno anche per me?"
+          ]
+        },
+        {
           "id": "cz_nove_0",
           "keys": [
             "s_works"
@@ -1213,6 +1545,145 @@
           "lines": [
             "Mi hanno scartato perché rido. Dicono che nel disegno non c'era."
           ]
+        }
+      ],
+      "names": {
+        "name_riso": "Riso",
+        "name_nove": "Nove",
+        "name_primo": "Primo"
+      }
+    }
+  ],
+  "quests": [
+    {
+      "id": "qa",
+      "title": "Tre lettere",
+      "start": "qa_start",
+      "done": "qa_done",
+      "steps": [
+        {
+          "flag": "qa_pesca",
+          "text": "Consegna alla pescatrice, nelle Chiuse."
+        },
+        {
+          "flag": "qa_vetro",
+          "text": "Consegna alla vetraia, dai Lanternai."
+        },
+        {
+          "flag": "qa_nove",
+          "text": "Consegna a Calco Nove, ai Calchi."
+        },
+        {
+          "flag": "qa_done",
+          "text": "Torna dal postino, in piazza."
+        }
+      ]
+    },
+    {
+      "id": "qb",
+      "title": "Il pane storto",
+      "start": "qb_start",
+      "done": "qb_done",
+      "steps": [
+        {
+          "flag": "it_yeast",
+          "text": "Cerca il lievito nella Serra, lungo il muro dei rampicanti."
+        },
+        {
+          "flag": "qb_bread",
+          "text": "Riportalo a Mica, al mercato in piazza."
+        },
+        {
+          "flag": "qb_oreste",
+          "after": "qb_bread",
+          "text": "Fai assaggiare il pane a Oreste, sulla panchina."
+        },
+        {
+          "flag": "qb_done",
+          "after": "qb_oreste",
+          "text": "Racconta a Mica com'è andata."
+        }
+      ]
+    },
+    {
+      "id": "qc",
+      "title": "Una riga nel registro",
+      "start": "qc_start",
+      "done": "qc_done",
+      "steps": [
+        {
+          "flag": "qc_eco",
+          "text": "Chiedi un nome a Eco."
+        },
+        {
+          "flag": "qc_conta",
+          "after": "qc_eco",
+          "text": "Porta la riga bianca al contabile, all'ingresso della città."
+        },
+        {
+          "flag": "qc_done",
+          "after": "qc_conta",
+          "text": "Torna da Calco Nove."
+        }
+      ]
+    },
+    {
+      "id": "qd",
+      "title": "L'aquilone di carta",
+      "start": "qd_start",
+      "done": "qd_done",
+      "steps": [
+        {
+          "flag": "it_kite",
+          "text": "Cerca l'aquilone all'Osservatorio, oltre la Cisterna."
+        },
+        {
+          "flag": "qd_done",
+          "text": "Riportalo alla bambina, nelle Campane."
+        }
+      ]
+    },
+    {
+      "id": "qe",
+      "title": "Un colore mai visto",
+      "start": "qe_start",
+      "done": "qe_done",
+      "steps": [
+        {
+          "flag": "it_amethyst",
+          "text": "Trova un'ametista in fondo alle Gallerie, vicino al primo raggio."
+        },
+        {
+          "flag": "qe_done",
+          "text": "Portala alla vetraia, dai Lanternai."
+        }
+      ]
+    },
+    {
+      "id": "qf",
+      "title": "La medaglia di Ulisse",
+      "start": "qf_start",
+      "done": "qf_done",
+      "steps": [
+        {
+          "flag": "it_medal",
+          "text": "Guarda sulla pedana in fondo alla Cisterna."
+        },
+        {
+          "flag": "qf_done",
+          "text": "Torna da Oreste, in piazza."
+        }
+      ]
+    },
+    {
+      "id": "qg",
+      "title": "I conti non tornano",
+      "start": "qg_start",
+      "done": "qg_done",
+      "steps": [
+        {
+          "flag": "qg_done",
+          "text": "Conta le statue finite nella prima stanza dei Calchi, poi di' il numero al contabile."
         }
       ]
     }

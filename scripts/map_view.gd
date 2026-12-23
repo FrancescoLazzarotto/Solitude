@@ -331,6 +331,9 @@ func _draw_map() -> void:
 		match str(m["kind"]):
 			"shrine":
 				_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -px * 1.1), c + Vector2(px * 0.8, 0), c + Vector2(0, px * 1.1), c + Vector2(-px * 0.8, 0)]), Color(0.4, 1.0, 0.9))
+			"npc_quest":
+				_canvas.draw_circle(c, px * 0.95, Color(1.0, 0.8, 0.3))
+				_canvas.draw_circle(c, px * 0.55, Color(0.95, 0.65, 1.0))
 			"npc":
 				_canvas.draw_circle(c, px * 0.55, Color(0.95, 0.65, 1.0))
 			"chest":

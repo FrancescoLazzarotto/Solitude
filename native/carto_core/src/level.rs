@@ -180,6 +180,14 @@ pub struct Beam {
     pub mirrors: Vec<Mirror>,
 }
 
+/// Oggetto di un incarico: compare quando l'incarico comincia. Il validatore pretende solo che sia raggiungibile.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Item {
+    pub id: String,
+    pub pos: V3,
+    pub radius: f32,
+}
+
 /// Campana da suonare nell'ordine giusto (quello della lista).
 #[derive(Debug, Clone, Deserialize)]
 pub struct Bell {
@@ -226,6 +234,8 @@ pub struct Props {
     pub bells: Vec<Bells>,
     #[serde(default)]
     pub combos: Vec<Combo>,
+    #[serde(default)]
+    pub items: Vec<Item>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -341,6 +351,7 @@ impl Level {
             }
             granted.insert(b.grants.as_str());
         }
+        unique("oggetti", p.items.iter().map(|x| &x.id))?;
         unique("campane", p.bells.iter().flat_map(|b| b.bells.iter().map(|x| &x.id)))?;
         granted.extend(p.enemies.iter().filter_map(|e| e.group.as_deref()));
         for k in &p.combos {
@@ -663,6 +674,11 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             items.insert(format!("mirror:{}", m.id));
         }
     }
+    for it in &p.items {
+        if item_reached(grid, reach, it.pos, it.radius) {
+            items.insert(format!("item:{}", it.id));
+        }
+    }
     for b in p.bells.iter().flat_map(|b| b.bells.iter()) {
         if item_reached(grid, reach, b.pos, b.radius) {
             items.insert(format!("bell:{}", b.id));
@@ -961,6 +977,9 @@ mod tests {
         }
         for n in &l.props.notes {
             assert!(fin.contains(&format!("note:{}", n.id)), "pagina {} irraggiungibile", n.id);
+        }
+        for it in &l.props.items {
+            assert!(fin.contains(&format!("item:{}", it.id)), "oggetto {} irraggiungibile", it.id);
         }
         for n in 0..l.props.enemies.len() {
             assert!(fin.contains(&format!("enemy:{n}")), "nemico {n} irraggiungibile");
@@ -1347,6 +1366,9 @@ mod tests {
         }
         for n in &l.props.notes {
             on_floor(&format!("pagina {}", n.id), n.pos);
+        }
+        for it in &l.props.items {
+            on_floor(&format!("oggetto {}", it.id), it.pos);
         }
         on_floor("stone", l.props.stone.pos);
         on_floor("lever", l.props.levers[0].pos);

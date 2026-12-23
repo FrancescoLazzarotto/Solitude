@@ -148,6 +148,10 @@ var _scenes: Dictionary = {}
 var _scene_queue: Array[String] = []
 var _scene_wait := 0.0
 var scenes_auto := not Paths.is_test()
+var _quests: Array = []                ## incarichi, da levels/story.json
+var _quest_seen: Dictionary = {}       ## id -> stato gia' annunciato (0 da iniziare, 1 in corso, 2 finito)
+var _items: Dictionary = {}            ## id -> {node, it, data}
+var _choice_handler := Callable()
 var ending_choice := ""                ## "finish" | "leave"
 var _cull_t := 0.0
 
@@ -323,6 +327,7 @@ func _build_props() -> void:
 	_stone_mats.append(paint)   # anche gli arredi si aprono quando coprono il robot
 	_lamps = FurnitureScript.build(self, _props.get("furniture", []), paint)
 	_build_npcs()
+	_build_items()
 	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)
 		decor_nodes = DecorScript.build(self, _level.get("decor", []), _mat)
 	var shelves: Array = []
@@ -863,6 +868,7 @@ func play_scene(id: String) -> bool:
 		return false
 	var sc: Dictionary = _scenes[id]
 	flags.append(flag)
+	_choice_handler = _on_choice
 	dialogue.start(str(sc.get("speaker", "")), LevelData.color(sc.get("color", [0.8, 0.85, 0.9])), sc["lines"], float(sc.get("voice", 1.0)), sc.get("choices", []))
 	return true
 
@@ -920,7 +926,10 @@ func _cull_far() -> void:
 		for b: Dictionary in rec["bells"]:
 			(b["root"] as Node3D).visible = at.distance_to((b["root"] as Node3D).global_position) < CULL_RADIUS
 	for n: Dictionary in _npcs.values():
-		(n["node"] as Node3D).visible = at.distance_to((n["node"] as Node3D).global_position) < CULL_RADIUS
+		var near := at.distance_to((n["node"] as Node3D).global_position) < CULL_RADIUS
+		(n["node"] as Node3D).visible = near
+		if near:   # il segno compare se il prossimo dialogo e' un incarico (da prendere, da portare avanti o da chiudere)
+			(n["node"] as Node3D).call("set_mark", bool(_pick_dialog(str(n["data"]["id"])).get("quest", false)))
 	for sh: Dictionary in _shrines.values():
 		((sh["it"] as Node3D).get_parent() as Node3D).visible = at.distance_to(sh["pos"]) < CULL_RADIUS + 6.0   # con la portata della luce
 	for it: Node3D in chest_its.values():
@@ -940,6 +949,7 @@ func _build_npcs() -> void:
 		push_error("Storia illeggibile: " + STORY_PATH)
 		return
 	_scenes = json.data.get("scenes", {})
+	_quests = json.data.get("quests", [])
 	for nd: Dictionary in json.data["npcs"]:
 		var id := str(nd["id"])
 		var n := Node3D.new()
@@ -950,19 +960,125 @@ func _build_npcs() -> void:
 		_npcs[id] = {"node": n, "data": nd, "it": _make_interactable(n, Vector3.ZERO, "Parla con " + str(nd["name"]), 1.9, talk_to.bind(id))}
 
 
+func _pick_dialog(id: String) -> Dictionary:
+	return NpcScript.pick(_npcs[id]["data"]["dialogs"], {"keys": keys, "notes": notes_found, "opened": chests_opened, "flags": flags})
+
+
+## Il nome puo' cambiare con la storia (`names`: {flag: nome}).
+func npc_name(id: String) -> String:
+	var nd: Dictionary = _npcs[id]["data"]
+	for f: String in nd.get("names", {}):
+		if f in flags:
+			return str(nd["names"][f])
+	return str(nd["name"])
+
+
 func talk_to(id: String) -> void:
 	var nd: Dictionary = _npcs[id]["data"]
-	var d := NpcScript.pick(nd["dialogs"], {"keys": keys, "notes": notes_found, "opened": chests_opened, "flags": flags})
+	var d := _pick_dialog(id)
 	if d.is_empty() or dialogue.is_open() or get_tree().paused:
 		return
-	dialogue.start(str(nd["name"]), LevelData.color(nd["color"]), d["lines"], float(nd.get("voice", 1.0)))
+	var labels: Array = []
+	for ch: Dictionary in d.get("choices", []):
+		labels.append(str(ch["text"]))
+	_choice_handler = _on_talk_choice.bind(id, d)
+	dialogue.start(npc_name(id), LevelData.color(nd["color"]), d["lines"], float(nd.get("voice", 1.0)), labels)
+	# I regali e i progressi valgono subito (e si salvano): chiudere il gioco a meta' dialogo non li fa perdere ne' ripetere.
 	if bool(d.get("once", false)):
-		# Il regalo si da' subito (e si salva): chiudere il gioco a meta' dialogo non lo fa perdere ne' ripetere.
 		flags.append(str(d["id"]))
-		if d.has("bonus"):
-			_apply_bonus(d["bonus"])
-			Audio.play(&"item_get", player.global_position, -3.0)
+	_apply_outcome(d)
+	if bool(d.get("once", false)) or d.has("set"):
 		_autosave()
+
+
+## Effetti di un dialogo o di una risposta: `set` (cose da ricordare) e `bonus`.
+func _apply_outcome(d: Dictionary) -> void:
+	for f: Variant in d.get("set", []):
+		if str(f) not in flags:
+			flags.append(str(f))
+	if d.has("bonus"):
+		_apply_bonus(d["bonus"])
+		Audio.play(&"item_get", player.global_position, -3.0)
+	_refresh_quests()
+
+
+func _on_talk_choice(index: int, id: String, d: Dictionary) -> void:
+	var ch: Dictionary = d["choices"][index]
+	_apply_outcome(ch)
+	_autosave()
+	if ch.has("lines"):
+		var nd: Dictionary = _npcs[id]["data"]
+		_choice_handler = Callable()
+		dialogue.start(npc_name(id), LevelData.color(nd["color"]), ch["lines"], float(nd.get("voice", 1.0)))
+
+
+# --- Incarichi ---
+
+func quest_state(q: Dictionary) -> int:
+	return 2 if str(q["done"]) in flags else (1 if str(q["start"]) in flags else 0)
+
+
+func quests_done() -> int:
+	return _quests.filter(func(q: Dictionary) -> bool: return quest_state(q) == 2).size()
+
+
+## Aggiorna taccuino, oggetti nel mondo e nomi; annuncia gli incarichi nuovi o finiti (non al caricamento).
+func _refresh_quests(announce := true) -> void:
+	var shown: Array = []
+	for q: Dictionary in _quests:
+		var st := quest_state(q)
+		var was := int(_quest_seen.get(q["id"], 0))
+		_quest_seen[q["id"]] = st
+		if st > was and announce:
+			hud.toast(("INCARICO COMPLETATO\n%s" if st == 2 else "NUOVO INCARICO\n%s\n(I dettagli sono nel taccuino.)") % q["title"], 4.5)
+		if st > 0:
+			var steps: Array = []
+			for step: Dictionary in q["steps"]:
+				if step.has("after") and str(step["after"]) not in flags:
+					continue   # un passo che non si conosce ancora
+				steps.append({"text": step["text"], "done": str(step["flag"]) in flags})
+			shown.append({"title": q["title"], "done": st == 2, "steps": steps})
+	notebook.call("set_quests", shown)
+	for id: String in _items:
+		var on: bool = str(_items[id]["data"]["needs"]) in flags and ("it_" + id) not in flags
+		(_items[id]["node"] as Node3D).visible = on
+		(_items[id]["it"] as Node3D).set("enabled", on)
+	for id: String in _npcs:
+		(_npcs[id]["it"] as Node3D).set("prompt", "Parla con " + npc_name(id))
+
+
+func _build_items() -> void:
+	for d: Dictionary in _props.get("items", []):
+		var root := Node3D.new()
+		root.position = LevelData.v3(d["pos"])
+		add_child(root)
+		var k := MeshKit.new()
+		k.frustum(0.0, 0.2, 0.2, 6)
+		k.frustum(0.2, 0.0, 0.26, 6, Vector3(0, 0.2, 0))
+		var gem := _mesh(root, k.mesh(), _mat(LevelData.color(d["color"]), 1.4), Vector3(0, 0.7, 0))
+		var tw := create_tween().set_loops()
+		tw.tween_property(gem, "rotation:y", TAU, 5.0).from(0.0)
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.42
+		ring.outer_radius = 0.48
+		_mesh(root, ring, _mat(LevelData.color(d["color"]), 1.0), Vector3(0, 0.05, 0))
+		var id := str(d["id"])
+		var it := _make_interactable(root, Vector3.ZERO, "Raccogli " + str(d["name"]), float(d["radius"]), pick_item.bind(id))
+		it.set("enabled", false)
+		root.visible = false
+		_items[id] = {"node": root, "it": it, "data": d}
+
+
+func pick_item(id: String) -> void:
+	if ("it_" + id) in flags:
+		return
+	flags.append("it_" + id)
+	var node: Node3D = _items[id]["node"]
+	Audio.play(&"item_get", node.global_position, -2.0)
+	Fx.burst(node.global_position + Vector3(0, 0.7, 0), LevelData.color(_items[id]["data"]["color"]), 20, 0.8)
+	_refresh_quests()
+	hud.toast(str(_items[id]["data"]["text"]), 6.0)
+	_autosave()
 
 
 func _apply_bonus(bonus: Dictionary) -> void:
@@ -1340,7 +1456,9 @@ func _build_ui() -> void:
 		map_view.places.append({"name": zone_title(id), "pos": Vector3((float(z["min"][0]) + float(z["max"][0])) * 0.5, 0, (float(z["min"][1]) + float(z["max"][1])) * 0.5)})
 	dialogue = CanvasLayer.new()
 	dialogue.set_script(DialogueScript)
-	dialogue.chosen.connect(_on_choice)
+	dialogue.chosen.connect(func(i: int) -> void:
+		if _choice_handler.is_valid():
+			_choice_handler.call(i))
 	add_child(dialogue)
 	pause_menu = CanvasLayer.new()
 	pause_menu.set_script(PauseMenuScript)
@@ -1361,7 +1479,7 @@ func _map_markers() -> Array:
 	for id: String in _shrines:
 		out.append({"pos": _shrines[id]["pos"], "kind": "shrine"})
 	for id: String in _npcs:
-		out.append({"pos": (_npcs[id]["node"] as Node3D).global_position, "kind": "npc"})
+		out.append({"pos": (_npcs[id]["node"] as Node3D).global_position, "kind": "npc_quest" if bool(_pick_dialog(id).get("quest", false)) else "npc"})
 	for id: String in chest_its:
 		out.append({"pos": (chest_its[id] as Node3D).global_position, "kind": "chest_open" if chests_opened.has(id) else "chest"})
 	return out
@@ -1843,6 +1961,11 @@ func apply_save_data(d: Dictionary) -> void:
 		for dl: Dictionary in _npcs[nid]["data"]["dialogs"]:
 			if bool(dl.get("once", false)):
 				known_flags[str(dl["id"])] = true
+			for src: Dictionary in [dl] + (dl.get("choices", []) as Array):
+				for f: Variant in src.get("set", []):
+					known_flags[str(f)] = true
+	for iid: String in _items:
+		known_flags["it_" + iid] = true
 	for sid: String in _scenes:
 		known_flags["scene_" + sid] = true
 	for f: String in ["end_finish", "end_leave"]:
@@ -1850,6 +1973,7 @@ func apply_save_data(d: Dictionary) -> void:
 	for f: Variant in _list(d, "flags"):
 		if known_flags.has(str(f)) and str(f) not in flags:
 			flags.append(str(f))
+	_refresh_quests(false)
 	var known := _known_keys()
 	for k: Variant in _list(d, "keys"):
 		if known.has(str(k)):

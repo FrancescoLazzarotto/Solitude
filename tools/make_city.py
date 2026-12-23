@@ -24,6 +24,7 @@ for k in ('solids', 'wedges', 'decor', 'zones'):
     d[k] = [x for x in d[k] if not ours(x)]
 for k in ('shrines', 'chests', 'gates', 'levers', 'notes', 'hooks', 'bridges', 'enemies'):
     P[k] = [x for x in P[k] if not ours(x)]
+P['items'] = []
 P['water'], P['beams'], P['bells'], P['combos'] = [], [], [], []
 
 n_solid = [0]
@@ -299,6 +300,16 @@ enemy(7.0, 32.6, 'double', grants='double', toast="L'altro Cartografo posa la sp
 chest('city_atlas', 7.0, 27.4, 0, [0.9, 0.95, 1.0], "L'ATLANTE.\nTutte le strade, tutte le stanze. E una pagina bianca.", grants='atlas', ending=True)
 note('city_tower', 12.2, 27.6, "L'ultima riga del primo",
      "Ho finito la mappa una volta sola. Appena ho chiuso l'ultima linea, fuori non è rimasto niente.\nAllora ho lasciato una stanza vuota, e ho chiesto a te di cercarla.")
+
+# --- Oggetti degli incarichi (levels/story.json: quests). Compaiono solo a incarico iniziato -------------------------------
+def item(i, x, z, needs, name, text, color, y=0.0):
+    P['items'].append({'id': i, 'pos': [x, y, z], 'radius': 1.7, 'needs': needs, 'name': name, 'text': text, 'color': color})
+
+
+item('yeast', 20.6, -2.7, 'qb_start', "il lievito madre", "Un vaso coperto da un panno, caldo come se respirasse.\nÈ cresciuto per tutto questo tempo, senza che nessuno glielo chiedesse.", [0.95, 0.85, 0.6])
+item('kite', -26.6, -23.6, 'qd_start', "l'aquilone", "Un aquilone di carta da mappe. Sul retro, a matita: «per quando torna il vento».", [1.0, 0.5, 0.5])
+item('amethyst', 28.6, -22.4, 'qe_start', "un'ametista grezza", "Un cristallo che trattiene la luce un attimo più del dovuto.\nSembra che ci stia pensando.", [0.85, 0.5, 1.0])
+item('medal', -27.3, 0.0, 'qf_start', "la medaglia di Ulisse", "Una medaglia da guardiano, lucidata da poco.\nDietro c'è inciso: «se mi dimentico, ricordamelo tu».", [1.0, 0.8, 0.4], y=0.4)
 
 # --- Il nucleo non e' piu' la fine ------------------------------------------------------------------------------------
 for c in P['chests']:
@@ -639,6 +650,7 @@ for i, (k, x0, z0, x1, z1, h, y) in enumerate(props):
     pts += [('arrivo ' + c['id'], c['spawn'], 0.8) for c in P['shrines']] + [('leva ' + c['id'], c['pos'], 0.75) for c in P['levers']]
     pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double') else 0.6) for e in P['enemies']]
     all_beams = [P['beam']] + P['beams']
+    pts += [('oggetto ' + q['id'], q['pos'], 0.6) for q in P['items']]
     pts += [('stele', P['stone']['pos'], 1.4)] + [('segno ' + q['id'], q['pos'], 1.3) for q in P['glyphs']['plates']]
     for w in d['wedges']:   # rampe, con un metro libero sotto e sopra
         (ax_, _, az_), (bx_, _, bz_) = w['start'], w['end']

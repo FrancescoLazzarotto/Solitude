@@ -10,6 +10,8 @@ const SketchCanvas := preload("res://scripts/sketch_canvas.gd")
 var _notes: TextEdit
 var _sketch: Control
 var _pages: RichTextLabel
+var _quests: Array = []
+var _last_pages: Array = []
 
 
 func _ready() -> void:
@@ -81,7 +83,7 @@ func _build_ui() -> void:
 	split.add_child(left)
 
 	var pages_title := Label.new()
-	pages_title.text = "Pagine trovate"
+	pages_title.text = "Incarichi e pagine trovate"
 	left.add_child(pages_title)
 	_pages = RichTextLabel.new()
 	_pages.bbcode_enabled = true
@@ -106,13 +108,37 @@ func _build_ui() -> void:
 
 ## Mostra le pagine di lore raccolte, nell'ordine in cui sono state trovate. Arrivano dal salvataggio del gioco.
 func set_pages(pages: Array) -> void:
+	_last_pages = pages
 	if pages.is_empty():
-		_pages.text = "[i]Nessuna pagina ancora. Ne troverai in giro, sparse nel mondo.[/i]"
+		_pages.text = _quest_text() + "[i]Nessuna pagina ancora. Ne troverai in giro, sparse nel mondo.[/i]"
 		return
-	var out := ""
+	var out := _quest_text()
 	for p: Dictionary in pages:
 		out += "[b]%s[/b]%s%s%s%s" % [str(p["title"]), "\n", str(p["text"]), "\n", "\n"]
 	_pages.text = out
+
+
+## Incarichi: {title, done, steps: [{text, done}]}. Quelli in corso stanno in cima, i completati in fondo e barrati.
+func set_quests(quests: Array) -> void:
+	_quests = quests
+	set_pages(_last_pages)
+
+
+func _quest_text() -> String:
+	if _quests.is_empty():
+		return ""
+	var out := "[color=#e8c46a][b]INCARICHI[/b][/color]\n"
+	for pass_done: bool in [false, true]:
+		for q: Dictionary in _quests:
+			if bool(q["done"]) != pass_done:
+				continue
+			if pass_done:
+				out += "[color=#8a8a80][s]%s[/s]  ✓[/color]\n" % q["title"]
+				continue
+			out += "[b]%s[/b]\n" % q["title"]
+			for st: Dictionary in q["steps"]:
+				out += ("[color=#8a8a80]   ✓ %s[/color]\n" if st["done"] else "   • %s\n") % st["text"]
+	return out + "\n"
 
 
 func _input(event: InputEvent) -> void:
