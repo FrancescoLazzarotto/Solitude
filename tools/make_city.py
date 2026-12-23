@@ -1,4 +1,4 @@
-"""Genera la Citta' Copiata (seconda meta' del gioco) dentro levels/slice.json. Ripetibile: prima toglie cio' che aveva
+"""Genera la Citta' Copiata (seconda meta' del gioco) dentro levels/slice.json, e gli arredi di TUTTO il gioco. Ripetibile: prima toglie cio' che aveva
 messo (tutto cio' che ha id "city_*" o "city": true), poi lo rimette. Uso: python tools/make_city.py
 
 Pianta: 4 colonne (A..D, x = -28, -14, 0, 14, 28) per 4 righe (1..4, z = 26, 38, 50, 62, 74).
@@ -339,6 +339,8 @@ FOOT = {'table': (1.5, 0.8, 0.75), 'desk': (1.5, 0.8, 0.75), 'bench': (1.5, 0.5,
         'statue': (0.75, 1.5, 0.75), 'mold': (0.75, 1.3, 0.75), 'shelf': (2.0, 1.8, 0.5), 'press': (2.0, 1.9, 1.5), 'kiln': (1.5, 2.0, 1.5),
         'planter': (1.5, 0.75, 0.5), 'cart': (1.5, 0.75, 1.0), 'machine': (2.0, 1.7, 1.5), 'crate': (0.75, 0.65, 0.75), 'crates': (1.5, 1.1, 0.75),
         'barrel': (0.5, 0.7, 0.5), 'sacks': (0.75, 0.7, 0.75), 'scaffold': (2.5, 2.4, 1.0), 'easel': (1.0, 1.4, 0.75), 'sign': (0.25, 1.3, 0.25),
+        'tree': (0.5, 1.6, 0.5), 'column': (0.75, 1.3, 0.75), 'fountain': (2.0, 0.5, 2.0), 'telescope': (0.75, 1.6, 0.75), 'globe': (0.75, 1.3, 0.75),
+        'anvil': (0.75, 0.75, 0.75), 'minecart': (1.25, 0.85, 0.75), 'support': None, 'trellis': None,
         'bookpile': None, 'pipe': None, 'rug': None, 'banner': None}
 d['materials']['prop'] = [0.5, 0.5, 0.5]
 P['furniture'] = []
@@ -347,12 +349,12 @@ props = []
 
 def region(x, z):
     for zn in d['zones']:
-        if zn.get('city') and zn['min'][0] <= x <= zn['max'][0] and zn['min'][1] <= z <= zn['max'][1]:
+        if zn['min'][0] <= x <= zn['max'][0] and zn['min'][1] <= z <= zn['max'][1]:
             return zn['id']
-    return 'city'
+    return 'city' if z > 10 else ''
 
 
-def put(kind, x, z, yaw=0, size=None, color=None):
+def put(kind, x, z, yaw=0, size=None, color=None, y=0.0):
     """Mette un arredo. Il centro si aggiusta di pochi centimetri perche' i bordi cadano sulla griglia da 25 cm."""
     foot = size if kind == 'house' else FOOT[kind]
     if foot:
@@ -362,9 +364,9 @@ def put(kind, x, z, yaw=0, size=None, color=None):
         x0, z0 = round((x - w / 2) * 4) / 4, round((z - dep / 2) * 4) / 4
         x, z = x0 + w / 2, z0 + dep / 2
         n_solid[0] += 1
-        d['solids'].append({'id': 'city_prop_%s_%d' % (kind, n_solid[0]), 'min': [x0, 0, z0], 'max': [x0 + w, h, z0 + dep], 'mat': 'prop'})
-        props.append((kind, x0, z0, x0 + w, z0 + dep, h))
-    it = {'kind': kind, 'pos': [round(x, 3), 0.0, round(z, 3)], 'yaw': yaw, 'zone': region(x, z)}
+        d['solids'].append({'id': 'city_prop_%s_%d' % (kind, n_solid[0]), 'min': [x0, y, z0], 'max': [x0 + w, y + h, z0 + dep], 'mat': 'prop'})
+        props.append((kind, x0, z0, x0 + w, z0 + dep, h, y))
+    it = {'kind': kind, 'pos': [round(x, 3), y, round(z, 3)], 'yaw': yaw, 'zone': region(x, z)}
     if size:
         it['size'] = list(size)
     if color:
@@ -514,17 +516,121 @@ put('rug', 7.0, 33.6, 0, (2.4, 0.0, 7.4), [0.34, 0.26, 0.5])
 put('statue', 1.0, 36.9, 135)
 put('statue', 13.0, 32.6, 270)
 
+# ===== La prima meta' del gioco: gli stessi oggetti, ma abbandonati da tempo =====
+# Cortile, altopiano, terrazza e corridoio.
+put('tree', 4.6, -5.0)
+put('tree', -4.6, -6.6)
+put('column', -7.9, -6.6)
+put('bench', -7.6, 2.0, 90)
+put('lamp', -3.2, -3.8)
+put('lamp', 3.2, -3.6)
+put('cart', 3.7, -5.9, 90)
+put('column', -2.4, -11.5, y=2.0)
+put('bookpile', -5.4, -9.2, 30, y=2.0)
+put('tree', -5.2, -18.8, y=2.0)
+put('crates', 2.4, -19.0, y=2.0)
+put('barrel', -5.4, -15.6, y=2.0)
+put('lamp', 6.4, -13.6)
+put('barrel', 6.4, -9.8)
+put('sacks', 6.5, -14.9)
+# Archivio: i banchi dei copisti, qualche scaffale in piu', il sacrario.
+put('desk', 0.9, -23.2)
+put('desk', 3.2, -23.2)
+put('desk', 0.9, -21.4)
+put('desk', 3.2, -21.4)
+put('rug', 2.0, -22.4, 0, (5.4, 0.0, 3.2), [0.4, 0.2, 0.28])
+put('shelf', 9.6, -26.8, 270)
+put('bookpile', 4.6, -22.6, 40)
+put('bookpile', -2.6, -21.0, 15)
+put('bookpile', 7.9, -39.2, 70)
+put('statue', -1.5, -38.9)
+put('statue', 5.7, -38.9)
+put('easel', -4.9, -20.9)
+put('globe', -4.6, -42.8, y=2.0)
+put('desk', -2.0, -43.4, y=2.0)
+put('shelf', 6.2, -43.6, y=2.0)
+put('banner', -3.4, -44.0, 0, None, [0.36, 0.24, 0.5], y=2.0)
+put('banner', 2.0, -44.0, 0, None, [0.36, 0.24, 0.5], y=2.0)
+# Cisterna: impianti fermi e una fontana asciutta.
+put('fountain', -20.5, 3.5)
+put('machine', -25.0, -6.9)
+put('pipe', -14.0, -7.75, 0, (3.0, 0, 0))
+put('pipe', -27.75, 6.6, 90, (4.5, 0, 0))
+put('column', -14.8, -6.6)
+put('column', -25.4, 8.6)
+put('column', -16.4, 9.2)
+put('barrel', -10.8, -5.0)
+put('barrel', -10.8, -4.3)
+put('crate', -18.0, 9.2)
+put('lamp', -11.9, 0.9)
+# Osservatorio: strumenti puntati verso un cielo che non c'e' piu'.
+put('telescope', -20.0, -25.8, 200, y=0.4)
+put('globe', -16.0, -26.2, y=0.4)
+put('telescope', -22.6, -15.6, 160)
+put('shelf', -17.0, -33.7)
+put('shelf', -14.6, -33.7)
+put('shelf', -24.0, -33.7)
+put('desk', -16.0, -31.6)
+put('easel', -22.4, -30.2, 20)
+put('globe', -10.9, -24.6)
+put('bookpile', -14.6, -31.4, 25)
+put('rug', -15.9, -32.0, 0, (4.6, 0.0, 2.6), [0.2, 0.22, 0.42])
+put('lamp', -19.6, -11.0)
+put('banner', -20.2, -34.0, 0, None, [0.2, 0.26, 0.55])
+put('banner', -12.0, -34.0, 0, None, [0.2, 0.26, 0.55])
+# Serra: alberi, graticci, il tavolo del giardiniere.
+put('tree', 14.4, -3.0)
+put('tree', 24.2, 1.2, 0, None, [0.36, 0.5, 0.2])
+put('tree', 11.5, 8.0, 0, None, [0.3, 0.5, 0.24])
+put('tree', 21.6, 9.3)
+put('trellis', 16.2, -4.0)
+put('trellis', 20.6, -4.0)
+put('trellis', 23.6, -4.0)
+put('fountain', 23.0, -1.0)
+put('bench', 18.1, 0.6, 90)
+put('table', 14.6, 9.4, 180)
+put('sacks', 11.3, -1.6)
+put('barrel', 11.2, -0.8)
+# Camera dei segni.
+put('rug', 0.0, 12.8, 0, (2.2, 0.0, 3.6), [0.5, 0.36, 0.16])
+put('statue', 4.6, 17.6, 270)
+put('column', 4.6, 20.0)
+put('column', -4.4, 12.4)
+# Fonderia: forni, incudini, il maglio.
+put('kiln', 28.8, -32.9, 270)
+put('anvil', 24.0, -33.6, 20)
+put('anvil', 22.6, -31.0)
+put('kiln', 21.2, -43.2)
+put('barrel', 16.5, -34.6)
+put('sacks', 29.2, -29.8)
+put('cart', 13.4, -32.7)
+put('lamp', 11.4, -30.0)
+put('crate', 16.6, -40.4)
+put('crates', 21.6, -26.7)
+# Gallerie: puntelli, carrelli, lampade da minatore.
+put('support', 14.0, -24.0)
+put('support', 24.0, -24.0)
+put('support', 27.6, -24.0)
+put('minecart', 15.4, -17.2, 90)
+put('minecart', 28.8, -18.8, 90)
+put('barrel', 11.0, -16.2)
+put('lamp', 11.2, -8.3)
+put('crates', 21.7, -9.6, 90)
+put('lamp', 23.4, -23.4)
+put('sacks', 28.7, -8.0)
+put('lamp', 28.9, -11.0)
+
 # Controlli: nessun arredo addosso a muri, altri arredi, porte, oggetti, nemici o al percorso della luce.
 errors = []
-for i, (k, x0, z0, x1, z1, h) in enumerate(props):
+for i, (k, x0, z0, x1, z1, h, y) in enumerate(props):
     who = '%s (%.2f, %.2f)' % (k, (x0 + x1) / 2, (z0 + z1) / 2)
-    for (k2, a0, b0, a1, b1, _) in props[i + 1:]:
+    for (k2, a0, b0, a1, b1, _, _y) in props[i + 1:]:
         if x0 < a1 and a0 < x1 and z0 < b1 and b0 < z1:
             errors.append('%s sopra %s (%.2f, %.2f)' % (who, k2, (a0 + a1) / 2, (b0 + b1) / 2))
     for s in d['solids']:
-        if s['mat'] in ('wall', 'stone') and s['max'][1] > 0.3 and x0 < s['max'][0] and s['min'][0] < x1 and z0 < s['max'][2] and s['min'][2] < z1:
+        if s['mat'] in ('wall', 'stone', 'ground') and s['max'][1] > y + 0.3 and s['min'][1] < y + h and x0 < s['max'][0] and s['min'][0] < x1 and z0 < s['max'][2] and s['min'][2] < z1:
             errors.append('%s dentro il muro %s' % (who, s['id']))
-    if not any(s['mat'] == 'ground' and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
+    if not any(s['mat'] in ('ground', 'stone') and abs(s['max'][1] - y) < 0.01 and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
         errors.append('%s esce dal pavimento' % who)
 
     def dist(px, pz):
@@ -532,7 +638,23 @@ for i, (k, x0, z0, x1, z1, h) in enumerate(props):
     pts = [('forziere ' + c['id'], c['pos'], 0.75) for c in P['chests']] + [('santuario ' + c['id'], c['pos'], 1.05) for c in P['shrines']]
     pts += [('arrivo ' + c['id'], c['spawn'], 0.8) for c in P['shrines']] + [('leva ' + c['id'], c['pos'], 0.75) for c in P['levers']]
     pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double') else 0.6) for e in P['enemies']]
-    pts += [('specchio ' + m['id'], m['pos'], 0.9) for b in P['beams'] for m in b['mirrors']] + [('cristallo', b[q] if q == 'receiver' else b[q]['pos'], 0.8) for b in P['beams'] for q in ('receiver', 'emitter')]
+    all_beams = [P['beam']] + P['beams']
+    pts += [('stele', P['stone']['pos'], 1.4)] + [('segno ' + q['id'], q['pos'], 1.3) for q in P['glyphs']['plates']]
+    for w in d['wedges']:   # rampe, con un metro libero sotto e sopra
+        (ax_, _, az_), (bx_, _, bz_) = w['start'], w['end']
+        if ax_ == bx_:
+            r = (ax_ - w['width'] / 2, min(az_, bz_) - 1, ax_ + w['width'] / 2, max(az_, bz_) + 1)
+        else:
+            r = (min(ax_, bx_) - 1, az_ - w['width'] / 2, max(ax_, bx_) + 1, az_ + w['width'] / 2)
+        if x0 < r[2] and r[0] < x1 and z0 < r[3] and r[1] < z1:
+            errors.append('%s sulla rampa %s' % (who, w['id']))
+    for b in P['bridges']:
+        if x0 < b['max'][0] + 1 and b['min'][0] - 1 < x1 and z0 < b['max'][2] + 1 and b['min'][2] - 1 < z1:
+            errors.append('%s ostruisce il ponte %s' % (who, b['id']))
+    for q in d['decor']:
+        if not q.get('city') and dist(q['pos'][0], q['pos'][2]) < 0.2:
+            errors.append('%s sopra una decorazione %s %s' % (who, q['kind'], q['pos']))
+    pts += [('specchio ' + m['id'], m['pos'], 0.9) for b in all_beams for m in b['mirrors']] + [('cristallo', b[q] if q == 'receiver' else b[q]['pos'], 0.8) for b in all_beams for q in ('receiver', 'emitter')]
     pts += [('campana ' + b['id'], b['pos'], 1.2) for p_ in P['bells'] for b in p_['bells']]
     pts += [('anello ' + q['id'], q[k3], 0.7) for q in P['hooks'] for k3 in ('pos', 'land')]
     story = json.load(open(os.path.join(os.path.dirname(PATH), 'story.json'), encoding='utf-8'))
@@ -551,13 +673,13 @@ for i, (k, x0, z0, x1, z1, h) in enumerate(props):
         if x0 < hi[0] and lo[0] < x1 and z0 < hi[1] and lo[1] < z1:
             errors.append('%s ostruisce il varco %s=%s %s-%s' % (who, ax, line, o0, o1))
     if h >= 0.95:
-        for b in P['beams']:
+        for b in all_beams:
             path = [b['emitter']['pos']] + [m['pos'] for m in b['mirrors']] + [b['receiver']]
             for p, q in zip(path, path[1:]):
                 if min(p[0], q[0]) - 0.2 < x1 and x0 < max(p[0], q[0]) + 0.2 and min(p[2], q[2]) - 0.2 < z1 and z0 < max(p[2], q[2]) + 0.2:
                     errors.append('%s sul raggio' % who)
 # Le macerie sparse lasciano il posto agli arredi.
-d['decor'] = [x for x in d['decor'] if not x.get('city') or not any(x0 - 0.35 < x['pos'][0] < x1 + 0.35 and z0 - 0.35 < x['pos'][2] < z1 + 0.35 for (_, x0, z0, x1, z1, _h) in props)]
+d['decor'] = [x for x in d['decor'] if not x.get('city') or not any(x0 - 0.35 < x['pos'][0] < x1 + 0.35 and z0 - 0.35 < x['pos'][2] < z1 + 0.35 for (_, x0, z0, x1, z1, _h, _y) in props)]
 if errors:
     raise SystemExit('ARREDI DA SPOSTARE:\n  ' + '\n  '.join(sorted(set(errors))))
 

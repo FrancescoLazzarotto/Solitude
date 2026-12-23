@@ -42,7 +42,8 @@ const HOOK_LINE := 1.1                 ## altezza della fune: deve coincidere co
 const WATER_LOW := -2.3
 const WATER_HIGH := -0.36
 ## Riportato un sigillo, il suo quartiere si riaccende (e con la torre aperta, la piazza e l'ingresso).
-const RELIGHT := {"s_water": ["locks"], "s_light": ["lights"], "s_bells": ["bells"], "s_works": ["works"], "tower": ["plaza", "city", "tower"]}
+const RELIGHT := {"lantern": [""], "warden": ["hall"], "forge": ["forge"], "sigil": ["cistern"], "lens": ["serra", "obs"], "glyphs": ["vault"], "hook": ["mine"],
+	"s_water": ["locks"], "s_light": ["lights"], "s_bells": ["bells"], "s_works": ["works"], "tower": ["plaza", "city", "tower"]}
 const LAMPS_ON := 2.2
 const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo"}
 const MENU_PATH := "res://scenes/menu.tscn"

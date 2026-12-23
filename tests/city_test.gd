@@ -253,7 +253,7 @@ func _initialize() -> void:
 		kinds[it["kind"]] = true
 	check("piu' di cento arredi, di almeno venti tipi, tutti noti", items.size() > 100 and kinds.size() >= 20 and kinds.keys().all(func(k: String) -> bool: return k in Furniture.KINDS), "%d arredi, %d tipi" % [items.size(), kinds.size()])
 	var meshes: int = w.get_children().filter(func(n: Node) -> bool: return str(n.name).begins_with("Furniture_")).size()
-	check("ma poche mesh (fusi per riquadro)", meshes < 60, str(meshes))
+	check("ma poche mesh (fusi per riquadro)", meshes < 120, str(meshes))
 	check("i quartieri con il sigillo sono di nuovo illuminati", w._lamps["locks"].emission_energy_multiplier > 1.5 and w._lamps["plaza"].emission_energy_multiplier > 1.5)
 	var walker: Node3D = w._npcs["cz_posta"]["node"]
 	w.player.teleport_to(Vector3(0, 0.05, 4))

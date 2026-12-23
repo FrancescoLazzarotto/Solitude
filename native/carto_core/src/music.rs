@@ -1,4 +1,4 @@
-//! I temi musicali: uno per quartiere della Citta' Copiata e uno per ogni boss.
+//! I temi musicali: uno per ogni luogo del gioco e uno per ogni boss.
 //!
 //! Un tema e' una lista di note (`Song`) scritta da codice e poi suonata da strumenti sintetizzati. Tutti usano lo
 //! stesso motivo, quello del Cartografo (`MOTIF`): disteso in piazza, lento nell'acqua, sulle campane, a brandelli
@@ -11,7 +11,8 @@ use crate::synth::Stereo;
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub const THEMES: &[&str] = &["plaza", "locks", "lights", "bells", "works", "tower", "warden", "double"];
+pub const THEMES: &[&str] = &["plaza", "locks", "lights", "bells", "works", "tower", "warden", "double",
+    "hall", "forge", "cistern", "serra", "obs", "mine", "vault"];
 
 /// (battito, durata in battiti, nota MIDI): quattro battute in Re dorico. Accordi sotto: Dm, C, F, Dm.
 pub const MOTIF: &[(f32, f32, f32)] = &[
@@ -131,6 +132,13 @@ pub fn song(name: &str, seed: u64) -> Option<Song> {
         "tower" => tower(&mut rng),
         "warden" => warden(&mut rng),
         "double" => double(&mut rng),
+        "hall" => hall(&mut rng),
+        "forge" => forge(&mut rng),
+        "cistern" => cistern(&mut rng),
+        "serra" => serra(&mut rng),
+        "obs" => obs(&mut rng),
+        "mine" => mine(&mut rng),
+        "vault" => vault(&mut rng),
         _ => return None,
     })
 }
@@ -292,6 +300,162 @@ fn tower(rng: &mut Rng) -> Song {
     }
     let upside: Vec<(f32, f32, f32)> = MOTIF.iter().map(|&(b, d, m)| (b, d, mirror(m))).collect();
     s.line(Inst::Flute, &upside, 4.0, 2.0, 12.0, 0.3, 0.0);
+    s
+}
+
+// --- La prima meta' del gioco: gli stessi luoghi, vuoti. Meno strumenti, piu' aria; il motivo affiora appena.
+
+/// L'Archivio: organo basso, una penna che ticchetta, il carillon che ripete pezzi di motivo come chi copia.
+fn hall(rng: &mut Rng) -> Song {
+    let mut s = Song::new(76.0, 56.0, 0.7);
+    let chords = [DM, C, F, DM, GM, BB, DM];
+    for bar in 0..14 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 7];
+        s.chord(Inst::Organ, &ch, at, 4.0, -12.0, 0.13);
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.2);
+        for b in [0.5, 1.0, 1.5, 3.0] {
+            if rng.chance(0.7) {
+                s.add(Inst::Tick, at + b, 0.1, 79.0 + rng.below(4) as f32, 0.13, 0.5);
+            }
+        }
+    }
+    s.line(Inst::Box, MOTIF, 0.0, 1.0, 12.0, 0.34, -0.25);
+    s.line(Inst::Box, MOTIF, 28.0, 1.0, 12.0, 0.3, 0.25);
+    s.line(Inst::Flute, &MOTIF[..8], 28.0, 1.0, 0.0, 0.26, -0.3);
+    s
+}
+
+/// La Fucina: braci. Un'incudine lontana, un passo lento, l'organo che ricorda il motivo.
+fn forge(rng: &mut Rng) -> Song {
+    let mut s = Song::new(100.0, 64.0, 0.45);
+    let chords = [DM, C, F, DM, DM, GM, BB, AM];
+    for bar in 0..16 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 8];
+        for (b, k) in [(0.0, 0usize), (1.5, 0), (2.5, 2)] {
+            s.add(Inst::Bass, at + b, 0.8, ch[k] - 12.0, 0.4, 0.0);
+        }
+        s.add(Inst::Tom, at, 0.4, 41.0, 0.34, -0.2);
+        s.add(Inst::Anvil, at + 2.0, 0.6, if bar % 2 == 0 { 74.0 } else { 69.0 }, 0.2, 0.55);
+        if bar % 4 == 3 {
+            s.add(Inst::Anvil, at + 3.0, 0.4, 74.0, 0.14, 0.3);
+        }
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.24);
+        for i in 0..4 {
+            s.add(Inst::Pluck, at + 0.5 + i as f32, 0.6, ch[(i + bar) % 3] + 12.0, rng.range(0.16, 0.26), -0.5);
+        }
+    }
+    s.line(Inst::Organ, MOTIF, 0.0, 1.0, 0.0, 0.3, 0.1);
+    s.line(Inst::Flute, MOTIF, 32.0, 1.0, 0.0, 0.3, -0.2);
+    s
+}
+
+/// La Cisterna: senza acqua. Solo gocce, e lunghi vuoti riempiti dall'eco.
+fn cistern(rng: &mut Rng) -> Song {
+    let mut s = Song::new(66.0, 48.0, 0.95);
+    let chords = [DM, DM, C, C, F, F, DM, DM, GM, BB, AM, DM];
+    for bar in 0..12 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar];
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.3);
+        s.add(Inst::Bass, at, 3.5, ch[0] - 12.0, 0.3, 0.0);
+        for _ in 0..4 {
+            let m = ch[rng.below(3) as usize] + 24.0 + 12.0 * rng.below(2) as f32;
+            s.add(Inst::Drop, at + rng.below(16) as f32 * 0.25, 0.3, m, rng.range(0.2, 0.42), rng.range(-0.9, 0.9));
+        }
+        if rng.chance(0.4) {
+            s.add(Inst::Pluck, at + 2.0, 1.5, ch[2] + 12.0, 0.26, rng.range(-0.6, 0.6));
+        }
+    }
+    s.line(Inst::Box, MOTIF, 0.0, 2.0, 12.0, 0.24, 0.15);
+    s
+}
+
+/// La Serra: un valzer lento in cui tutto cresce; e' il valzer della piazza prima che qualcuno lo copiasse.
+fn serra(rng: &mut Rng) -> Song {
+    let mut s = Song::new(92.0, 60.0, 0.5);
+    let chords = [DM, G, F, C, F, AM, G, DM, F, C];
+    for bar in 0..20 {
+        let at = bar as f32 * 3.0;
+        let ch = chords[bar % 10];
+        s.add(Inst::Bass, at, 2.4, ch[0] - 12.0, 0.36, 0.0);
+        for i in 0..6 {
+            let k = [0usize, 1, 2, 2, 1, 2][i];
+            s.add(Inst::Pluck, at + i as f32 * 0.5, 0.9, ch[k] + if i >= 3 { 24.0 } else { 12.0 }, rng.range(0.22, 0.34), 0.35 - 0.14 * i as f32);
+        }
+        s.chord(Inst::Pad, &ch, at, 3.0, 0.0, 0.14);
+    }
+    s.line(Inst::Flute, WALTZ, 0.0, 1.0, 0.0, 0.38, -0.1);
+    s.line(Inst::Flute, WALTZ, 30.0, 1.0, 12.0, 0.26, 0.15);
+    s
+}
+
+/// L'Osservatorio: carillon altissimo come stelle, e il motivo cosi' lento che quasi non lo si riconosce.
+fn obs(rng: &mut Rng) -> Song {
+    let mut s = Song::new(70.0, 48.0, 0.95);
+    let chords = [DM, DM, C, C, F, F, DM, DM, BB, C, AM, DM];
+    for bar in 0..12 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar];
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.36);
+        for i in 0..8 {
+            if rng.chance(0.55) {
+                let m = ch[rng.below(3) as usize] + 24.0 + 12.0 * rng.below(2) as f32;
+                s.add(Inst::Box, at + i as f32 * 0.5, 0.5, m, rng.range(0.1, 0.24), rng.range(-0.9, 0.9));
+            }
+        }
+        s.add(Inst::Bass, at, 3.6, ch[0] - 12.0, 0.26, 0.0);
+    }
+    s.line(Inst::Flute, MOTIF, 0.0, 2.0, 0.0, 0.34, 0.0);
+    s
+}
+
+/// Le Gallerie: passi nel buio, colpi sordi di piccone, corde basse.
+fn mine(rng: &mut Rng) -> Song {
+    let mut s = Song::new(80.0, 64.0, 0.7);
+    let chords = [DM, C, F, DM, DM, EB, DM, C];
+    for bar in 0..16 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 8];
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.26);
+        for b in [0.0, 1.0, 2.0, 3.0] {
+            s.add(Inst::Bass, at + b, 0.6, ch[0] - 12.0, if b == 0.0 { 0.42 } else { 0.24 }, 0.0);
+        }
+        s.add(Inst::Tom, at + 1.5, 0.5, 45.0, 0.26, -0.5);
+        s.add(Inst::Tom, at + 3.5, 0.5, 40.0, 0.24, 0.5);
+        if rng.chance(0.5) {
+            s.add(Inst::Anvil, at + 3.0, 0.4, 81.0, 0.1, rng.range(-0.8, 0.8));
+        }
+        for i in 0..3 {
+            s.add(Inst::Pluck, at + 0.5 + i as f32 * 1.0, 0.8, ch[i % 3], rng.range(0.26, 0.38), 0.3);
+        }
+        s.add(Inst::Drop, at + rng.below(8) as f32 * 0.5, 0.3, ch[1] + 36.0, 0.18, rng.range(-0.8, 0.8));
+    }
+    s.line(Inst::Box, MOTIF, 0.0, 1.0, 12.0, 0.3, -0.2);
+    s.line(Inst::Flute, MOTIF, 32.0, 1.0, 0.0, 0.3, 0.2);
+    s
+}
+
+/// La Camera dei Segni: tre rintocchi (anello, triangolo, rombo) e poi silenzio d'organo.
+fn vault(rng: &mut Rng) -> Song {
+    let mut s = Song::new(64.0, 44.0, 0.9);
+    let chords = [DM, C, F, DM, GM, DM, C, F, DM, AM, DM];
+    for bar in 0..11 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar];
+        s.chord(Inst::Organ, &ch, at, 4.0, 0.0, 0.12);
+        s.chord(Inst::Pad, &ch, at, 4.0, 12.0, 0.14);
+        s.add(Inst::Bass, at, 3.6, ch[0] - 12.0, 0.3, 0.0);
+        if bar % 2 == 1 {
+            for (i, m) in ch.iter().enumerate() {
+                s.add(Inst::Bell, at + i as f32, 3.0, m + 12.0, 0.34, (i as f32 - 1.0) * 0.6);
+            }
+        } else if rng.chance(0.5) {
+            s.add(Inst::Box, at + 2.0, 1.0, ch[2] + 24.0, 0.2, 0.4);
+        }
+    }
+    s.line(Inst::Flute, MOTIF, 0.0, 1.0, 0.0, 0.26, -0.1);
     s
 }
 
@@ -676,7 +840,7 @@ mod tests {
                     continue;
                 }
                 let pc = (n.midi as i32 - 62).rem_euclid(12);
-                let allowed = DORIAN.contains(&pc) || pc == 8 || (*name == "works" && matches!(pc, 1 | 8));
+                let allowed = DORIAN.contains(&pc) || pc == 8 || (matches!(*name, "works" | "mine") && pc == 1);
                 assert!(allowed, "{name}: nota {} fuori scala ({:?})", n.midi, n.inst);
                 assert!((21.0..=103.0).contains(&n.midi), "{name}: nota {} fuori registro", n.midi);
             }

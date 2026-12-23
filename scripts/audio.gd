@@ -46,12 +46,13 @@ const SPACES := {
 	"bells": {"room": 0.9, "damp": 0.25, "wet": 0.24, "cutoff": 20500.0},
 	"works": {"room": 0.5, "damp": 0.65, "wet": 0.12, "cutoff": 16000.0},
 	"tower": {"room": 0.95, "damp": 0.3, "wet": 0.3, "cutoff": 16000.0},
-	"mine": {"room": 0.88, "damp": 0.35, "wet": 0.26, "cutoff": 9000.0},
+	"mine": {"room": 0.88, "damp": 0.35, "wet": 0.26, "cutoff": 14000.0},
 	"serra": {"room": 0.3, "damp": 0.75, "wet": 0.06, "cutoff": 20500.0},
 	"obs": {"room": 0.85, "damp": 0.35, "wet": 0.25, "cutoff": 20500.0},
 }
-## Tema di ogni zona. Le zone senza voce (tutta la prima meta' del gioco) hanno la musica d'ambiente.
-const ZONE_THEME := {"city": "plaza", "plaza": "plaza", "locks": "locks", "lights": "lights", "bells": "bells", "works": "works", "tower": "tower"}
+## Tema di ogni zona. Cortile, altopiano e corridoi (zona "") tengono la musica d'ambiente: e' casa.
+const ZONE_THEME := {"hall": "hall", "forge": "forge", "cistern": "cistern", "serra": "serra", "obs": "obs", "mine": "mine", "vault": "vault",
+	"city": "plaza", "plaza": "plaza", "locks": "locks", "lights": "lights", "bells": "bells", "works": "works", "tower": "tower"}
 const AMBIENT := "ambient"
 const THEME_SETTLE := 1.2      # secondi da passare in una zona prima che cambi la musica (sulle porte non salta avanti e indietro)
 const FADE_SECONDS := 2.8
