@@ -67,6 +67,13 @@ func _initialize() -> void:
 	check("un file rotto vale 'nessun salvataggio': niente 'Continua'", not m._continue.visible)
 	m.queue_free()
 
+	print("=== DOVE ERI RIMASTO ===")
+	var Menu: GDScript = load("res://scripts/menu.gd")
+	check("riassume il salvataggio", Menu.save_info({"checkpoint": "city_plaza", "play_time": 7805.0, "chests_opened": ["a"], "notes": ["b", "c"]}) == "La Piazza  ·  2 h 10 min  ·  1 forziere  ·  2 pagine", Menu.save_info({"checkpoint": "city_plaza", "play_time": 7805.0, "chests_opened": ["a"], "notes": ["b", "c"]}))
+	check("tollera campi assurdi", Menu.save_info({"checkpoint": 7, "play_time": "x", "notes": 3}) == "Il cortile" and Menu.save_info({}) == "")
+	var level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/slice.json"))
+	check("ogni santuario ha un nome", level["props"]["shrines"].all(func(x: Dictionary) -> bool: return Menu.SHRINE_NAMES.has(x["id"])))
+
 	print("=== SFONDO ===")
 	var Bd := load("res://scripts/title_backdrop.gd")
 	m = await open_menu()

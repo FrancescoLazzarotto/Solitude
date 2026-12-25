@@ -136,12 +136,12 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 - **Serra**: 2 scattanti, 1 sentinelle, 1 bruti, 1 guardiani
 - **Osservatorio**: 2 sentinelle, 2 guardiani, 1 bruti, 3 scattanti
 - **Gallerie**: 2 guardiani, 2 scattanti, 1 bruti
-- **Citta' Copiata (ingresso)**: 1 guardiani, 1 scattanti
+- **Citta' Copiata (ingresso)**: 1 scudieri, 1 scattanti
+- **Campane**: 1 guardiani, 1 scudieri, 2 scattanti, 1 sentinelle, 1 rammendatori, 1 Il Campanaro
 - **Piazza**: 2 guardiani
-- **Chiuse**: 2 scattanti, 1 bruti, 2 guardiani, 2 sentinelle
-- **Lanternai**: 1 guardiani, 2 sentinelle, 2 scattanti, 1 bruti
-- **Campane**: 2 guardiani, 2 scattanti, 1 sentinelle, 1 bruti
-- **Calchi**: 4 guardiani, 4 scattanti, 1 bruti, 2 sentinelle
+- **Chiuse**: 2 scattanti, 1 bruti, 2 sentinelle, 1 fuochisti, 1 scudieri, 1 La Diga
+- **Lanternai**: 1 fuochisti, 2 sentinelle, 1 scattanti, 1 rammendatori, 1 Il Faro
+- **Calchi**: 1 guardiani, 1 scudieri, 3 scattanti, 1 Calco Zero, 1 fuochisti, 1 rammendatori, 1 sentinelle
 - **Torre**: 1 altro Cartografo
 
 Totali: 11 santuari, 26 forzieri, 30 pagine, 20 porte, 75 nemici.

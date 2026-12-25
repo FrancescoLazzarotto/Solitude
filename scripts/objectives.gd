@@ -9,7 +9,7 @@ const SEALS := [["s_water", "le Chiuse (ovest)"], ["s_light", "i Lanternai (est)
 ## `keys`: chiavi possedute; `chests`/`notes`: (trovati, totali); `done`: il finale e' gia' stato raggiunto.
 static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool) -> String:
 	if not keys.has("lantern"):
-		return "Cerca una lanterna nel cortile: al buio i sentieri nascosti non si vedono."
+		return "Sull'altopiano, a nord del cortile, c'è una lanterna: senza, i sentieri nascosti non si vedono."
 	if not keys.has("cog"):
 		return "In fondo al corridoio c'è un ingranaggio. Una porta di pietra ne ha l'incavo."
 	if not keys.has("warden"):
@@ -46,5 +46,5 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 	var missing_c := chests.y - chests.x
 	var missing_n := notes.y - notes.x
 	if missing_c > 0 or missing_n > 0:
-		return "Mancano %d forzieri e %d pagine. La mappa (M) mostra dove non sei ancora stato." % [missing_c, missing_n]
+		return "Mancano %d forzieri e %d pagine. La mappa mostra dove non sei ancora stato." % [missing_c, missing_n]
 	return "Hai trovato tutto. Il Cartografo può riposare."

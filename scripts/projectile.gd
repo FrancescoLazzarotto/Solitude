@@ -15,25 +15,25 @@ var reflected := false   ## parato dal robot: torna indietro e colpisce i nemici
 
 var _life := 0.0
 var _mat: StandardMaterial3D
+var _ball: MeshInstance3D   ## preso in prestito da Fx
 
 
 func _ready() -> void:
 	add_to_group("projectiles")
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.16
-	mesh.height = 0.32
-	mesh.radial_segments = 10
-	mesh.rings = 5
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.55, 0.25)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.5, 0.2)
-	mat.emission_energy_multiplier = 3.5
-	_mat = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	add_child(mi)
+	_ball = Fx.borrow("shot")
+	_mat = _ball.material_override
+	_mat.albedo_color = Color(1.0, 0.55, 0.25)
+	_mat.emission = Color(1.0, 0.5, 0.2)
+	_ball.global_position = global_position
+
+
+func _exit_tree() -> void:
+	Fx.give_back("shot", _ball)
+	_ball = null
+
+
+func _process(_delta: float) -> void:
+	_ball.global_position = global_position
 
 
 func _physics_process(delta: float) -> void:

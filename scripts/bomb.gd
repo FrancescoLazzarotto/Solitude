@@ -4,7 +4,6 @@ extends Node3D
 
 signal exploded(pos: Vector3)
 
-const MeshKit := preload("res://scripts/mesh_kit.gd")
 const FUSE := 1.1
 const GRAVITY := 22.0
 const RADIUS := 0.2
@@ -16,43 +15,37 @@ var landing := Vector3.INF   ## bombe nemiche: dove cadra' (un cerchio rosso lo 
 
 var _t := 0.0
 var _mat: StandardMaterial3D
+var _body: MeshInstance3D   ## presi in prestito da Fx, restituiti quando la bomba sparisce
+var _disc: MeshInstance3D
 
 
 func _ready() -> void:
 	add_to_group("bombs")
-	var body := MeshInstance3D.new()
-	body.mesh = Fx.cached_mesh("bomb", func() -> Mesh:
-		var k := MeshKit.new()
-		k.frustum(0.12, RADIUS, 0.12, 8, Vector3(0, -0.2, 0))
-		k.frustum(RADIUS, RADIUS, 0.14, 8, Vector3(0, -0.08, 0), Color(1.4, 1.3, 1.2))
-		k.frustum(RADIUS, 0.1, 0.12, 8, Vector3(0, 0.06, 0))
-		k.frustum(0.05, 0.05, 0.09, 6, Vector3(0, 0.18, 0), Color(2.0, 1.6, 0.9))
-		return k.mesh())
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.24, 0.25, 0.3)
-	_mat.vertex_color_use_as_albedo = true
-	_mat.emission_enabled = true
-	_mat.emission = Color(1.0, 0.35, 0.15)
+	_body = Fx.borrow("bomb")
+	_mat = _body.material_override
 	_mat.emission_energy_multiplier = 0.0
-	body.material_override = _mat
-	add_child(body)
+	_follow()
 	Audio.play(&"fuse", global_position, -2.0)
 	if landing != Vector3.INF:
-		var disc := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = HOSTILE_RADIUS
-		cm.bottom_radius = HOSTILE_RADIUS
-		cm.height = 0.02
-		disc.mesh = cm
-		var dm := StandardMaterial3D.new()
-		dm.albedo_color = Color(1.0, 0.25, 0.15, 0.3)
-		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		disc.material_override = dm
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.top_level = true
-		add_child(disc)
-		disc.global_position = landing + Vector3(0, 0.06, 0)
+		_disc = Fx.borrow("disc")
+		_disc.global_position = landing + Vector3(0, 0.06, 0)
+		_disc.scale = Vector3(HOSTILE_RADIUS, 1.0, HOSTILE_RADIUS)
+
+
+func _exit_tree() -> void:
+	Fx.give_back("bomb", _body)
+	Fx.give_back("disc", _disc)
+	_body = null
+	_disc = null
+
+
+func _follow() -> void:
+	_body.global_position = global_position
+	_body.scale = scale
+
+
+func _process(_delta: float) -> void:
+	_follow()
 
 
 func _physics_process(delta: float) -> void:

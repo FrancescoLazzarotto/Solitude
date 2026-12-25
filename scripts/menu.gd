@@ -8,6 +8,10 @@ const Paths := preload("res://scripts/paths.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
 const TitleBackdrop := preload("res://scripts/title_backdrop.gd")
+const MenuWorld := preload("res://scripts/menu_world.gd")
+## Dove si era rimasti, dal santuario salvato.
+const SHRINE_NAMES := {"shrine": "Il cortile", "hall": "L'Archivio", "cistern": "La Cisterna", "obs": "L'Osservatorio", "forge": "La Fucina", "mine": "Le Gallerie",
+	"city_plaza": "La Piazza", "city_locks": "Le Chiuse", "city_lights": "I Lanternai", "city_bells": "Le Campane", "city_works": "I Calchi"}
 const GAME_PATH := "res://scenes/main.tscn"
 
 var _continue: Button
@@ -17,6 +21,7 @@ var _options_btn: Button
 var _options: VBoxContainer
 var _box: VBoxContainer
 var _hint: Label
+var _info: Label
 var _confirming := false
 
 
@@ -38,8 +43,14 @@ func _build_ui() -> void:
 	bg.reduced = Paths.is_test()   # nei test niente animazione
 	add_child(bg)
 
+	var world_on := not Paths.is_test() or OS.get_cmdline_user_args().has("--carto-menu3d")
+	if world_on and DisplayServer.get_name() != "headless":
+		var world := MenuWorld.new()
+		add_child(world)
+		world.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.anchor_right = 0.5 if world_on else 1.0
 	add_child(center)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
@@ -64,6 +75,13 @@ func _build_ui() -> void:
 	_options_btn = _button("Opzioni", _show_options)
 	_quit = _button("Esci", func() -> void: get_tree().quit())
 	box.add_child(_continue)
+	_info = Label.new()
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info.add_theme_font_size_override("font_size", 14)
+	_info.modulate = Color(0.75, 0.95, 0.9, 0.7)
+	_info.text = save_info(SaveGame.read())
+	_info.visible = _info.text != ""
+	box.add_child(_info)
 	box.add_child(_new)
 	box.add_child(_options_btn)
 	box.add_child(_quit)
@@ -83,6 +101,22 @@ func _build_ui() -> void:
 	_continue.disabled = not save
 	_continue.visible = save
 	(_continue if save else _new).grab_focus.call_deferred()
+
+
+## "La Piazza · 2:10:05 · 14 forzieri · 18 pagine"; vuoto senza salvataggio. Tollera campi mancanti o sbagliati.
+static func save_info(d: Dictionary) -> String:
+	if d.is_empty():
+		return ""
+	var parts: Array[String] = [str(SHRINE_NAMES.get(str(d.get("checkpoint", "")), "Il cortile"))]
+	var t: Variant = d.get("play_time", 0.0)
+	if (t is float or t is int) and is_finite(float(t)) and float(t) >= 60.0:
+		var m := int(float(t) / 60.0)
+		parts.append("%d h %02d min" % [m / 60, m % 60] if m >= 60 else "%d min" % m)
+	for f: Array in [["chests_opened", "forziere", "forzieri"], ["notes", "pagina", "pagine"]]:
+		var v: Variant = d.get(f[0], [])
+		if v is Array and not (v as Array).is_empty():
+			parts.append("%d %s" % [v.size(), f[1] if v.size() == 1 else f[2]])
+	return "  ·  ".join(parts)
 
 
 func _show_options() -> void:

@@ -166,6 +166,7 @@ for x, z in ((-12, 28.2), (-2, 28.2), (-12, 34)):
     solid([x - 0.5, 0, z - 0.5], [x + 0.5, 2.6, z + 0.5], 'stone', 'pillar')
 enemy(-4.0, 35.0, 'shield')
 enemy(-11.0, 31.0, 'skitter')
+enemy(-10.2, 59.4, 'guardian')
 chest('city_vault', -1.8, 36.3, 270, [1.0, 0.4, 0.5], "Un cuore di rame, ancora nella carta da imballo: salute massima +1.", bonus={'max_hp': 1})
 
 # --- B2 + C2: la piazza ----------------------------------------------------------------------------------------
@@ -205,6 +206,7 @@ note('city_locks2', -26.6, 40.0, "Appunto bagnato",
 enemy(-16.5, 33.5, 'skitter')
 enemy(-15.5, 31.0, 'skitter')
 enemy(-25.5, 44.5, 'brute')
+enemy(-24.4, 41.4, 'sentinel')
 enemy(-16.5, 55.0, 'bomber')
 enemy(-25.0, 53.0, 'sentinel')
 enemy(-25.0, 57.6, 'shield')
@@ -283,7 +285,7 @@ wall('x', 68.5, 22, 28, [(24, 26.5, 'door')])
 wall('z', 22, 68.25, 74)
 gate('city_works', [24, 0, 68.25], [26.5, 2.0, 68.75], 'arena2', [25.2, 0, 67.0], "Una mano di gesso tiene chiusa la porta.\nNon la lascerà finché i suoi calchi stanno in piedi.")
 gate('city_works_short', [18.5, 0, 61.75], [21.5, 2.0, 62.25], 'arena2', [20, 0, 63.4], "Una scorciatoia verso i Lanternai, chiusa dalla stessa mano di gesso.")
-for x, z, k in ((18.4, 66.6, 'zero'), (24.0, 65.6, 'bomber'), (18.0, 71.5, 'guardian'), (20.0, 64.5, 'skitter'), (20.4, 69.4, 'mender'), (26.5, 64.0, 'sentinel')):
+for x, z, k in ((18.4, 66.6, 'zero'), (24.0, 65.6, 'bomber'), (20.0, 64.5, 'skitter'), (20.4, 69.4, 'mender')):
     enemy(x, z, k, group='arena2')
 chest('city_seal_works', 25.2, 72.2, 180, [1.0, 0.5, 0.45], "Il SIGILLO DELLA MANO.\nÈ la forma della tua. Anche le linee.", grants='s_works')
 note('city_works1', 1.6, 52.0, "Ordine di lavoro",

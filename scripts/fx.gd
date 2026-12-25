@@ -14,6 +14,7 @@ var trauma := 0.0
 
 ## Mesh costruite una volta sola e condivise (es. i corpi dei nemici, uguali per tipo).
 var _mesh_cache := {}
+var _free := {}   ## tipo -> pezzi visivi pronti da prestare
 var _pool: Array[CPUParticles3D] = []
 var _idx := 0
 var _time := 0.0
@@ -68,28 +69,15 @@ func burst(pos: Vector3, color: Color, amount := 14, speed := 1.0) -> void:
 
 ## Lampo di un'esplosione: una sfera di luce che si allarga e svanisce.
 func flash(pos: Vector3, radius: float) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = cached_mesh("flash", func() -> Mesh:
-		var m := SphereMesh.new()
-		m.radius = 1.0
-		m.height = 2.0
-		m.radial_segments = 20
-		m.rings = 10
-		return m)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var mi := borrow("flash")
+	var mat := mi.material_override as StandardMaterial3D
 	mat.albedo_color = Color(1.0, 0.7, 0.35, 0.85)
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
 	mi.global_position = pos
 	mi.scale = Vector3.ONE * radius * 0.3
 	var tw := create_tween().set_parallel()
 	tw.tween_property(mi, "scale", Vector3.ONE * radius, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.3)
-	tw.chain().tween_callback(mi.queue_free)
+	tw.chain().tween_callback(give_back.bind("flash", mi))
 
 
 ## Aggiunge "trauma" (0..1) allo scuotimento della camera.
@@ -108,6 +96,89 @@ func shake_offset() -> Vector3:
 		return Vector3.ZERO
 	var a := trauma * trauma * SHAKE_AMPLITUDE * float(Settings.get_value("shake"))   # opzione: 0 = camera ferma (accessibilita')
 	return Vector3(sin(_time * 53.0), sin(_time * 71.0 + 1.3), sin(_time * 47.0 + 2.1)) * a
+
+
+## Pezzi visivi riusati (lampi, onde, cerchi a terra, bombe, proiettili). Creare o duplicare un materiale durante il gioco
+## costa 60-150 ms (Godot ricompila lo shader): qui ognuno si crea una volta e poi si presta e si riprende.
+func borrow(key: String) -> MeshInstance3D:
+	var free: Array = _free.get_or_add(key, [])
+	var mi: MeshInstance3D = _make_piece(key) if free.is_empty() else free.pop_back()
+	mi.visible = true
+	return mi
+
+
+func give_back(key: String, mi: MeshInstance3D) -> void:
+	if mi == null or not is_instance_valid(mi) or not is_inside_tree():
+		return
+	mi.visible = false
+	(_free.get_or_add(key, []) as Array).append(mi)
+
+
+func _make_piece(key: String) -> MeshInstance3D:
+	var m := StandardMaterial3D.new()
+	var mi := MeshInstance3D.new()
+	match key:
+		"flash", "wave", "disc":
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			if key == "disc":
+				var cm := CylinderMesh.new()
+				cm.top_radius = 1.0
+				cm.bottom_radius = 1.0
+				cm.height = 0.02
+				mi.mesh = cm
+				m.albedo_color = Color(1.0, 0.25, 0.15, 0.3)
+			else:
+				m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+				if key == "wave":
+					var t := TorusMesh.new()
+					t.inner_radius = 0.93
+					t.outer_radius = 1.0
+					t.rings = 48
+					t.ring_segments = 5
+					mi.mesh = t
+				else:
+					var sp := SphereMesh.new()
+					sp.radius = 1.0
+					sp.height = 2.0
+					sp.radial_segments = 20
+					sp.rings = 10
+					mi.mesh = sp
+		"bomb":
+			var k: RefCounted = load("res://scripts/mesh_kit.gd").new()
+			k.frustum(0.12, 0.2, 0.12, 8, Vector3(0, -0.2, 0))
+			k.frustum(0.2, 0.2, 0.14, 8, Vector3(0, -0.08, 0), Color(1.4, 1.3, 1.2))
+			k.frustum(0.2, 0.1, 0.12, 8, Vector3(0, 0.06, 0))
+			k.frustum(0.05, 0.05, 0.09, 6, Vector3(0, 0.18, 0), Color(2.0, 1.6, 0.9))
+			mi.mesh = k.mesh()
+			m.albedo_color = Color(0.24, 0.25, 0.3)
+			m.vertex_color_use_as_albedo = true
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.35, 0.15)
+		"shot":
+			var sp := SphereMesh.new()
+			sp.radius = 0.16
+			sp.height = 0.32
+			sp.radial_segments = 10
+			sp.rings = 5
+			mi.mesh = sp
+			m.emission_enabled = true
+			m.emission_energy_multiplier = 3.5
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(mi)
+	return mi
+
+
+## Prepara in anticipo i pezzi di un combattimento (all'avvio, dietro la dissolvenza dal nero).
+func warm_up() -> void:
+	for entry: Array in [["flash", 3], ["wave", 4], ["disc", 5], ["bomb", 5], ["shot", 16]]:
+		var got: Array = []
+		for i in range(entry[1]):
+			got.append(borrow(entry[0]))
+		for mi: MeshInstance3D in got:
+			give_back(entry[0], mi)
 
 
 func cached_mesh(key: String, make: Callable) -> Mesh:

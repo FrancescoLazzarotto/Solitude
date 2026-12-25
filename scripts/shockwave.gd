@@ -18,22 +18,9 @@ var _mat: StandardMaterial3D
 
 func _ready() -> void:
 	add_to_group("shockwaves")
-	_ring = MeshInstance3D.new()
-	_ring.mesh = Fx.cached_mesh("shockwave", func() -> Mesh:
-		var t := TorusMesh.new()
-		t.inner_radius = 0.93
-		t.outer_radius = 1.0
-		t.rings = 48
-		t.ring_segments = 5
-		return t)
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_ring = Fx.borrow("wave")
+	_mat = _ring.material_override
 	_mat.albedo_color = color
-	_ring.material_override = _mat
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ring)
 	_resize()
 
 
@@ -41,7 +28,13 @@ func radius() -> float:
 	return _r
 
 
+func _exit_tree() -> void:
+	Fx.give_back("wave", _ring)
+	_ring = null
+
+
 func _resize() -> void:
+	_ring.global_position = global_position
 	_ring.scale = Vector3(_r, 3.0, _r)
 	_mat.albedo_color.a = 0.9 * (1.0 - smoothstep(reach * 0.6, reach, _r))
 

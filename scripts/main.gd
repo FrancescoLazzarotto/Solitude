@@ -168,6 +168,7 @@ func _ready() -> void:
 	checkpoint_id = str(first["id"])
 	_setup_input()
 	Audio.set_music("")   # (l'autoload sopravvive al ritorno al menu)
+	Fx.warm_up()
 	_build_environment()
 	_build_level()
 	_build_props()
@@ -408,7 +409,7 @@ func _build_stone() -> void:
 	var d := _mesh(root, dia, glow, Vector3(0, 0.5, 0.32))
 	d.rotation_degrees.z = 45.0
 	stone_it = _make_interactable(root, Vector3(0, 0, 1.2), "Esamina", float(_props["stone"]["radius"]), func() -> void:
-		hud.toast("Tre simboli luminosi, dall'alto in basso: un anello, un triangolo e un rombo.\nMeglio annotarli nel taccuino (Tab).", 6.0))
+		hud.toast("Tre simboli luminosi, dall'alto in basso: un anello, un triangolo e un rombo.\nMeglio annotarli nel taccuino.", 6.0))
 
 
 func _build_chests() -> void:
@@ -471,18 +472,16 @@ func _open_chest_visual(it: Node3D) -> void:
 	var tw := create_tween()
 	tw.tween_property(pivot, "rotation_degrees:x", -105.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	# Sfera luminosa che sale
-	var orb := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.16
-	sm.height = 0.32
-	orb.mesh = sm
-	orb.material_override = _mat(Color(1.0, 0.95, 0.7), 4.0)
-	orb.position = Vector3(0, 0.6, 0.3)
-	root.add_child(orb)
+	var orb := Fx.borrow("shot")
+	(orb.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.95, 0.7)
+	(orb.material_override as StandardMaterial3D).emission = Color(1.0, 0.9, 0.6)
+	orb.global_position = root.to_global(Vector3(0, 0.6, 0.3))
 	var tw2 := create_tween()
-	tw2.tween_property(orb, "position:y", 1.8, 0.9).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(orb, "global_position:y", root.global_position.y + 1.8, 0.9).set_ease(Tween.EASE_OUT)
 	tw2.tween_property(orb, "scale", Vector3(0.01, 0.01, 0.01), 0.5)
-	tw2.tween_callback(orb.queue_free)
+	tw2.tween_callback(func() -> void:
+		orb.scale = Vector3.ONE
+		Fx.give_back("shot", orb))
 	it.set("enabled", false)
 	Fx.burst(root.global_position + Vector3(0, 0.7, 0), Color(1.0, 0.9, 0.5), 22, 0.9)
 	(root.get_node("ChestLight") as OmniLight3D).light_energy = 0.4
@@ -1579,6 +1578,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_nearest.call("interact")
 
 
+## Il nome del comando "interagisci" sul dispositivo usato per ultimo (col tasto scelto dal giocatore).
+func _interact_label() -> String:
+	match tips.device:
+		"touch": return "Usa"
+		"pad": return "A"
+	var k := Bindings.current_label("interact")
+	return k if k != "" else "E"
+
+
 func _update_interaction() -> void:
 	var previous := _nearest
 	_nearest = null
@@ -1595,7 +1603,7 @@ func _update_interaction() -> void:
 			if dist <= float(n.get("radius")) and dist < best:
 				best = dist
 				_nearest = n as Node3D
-	hud.set_prompt(("[Usa] " if touch_controls != null else "[E] ") + str(_nearest.get("prompt")) if _nearest != null else "")
+	hud.set_prompt("[%s] %s" % [_interact_label(), str(_nearest.get("prompt"))] if _nearest != null else "")
 	if _nearest != null and _nearest != previous:
 		Audio.play(&"blip", null, -14.0)
 
@@ -1725,7 +1733,7 @@ func _trigger_ending() -> void:
 	ending_reached = true
 	await get_tree().create_timer(4.0).timeout
 	await hud.fade(1.0, 1.6)
-	hud.show_ending(ending_text(ending_kind() == "full", ending_summary(), ending_choice))
+	hud.show_ending(ending_text(ending_kind() == "full", ending_summary(), ending_choice, quests_done() == _quests.size() and not _quests.is_empty()), map_view, Rect2(0.0, 26.0, 14.0, 3.5), ending_choice)
 	_end_ready = true
 
 
@@ -1737,7 +1745,7 @@ func ending_kind() -> String:
 
 
 ## Testo della schermata finale: dipende dalla scelta fatta davanti all'Atlante e da quanto si e' trovato.
-static func ending_text(full: bool, summary: String, choice := "") -> String:
+static func ending_text(full: bool, summary: String, choice := "", helped_all := false) -> String:
 	var head := "LA MAPPA È COMPLETA" if full else "FINE"
 	var body := ""
 	match choice:
@@ -1747,6 +1755,8 @@ static func ending_text(full: bool, summary: String, choice := "") -> String:
 			body = "Hai lasciato una stanza vuota, e la città ha ripreso a muoversi per riempirla.\nNessuno ti ricopierà più. Sei l'unico che c'è."
 		_:
 			body = "Il Cartografo può finalmente smettere di cercare."
+	if helped_all:
+		body += "\n\nIn piazza c'è una sedia in più, accanto a Oreste. Mica ha sbagliato di nuovo il pane.\nIl postino ha una lettera senza indirizzo, e sa benissimo a chi portarla."
 	if full:
 		body += "\n\nOgni pagina è al suo posto, ogni stanza è stata disegnata."
 	else:
@@ -1758,7 +1768,7 @@ static func ending_text(full: bool, summary: String, choice := "") -> String:
 func ending_summary() -> String:
 	map_view.compute_heights()
 	return "Pagine %d/%d   ·   Forzieri %d/%d   ·   Mappa %d%%" % [notes_found.size(), _notes.size(), chests_opened.size(), chest_its.size(), map_view.percent()] \
-		+ "\n" + "Tempo %s   ·   Cadute %d" % [format_time(play_time), deaths]
+		+ "\n" + "Incarichi %d/%d   ·   " % [quests_done(), _quests.size()] + "Tempo %s   ·   Cadute %d" % [format_time(play_time), deaths]
 
 
 static func format_time(secs: float) -> String:

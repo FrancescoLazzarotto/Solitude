@@ -61,7 +61,7 @@ const KINDS := {
 	},
 	"mender": {
 		# Rammendatore: non attacca, ripara gli altri e scappa. Va preso per primo (o tirato col rampino).
-		"hp": 2, "aggro": 10.0, "deaggro": 15.0, "speed": 3.3, "trigger": 0.0, "windup": 1.0,
+		"hp": 2, "aggro": 10.0, "deaggro": 15.0, "speed": 2.8, "trigger": 0.0, "windup": 1.0,
 		"lunge_speed": 0.0, "lunge_time": 0.0, "recover": 0.5, "stagger": 0.6, "knockback": 7.0,
 		"hit_range": 1.0, "damage": 0, "scale": 0.85, "color": Color(0.3, 0.5, 0.44), "pitch": 1.6,
 	},

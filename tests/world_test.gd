@@ -266,7 +266,7 @@ func _initialize() -> void:
 		await physics_frame
 	check("dopo la dissolvenza compare la schermata finale", main._end_ready and main.hud._ending.visible, "%d ms" % (Time.get_ticks_msec() - t0))
 	check("il testo dice che e' la fine", main.hud._ending.text.begins_with("FINE"))
-	check("e riassume la partita (pagine, forzieri, mappa, tempo, cadute)", main.hud._ending.text.contains("Pagine ") and main.hud._ending.text.contains("Forzieri ") and main.hud._ending.text.contains("Mappa ") and main.hud._ending.text.contains("Tempo ") and main.hud._ending.text.contains("Cadute "), main.hud._ending.text.replace("\n", " | "))
+	check("e riassume la partita (pagine, forzieri, mappa, tempo, cadute)", main.hud._ending.text.contains("Pagine ") and main.hud._ending.text.contains("Forzieri ") and main.hud._ending.text.contains("Mappa ") and main.hud._ending.text.contains("Tempo ") and main.hud._ending.text.contains("Cadute ") and main.hud._ending.text.contains("Incarichi "), main.hud._ending.text.replace("\n", " | "))
 	check("senza tutte le pagine e i forzieri il finale e' quello base", main.ending_kind() == "base" and main.hud._ending.text.contains("vuoti"))
 	var saved_notes: Array[String] = main.notes_found.duplicate()
 	var saved_chests: Array[String] = main.chests_opened.duplicate()

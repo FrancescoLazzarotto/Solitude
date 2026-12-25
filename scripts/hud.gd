@@ -4,6 +4,7 @@ extends CanvasLayer
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
+const EndingMap := preload("res://scripts/ending_map.gd")
 const HudIcon := preload("res://scripts/hud_icon.gd")
 const HEART_SIZE := 24.0
 const STAMINA_PER_POINT := 2.2   ## pixel per punto di stamina massima
@@ -251,9 +252,23 @@ func hide_boss() -> void:
 	_boss_root.visible = false
 
 
-func show_ending(text: String) -> void:
+## Il testo finale. Con `map` (la mappa del gioco) la schermata si divide: a sinistra la mappa che si ridisegna, a destra le parole.
+func show_ending(text: String, map: Node = null, blank := Rect2(), choice := "") -> void:
 	_ending.text = text
 	_ending.visible = true
+	_ending.modulate.a = 0.0
+	create_tween().tween_property(_ending, "modulate:a", 1.0, 2.5)
+	if map == null or map.cols == 0:
+		return
+	var em := EndingMap.new()
+	add_child(em)
+	move_child(em, _ending.get_index())
+	em.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	em.setup(map, blank, choice)
+	_ending.anchor_left = 0.5
+	_ending.offset_right = -36.0
+	_ending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ending.add_theme_font_size_override("font_size", 22)
 
 
 func set_prompt(text: String) -> void:

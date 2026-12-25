@@ -129,6 +129,20 @@ func _initialize() -> void:
 	main.chest_its["city_seal_water"].interact()
 	check("e il sigillo si prende", main.keys.has("s_water"))
 
+	print("=== EFFETTI RIUSATI ===")
+	var fx := root.get_node("Fx")
+	var pieces := -1
+	for round_i in range(3):
+		for i in range(3):
+			fx.flash(Vector3(0, 1, 0), 1.0)
+			bo._lob(Vector3(6, 0, 0))
+			dam._wave()
+			bo._shoot(Vector3(0, 0, 1), 5.0)
+		await phys(200)
+		if round_i == 0:
+			pieces = fx.get_child_count()
+	check("lampi, bombe, onde e proiettili si riusano: nessun pezzo nuovo dopo il primo giro", fx.get_child_count() == pieces, "%d -> %d" % [pieces, fx.get_child_count()])
+
 	print("=== DUELLI (bot medio, 7 cuori, 4 fiaschette) ===")
 	for kind: String in ["shield", "bomber", "beacon", "ringer", "zero"]:
 		var e := of(kind)

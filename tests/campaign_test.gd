@@ -17,16 +17,17 @@ const STEPS := [
 	["gallerie", ["guardian", "skitter", "brute"], 6, 140, 4],
 	["citta', ingresso", ["shield", "skitter"], 6, 140, 4],
 	["chiuse, prima", ["skitter", "skitter"], 6, 140, 4],
+	["chiuse, seconda", ["brute", "sentinel"], 6, 140, 4],
 	["chiuse, terza", ["bomber", "shield", "sentinel"], 6, 140, 4],
 	["LA DIGA", ["dam"], 6, 140, 4],
 	["lanternai, prima", ["bomber", "sentinel"], 6, 140, 4],
 	["lanternai, seconda", ["skitter", "mender", "sentinel"], 6, 140, 4],
 	["IL FARO", ["beacon"], 6, 140, 4],
-	["campane", ["shield", "skitter"], 6, 140, 4],
+	["campane", ["shield", "skitter", "guardian"], 6, 140, 4],
 	["campane, sud", ["mender", "sentinel", "skitter"], 6, 140, 4],
 	["IL CAMPANARO", ["ringer"], 6, 140, 4],
 	["prima arena", ["guardian", "shield", "skitter", "skitter"], 7, 150, 4],
-	["seconda arena", ["zero", "bomber", "guardian", "skitter", "mender", "sentinel"], 7, 150, 4],
+	["seconda arena", ["zero", "bomber", "skitter", "mender"], 7, 150, 4],
 	["L'ALTRO CARTOGRAFO", ["double"], 8, 160, 5],
 ]
 const TRIES := 3
@@ -95,7 +96,7 @@ func _initialize() -> void:
 	check("il primo scontro lo vince sempre", easy_start)
 	check("nessuno scontro e' impossibile per un giocatore medio", hopeless.is_empty(), str(hopeless))
 	var rate := 100.0 * total_wins / (STEPS.size() * TRIES)
-	check("nel complesso vince piu' di due volte su tre, ma non sempre", rate > 66.0 and rate < 100.0, "%.0f%%" % rate)
+	check("nel complesso vince almeno tre volte su quattro", rate >= 75.0, "%.0f%%" % rate)
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

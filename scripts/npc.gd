@@ -179,6 +179,7 @@ func _ready() -> void:
 	_body.rotation.y = _yaw
 	_mesh(_head, h.mesh(), mat)
 	_mesh(_head, e.mesh(), glow)
+	set_mark(false)   # si crea subito: un materiale nuovo a gioco avviato costa uno scatto
 
 
 ## La storia lo porta altrove (lo spostamento non si vede: succede quando il robot e' lontano o al caricamento).
@@ -191,8 +192,6 @@ func move_to(pos: Vector3, yaw_degrees: float) -> void:
 ## Il segno sopra la testa: questo personaggio ha qualcosa di nuovo da dire o da chiedere.
 func set_mark(on: bool) -> void:
 	if _mark == null:
-		if not on:
-			return
 		var k := MeshKit.new()
 		k.frustum(0.0, 0.13, 0.16, 4)
 		k.frustum(0.13, 0.0, 0.3, 4, Vector3(0, 0.16, 0))
