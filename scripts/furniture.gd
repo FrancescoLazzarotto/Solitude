@@ -239,23 +239,28 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 				var t := rng.randf_range(0.05, 0.1)
 				s.box(Vector3(0.36, t, 0.27), 0.01, Vector3(rng.randf_range(-0.04, 0.04), y + t * 0.5, 0), LevelArt.BOOK_COLORS[rng.randi() % LevelArt.BOOK_COLORS.size()], Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)))
 				y += t
-		"tree":   # chioma a tre livelli, un po' storta
-			s.frustum(0.2, 0.12, 1.3, 6, Vector3.ZERO, DARK.lightened(0.12), Basis(Vector3.BACK, rng.randf_range(-0.08, 0.08)))
+		"tree":   # chioma tonda fatta di piu' nuvole, piu' chiara in alto
+			var trunk := PackedVector2Array([Vector2(0.34, 0.0), Vector2(0.2, 0.12), Vector2(0.14, 0.5), Vector2(0.12, 1.3)])
+			s.lathe(trunk, 8, Vector3.ZERO, DARK, DARK.lightened(0.2), Basis(Vector3.BACK, rng.randf_range(-0.08, 0.08)), 0.08, 2)
 			var leaf := LEAF if not it.has("color") else c
-			for i in range(3):
-				var q := Vector3(rng.randf_range(-0.15, 0.15), 1.05 + 0.5 * i, rng.randf_range(-0.15, 0.15))
-				var r := 0.85 - 0.2 * i
-				s.frustum(r * 0.6, r, 0.26, 8, q, leaf.darkened(0.18 - 0.08 * i))
-				s.frustum(r, r * 0.25, 0.5, 8, q + Vector3(0, 0.26, 0), leaf.lightened(0.06 * i))
-			for i in range(5):
-				var a := TAU * i / 5.0 + 0.4
-				s.box(Vector3(0.1, 0.1, 0.42), 0.03, Vector3(sin(a) * 0.24, 0.04, cos(a) * 0.24), DARK, Basis(Vector3.UP, a))
-		"pine":   # un abete: coni sempre piu' stretti
-			s.frustum(0.17, 0.1, 0.8, 6, Vector3.ZERO, DARK.lightened(0.1))
-			var tall_k := rng.randf_range(0.9, 1.25)
+			var low := leaf.darkened(0.3).lerp(Color(0.12, 0.25, 0.32), 0.25)
+			var high := leaf.lightened(0.16).lerp(Color(0.75, 0.8, 0.35), 0.22)
+			var turn := rng.randf() * TAU
+			s.blob(0.8, Vector3(0, 1.75, 0), low, high, 0.82, 0.07, rng.randi(), 12)
 			for i in range(4):
-				var r := (0.95 - 0.2 * i) * rng.randf_range(0.92, 1.08)
-				s.frustum(r, r * 0.12, 0.78 * tall_k, 9, Vector3(0, (0.45 + 0.5 * i) * tall_k, 0), Color(0.13, 0.32, 0.22).lightened(0.05 * i), Basis(Vector3.UP, i * 0.7))
+				var a := turn + TAU * i / 4.0 + rng.randf_range(-0.3, 0.3)
+				var r := rng.randf_range(0.42, 0.58)
+				s.blob(r, Vector3(sin(a) * 0.62, 1.4 + 0.22 * (i % 2), cos(a) * 0.62), low, high.darkened(0.05), 0.85, 0.08, rng.randi(), 10)
+			s.blob(0.46, Vector3(sin(turn) * 0.2, 2.3, cos(turn) * 0.2), low.lerp(high, 0.45), high.lightened(0.08), 0.85, 0.08, rng.randi(), 10)
+		"pine":   # un abete: gonne morbide, l'orlo scuro e la punta chiara
+			s.lathe(PackedVector2Array([Vector2(0.24, 0.0), Vector2(0.14, 0.14), Vector2(0.11, 0.8)]), 7, Vector3.ZERO, DARK, DARK.lightened(0.15))
+			var tall_k := rng.randf_range(0.9, 1.25)
+			var deep := Color(0.1, 0.27, 0.24)
+			for i in range(5):
+				var r := (1.0 - 0.17 * i) * rng.randf_range(0.93, 1.07)
+				var hh := 0.72 * tall_k
+				var skirt := PackedVector2Array([Vector2(r * 0.55, 0.1), Vector2(r * 0.97, -0.03), Vector2(r, 0.05), Vector2(r * 0.6, hh * 0.42), Vector2(r * 0.16, hh), Vector2(0.0, hh * 1.04)])
+				s.lathe(skirt, 11, Vector3(0, (0.42 + 0.4 * i) * tall_k, 0), deep.lightened(0.02 * i), Color(0.28, 0.5, 0.3).lightened(0.05 * i), Basis(Vector3.UP, i * 0.9), 0.07, i + rng.randi() % 50)
 		"rock":   # un masso con due compagni piu' piccoli
 			for q: Array in [[Vector3.ZERO, 0.62, 0.85], [Vector3(0.45, 0, 0.3), 0.3, 0.4], [Vector3(-0.42, 0, 0.34), 0.24, 0.3]]:
 				s.frustum(q[1], float(q[1]) * 0.72, float(q[2]) * 0.62, 7, q[0], STONE.darkened(0.12), Basis(Vector3.UP, rng.randf() * TAU))
@@ -397,7 +402,15 @@ static func _house(s: RefCounted, g: RefCounted, w: float, h: float, d: float, c
 	s.poly(b, mid, Transform3D.IDENTITY, roof.darkened(0.15))
 	for x: float in [-1.0, 1.0]:
 		s.poly(PackedVector3Array([Vector3(x * (w * 0.5 + e), ry, d * 0.5 + e), Vector3(x * (w * 0.5 + e), ry, -d * 0.5 - e), Vector3(x * (w * 0.5 + e), ry + rise, 0)]), mid, Transform3D.IDENTITY, c.darkened(0.1))
-	s.box(Vector3(w + e * 2.0, 0.1, 0.16), 0.02, Vector3(0, ry + rise, 0), DARK)
+	var half := d * 0.5 + e
+	var slope := atan2(rise, half)
+	var run := Vector2(half, rise).length()
+	for side: float in [-1.0, 1.0]:   # corsi di tegole accavallati, ognuno di una tinta appena diversa
+		for i in range(4):
+			var t := (i + 0.5) / 4.0
+			var tone := roof.lightened(rng.randf_range(0.0, 0.09)) if side > 0.0 else roof.darkened(rng.randf_range(0.06, 0.16))
+			s.box(Vector3(w + e * 2.0 + 0.06, 0.08, run / 4.0 + 0.07), 0.025, Vector3(0, ry + rise * t + 0.05, side * half * (1.0 - t)), tone, Basis(Vector3.RIGHT, side * (slope + 0.07)))
+	s.box(Vector3(w + e * 2.0, 0.14, 0.2), 0.05, Vector3(0, ry + rise + 0.07, 0), DARK)
 	s.box(Vector3(0.36, 0.8, 0.36), 0.04, Vector3(w * 0.28, ry + rise * 0.8, -d * 0.14), STONE)
 	# Porta e finestre: davanti e sul fianco che la camera vede.
 	var door := -w * 0.5 + 0.62 if rng.randf() < 0.5 else w * 0.5 - 0.62

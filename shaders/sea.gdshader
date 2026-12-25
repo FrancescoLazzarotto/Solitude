@@ -25,6 +25,7 @@ void fragment() {
 		vec2 q = abs(p - c) - (isles[i].zw - isles[i].xy) * 0.5;
 		shore = min(shore, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
 	}
+	shore -= 0.42;   // la costa sporge dal rettangolo dell'isola (isle_art.gd)
 	float near = 1.0 - smoothstep(0.0, 5.5, shore + (a - 0.5) * 2.2);
 	vec3 col = mix(deep, shallow, near * 0.8 + 0.25 * smoothstep(0.35, 0.8, a));
 	// Creste: dove due rumori che scorrono si incontrano.

@@ -137,3 +137,60 @@ func _leaf_vertex(p: Vector3, k: float, n: Vector3) -> void:
 	_st.set_normal(n)
 	_st.set_color(Color(k, k, k))
 	_st.add_vertex(p)
+
+
+## Solido di rotazione con normali morbide: `profile` = punti (raggio, quota) dal basso in alto. `lo`/`hi` = colore in basso e in alto.
+## `wobble` gonfia e sgonfia la superficie (chiome, cespugli); `squash` schiaccia in z.
+func lathe(profile: PackedVector2Array, sides: int, pos := Vector3.ZERO, lo := Color.WHITE, hi := Color.WHITE, basis := Basis.IDENTITY, wobble := 0.0, seed_value := 0, squash := 1.0) -> void:
+	var xf := base * Transform3D(basis, pos)
+	faces += 1
+	var pts: Array[Vector3] = []
+	var y0 := profile[0].y
+	var span := maxf(0.001, profile[profile.size() - 1].y - y0)
+	var ph := float(seed_value % 97) * 1.7
+	for r in range(profile.size()):
+		for i in range(sides):
+			var a := TAU * i / float(sides)
+			var k := 1.0 + wobble * (sin(a * 3.0 + ph + profile[r].y * 5.0) * 0.6 + sin(a * 5.0 - ph * 1.3 + profile[r].y * 9.0) * 0.4)
+			pts.append(Vector3(cos(a) * profile[r].x * k, profile[r].y, sin(a) * profile[r].x * k * squash))
+	var nrm: Array[Vector3] = []
+	nrm.resize(pts.size())
+	nrm.fill(Vector3.ZERO)
+	var tris := PackedInt32Array()
+	for r in range(profile.size() - 1):
+		for i in range(sides):
+			var j := (i + 1) % sides
+			var q := [r * sides + i, r * sides + j, (r + 1) * sides + j, (r + 1) * sides + i]
+			for t: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+				var n := (pts[t[2]] - pts[t[0]]).cross(pts[t[1]] - pts[t[0]])
+				if n.length_squared() < 1e-14:
+					continue
+				for v: int in t:
+					nrm[v] += n
+					tris.append(v)
+	for i: int in tris:
+		var p := pts[i]
+		var n := nrm[i].normalized() if nrm[i].length_squared() > 1e-12 else Vector3.UP
+		_st.set_normal((xf.basis * n).normalized())
+		_st.set_color(lo.lerp(hi, clampf((p.y - y0) / span, 0.0, 1.0)))
+		_st.add_vertex(xf * p)
+
+
+## Palla morbida (chioma, cespuglio, testa), schiacciata di `flat` in altezza.
+func blob(r: float, pos := Vector3.ZERO, lo := Color.WHITE, hi := Color.WHITE, flat := 1.0, wobble := 0.0, seed_value := 0, sides := 10) -> void:
+	var prof := PackedVector2Array()
+	for i in range(7):
+		var a := -PI * 0.5 + PI * i / 6.0
+		prof.append(Vector2(maxf(0.0, cos(a)) * r, sin(a) * r * flat))
+	lathe(prof, sides, pos, lo, hi, Basis.IDENTITY, wobble, seed_value)
+
+
+## Triangolo con le sue normali, orientato verso di esse.
+func smooth_tri(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, col: Color) -> void:
+	var v := [[a, na], [b, nb], [c, nc]]
+	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
+		v = [v[0], v[2], v[1]]
+	for q: Array in v:
+		_st.set_normal(q[1])
+		_st.set_color(col)
+		_st.add_vertex(q[0])

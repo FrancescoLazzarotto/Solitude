@@ -231,10 +231,17 @@ static func help_text() -> String:
 		l.call("attack", "J"), l.call("roll", "Spazio"), l.call("parry", "K"), l.call("heal", "Q"), l.call("tool", "F"), l.call("interact", "E"), l.call("toggle_notebook", "Tab"), l.call("toggle_map", "M")]
 
 
-func _process(_delta: float) -> void:
+const HELP_SECONDS := 40.0   ## poi la riga dei comandi svanisce (resta nella pausa, Opzioni > Comandi)
+var _help_t := 0.0
+
+func _process(delta: float) -> void:
+	if _help_t < HELP_SECONDS + 2.0:
+		_help_t += delta
+		_help.modulate.a = clampf((HELP_SECONDS + 2.0 - _help_t) / 2.0, 0.0, 1.0)
 	var sig := str(Settings.get_value("bindings"))
 	if sig != _help_sig:
 		_help_sig = sig
+		_help_t = 0.0
 		_help.text = help_text()
 
 

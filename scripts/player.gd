@@ -106,6 +106,13 @@ var _visual: Node3D
 var _rig: Node3D
 var _sword_pivot: Node3D
 var _light: OmniLight3D
+var daylight := 0.0:              ## all'aperto, di giorno, la lucina del robot quasi non si vede
+	set(v):
+		if v != daylight:
+			daylight = v
+			if _light != null:
+				_light.light_energy = (2.4 if _lantern_on else 1.2) * (1.0 - 0.75 * daylight)
+var _lantern_on := false
 var _feet: Array[MeshInstance3D] = []
 var _hand: MeshInstance3D          ## mano libera (l'altra regge la spada)
 var _slash: MeshInstance3D
@@ -823,7 +830,8 @@ func fall_recover(fallback: Vector3) -> void:
 
 func set_lantern(on: bool) -> void:
 	_light.light_color = Color(1.0, 0.85, 0.55) if on else Color(0.5, 0.9, 1.0)
-	_light.light_energy = 2.4 if on else 1.2
+	_lantern_on = on
+	_light.light_energy = (2.4 if on else 1.2) * (1.0 - 0.75 * daylight)
 	_light.omni_range = 9.0 if on else 5.0
 
 

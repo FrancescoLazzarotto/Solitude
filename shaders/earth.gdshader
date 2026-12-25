@@ -1,6 +1,10 @@
 shader_type spatial;
 // Terra dell'Arcipelago, il mondo vero: niente lastre ne' fughe. kind 0 = prato/sabbia, 1 = sale crepato, 2 = assi di legno, 3 = roccia.
 
+#include "res://shaders/meadow.gdshaderinc"
+
+uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.5);
 uniform int kind = 0;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -20,19 +24,15 @@ void vertex() {
 }
 
 void fragment() {
-	bool top = wnrm.y > 0.6;
+	vec3 wn = normalize(wnrm);
 	vec2 p = wpos.xz;
+	bool top = wn.y > (kind == 0 ? 0.42 + 0.3 * (texture(noise_tex, p * 0.4).r - 0.5) : 0.6);
 	float broad = texture(noise_tex, p * 0.021).r;
 	float fine = texture(noise_tex, p * 0.19 + 0.3).r;
 	vec3 col = tint;
 	if (top) {
 		if (kind == 0) {
-			// Chiazze d'erba piu' chiara e piu' scura, e fili corti.
-			float blade = texture(noise_tex, vec2(p.x * 0.9, p.y * 0.32)).r;
-			col *= 0.72 + 0.42 * smoothstep(0.3, 0.7, broad) + 0.2 * (blade - 0.5);
-			col = mix(col, col * vec3(1.25, 1.12, 0.62), smoothstep(0.62, 0.85, fine) * 0.5);
-			float worn = smoothstep(0.64, 0.8, texture(noise_tex, p * 0.047 + 0.61).r);
-			col = mix(col, vec3(0.36, 0.27, 0.16), worn * 0.55);
+			col = meadow_color(tint, p, noise_tex);
 		} else if (kind == 1) {
 			// Poligoni di sale: il bordo di ogni cella e' un cordolo bianco.
 			vec2 g = p * 0.62;
@@ -65,26 +65,25 @@ void fragment() {
 			col = mix(col, vec3(0.2, 0.28, 0.14), smoothstep(0.6, 0.8, fine) * 0.5);
 		}
 		// L'orlo della scogliera: terra chiara dove il prato finisce.
-		if (UV2.x > 0.0 && kind != 2) {
+		if (UV2.x > 0.0 && kind == 3) {
 			vec2 e = min(UV, UV2 - UV);
 			float lip = 1.0 - smoothstep(0.05, 0.4, min(e.x, e.y) + (fine - 0.5) * 0.3);
-			col = mix(col, vec3(0.5, 0.42, 0.3), lip * (kind == 0 ? 0.7 : 0.25));
+			col = mix(col, vec3(0.5, 0.42, 0.3), lip * 0.25);
 		}
+		vec2 touch = texture(ground_map, (p - ground_rect.xy) / ground_rect.zw).rg;
+		col = ground_touch(col, p, noise_tex, kind == 0 || kind == 3 ? touch : vec2(touch.r, 0.0));
 	} else {
 		// Fianchi: strati di roccia, piu' scuri e bagnati verso il mare.
-		float along = abs(wnrm.x) > abs(wnrm.z) ? wpos.z : wpos.x;
+		float along = abs(wn.x) > abs(wn.z) ? wpos.z : wpos.x;
 		float wob = texture(noise_tex, vec2(along * 0.06, wpos.y * 0.1)).r;
 		float layer = fract(wpos.y * 1.5 + wob * 1.6);
-		vec3 stone = kind == 2 ? tint * 0.7 : mix(vec3(0.3, 0.25, 0.2), tint * 0.6, 0.35);
+		vec3 stone = kind == 2 ? tint * 0.7 : (kind == 1 ? mix(vec3(0.42, 0.36, 0.36), tint * 0.6, 0.5) : vec3(0.46, 0.36, 0.27));
 		if (kind == 3) {
 			stone = tint * 0.8;
 		}
 		col = stone * (0.7 + 0.45 * smoothstep(0.1, 0.5, layer) * (1.0 - smoothstep(0.85, 1.0, layer)) + 0.25 * wob);
 		float wet = 1.0 - smoothstep(-1.45, -0.9, wpos.y + wob * 0.25);
 		col = mix(col, col * vec3(0.4, 0.52, 0.56), wet);
-		if (kind == 0) {   // il prato trabocca dal bordo
-			col = mix(tint * 0.75, col, smoothstep(0.08, 0.2, -wpos.y - wob * 0.18));
-		}
 	}
 	ALBEDO = col;
 	ROUGHNESS = kind == 1 ? 0.55 : 0.92;

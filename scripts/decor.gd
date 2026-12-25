@@ -152,5 +152,5 @@ static func build(parent: Node3D, items: Array, make_mat: Callable) -> Array[Mul
 static func set_walker(nodes: Array[MultiMeshInstance3D], pos: Vector3) -> void:
 	for mi in nodes:
 		var m := mi.material_override as ShaderMaterial
-		if m != null and m.shader == FoliageShader:
+		if m != null and m.shader != FlameShader and m.shader != GlowShader:
 			m.set_shader_parameter("walker", pos)

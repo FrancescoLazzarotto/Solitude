@@ -172,6 +172,10 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
     - Duelli (3 per boss, 9 cuori, 5 fiaschette): tutti e cinque vinti; i piu' duri sono la Regina e il Bianco (fino a 13-14 cuori persi).
     - GPU a 1280x720: isole 7,7-15,3 ms, zone vecchie 10,5-21,5 ms nella stessa corsa. Avvio della scena 5,3 s.
   - Totali: 24 tipi di nemico, 12 boss, 11 incarichi, 22 santuari, 39 forzieri, 46 pagine, 111 nemici, 3 finali, 31 suite Godot, 59 test Rust.
+  - [x] **Nuovo aspetto delle isole** (riferimento: Tunic). `scripts/isle_art.gd` calcola al caricamento una mappa del suolo (ombre di contatto, sentieri dai `paths` del livello), coste irregolari, prato fitto, cespugli e fiori; `meadow.gdshaderinc` da' lo stesso colore a terreno ed erba. Forme morbide in `mesh_kit.gd` (`lathe`, `blob`): alberi, abeti, abitanti con viso, braccia e oggetti; tetti a tegole. Fisica e validatore vedono ancora le scatole.
+    - Attorno ai guardiani l'erba resta rada e gli enigmi restano puliti: i segni a terra devono leggersi.
+    - Costo misurato: da 1 a 3 ms di GPU in piu' sulle isole (tutte sotto gli 8 ms a 1280x720; le misure oscillano di circa 1 ms).
+    - La riga dei comandi svanisce dopo 40 s. Da fare: portare lo stesso trattamento a cortile, archivio e Citta' Copiata; dislivelli veri sulle isole (toccano fisica e validatore).
   - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 

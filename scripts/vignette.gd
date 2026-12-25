@@ -4,7 +4,7 @@ extends CanvasLayer
 
 const SHADER := """
 shader_type canvas_item;
-uniform float strength = 0.55;
+uniform float strength = 0.28;
 uniform float radius = 0.62;
 void fragment() {
 	vec2 d = (UV - vec2(0.5)) * vec2(1.0, 0.8);
