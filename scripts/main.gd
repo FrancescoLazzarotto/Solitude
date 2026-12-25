@@ -25,6 +25,7 @@ const NpcScript := preload("res://scripts/npc.gd")
 const DialogueScript := preload("res://scripts/dialogue.gd")
 const FurnitureScript := preload("res://scripts/furniture.gd")
 const FurnitureShader := preload("res://shaders/furniture.gdshader")
+const AutoQuality := preload("res://scripts/auto_quality.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
@@ -169,6 +170,8 @@ func _ready() -> void:
 	_setup_input()
 	Audio.set_music("")   # (l'autoload sopravvive al ritorno al menu)
 	Fx.warm_up()
+	if not Paths.is_test():   # nei test e nei benchmark la risoluzione non deve cambiare da sola
+		add_child(AutoQuality.new())
 	_build_environment()
 	_build_level()
 	_build_props()

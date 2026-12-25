@@ -6,18 +6,19 @@ extends RefCounted
 const Paths := preload("res://scripts/paths.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "high", "bindings": {}}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "auto", "bindings": {}}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 ## Risoluzione del 3D (l'interfaccia resta nitida): la leva piu' efficace su una GPU integrata.
-const QUALITIES := ["high", "medium", "low"]
-const QUALITY_NAMES := {"high": "Alta", "medium": "Media", "low": "Bassa"}
-const QUALITY_SCALE := {"high": 1.0, "medium": 0.8, "low": 0.62}
+const QUALITIES := ["auto", "high", "medium", "low"]
+const QUALITY_NAMES := {"auto": "Automatica", "high": "Alta", "medium": "Media", "low": "Bassa"}
+const QUALITY_SCALE := {"auto": 1.0, "high": 1.0, "medium": 0.8, "low": 0.62}
 const VOLUME_KEYS := ["master", "music", "sfx"]
 const UNIT_KEYS := ["master", "music", "sfx", "shake"]   # valori 0..1 (volumi e scuotimento della camera)
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
 
 static var current: Dictionary = {}
+static var _applied_quality := ""
 
 
 static func path() -> String:
@@ -123,7 +124,11 @@ static func apply() -> void:
 	Bindings.apply(current["bindings"])
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and tree.root != null:
-		tree.root.scaling_3d_scale = float(QUALITY_SCALE[current["quality"]])
+		if _applied_quality != current["quality"]:   # cambiare il volume non deve annullare la regolazione automatica
+			_applied_quality = current["quality"]
+			tree.root.scaling_3d_scale = float(QUALITY_SCALE[_applied_quality])
+			# Ombre piu' fitte solo con "Alta": costano il 6% del fotogramma e la differenza si vede poco.
+			RenderingServer.directional_shadow_atlas_set_size(4096 if _applied_quality == "high" else 2048, true)
 	if not Paths.is_test() and DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(current["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:

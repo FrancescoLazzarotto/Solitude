@@ -157,7 +157,26 @@ func _initialize() -> void:
 	pm._unhandled_input(key(KEY_ESCAPE))
 	check("da morti la pausa non si apre", not pm.is_open())
 	print("=== QUALITA' ===")
-	check("qualita' predefinita alta, valori sconosciuti ricondotti", Settings.sanitize({}).quality == "high" and Settings.sanitize({"quality": "ultra"}).quality == "high" and Settings.sanitize({"quality": 3}).quality == "high")
+	check("qualita' predefinita automatica, valori sconosciuti ricondotti", Settings.sanitize({}).quality == "auto" and Settings.sanitize({"quality": "ultra"}).quality == "auto" and Settings.sanitize({"quality": 3}).quality == "auto")
+	var Auto: GDScript = load("res://scripts/auto_quality.gd")
+	var aq: Node = Auto.new()
+	var changes := 0
+	for i in range(600):
+		changes += 1 if aq.feed(8.0, 1.0 / 60.0) else 0
+	check("automatica: con una GPU veloce non cambia nulla", changes == 0 and aq.step == 0)
+	aq.feed(60.0, 1.0 / 60.0)
+	for i in range(30):
+		aq.feed(8.0, 1.0 / 60.0)
+	check("un singolo fotogramma lento non basta", aq.step == 0)
+	# Una GPU che rallenta: 20 ms a piena risoluzione, meno quando la scala scende.
+	for i in range(1200):
+		changes += 1 if aq.feed(20.0 * Auto._cost(Auto.STEPS[aq.step]), 1.0 / 60.0) else 0
+	check("se rallenta scende finche' sta nei tempi, e li' resta", aq.step == 2 and changes == 2, "gradino %d, %d cambi" % [aq.step, changes])
+	for i in range(1500):
+		changes += 1 if aq.feed(8.0 * Auto._cost(Auto.STEPS[aq.step]), 1.0 / 60.0) else 0
+	check("tornata veloce, risale fino in cima senza andare e venire", aq.step == 0 and changes == 4, "gradino %d, %d cambi" % [aq.step, changes])
+	aq.free()
+	Settings.set_value("quality", "high")
 	pm._options.quality_btn.pressed.emit()
 	check("il pulsante passa a Media e abbassa la risoluzione 3D", Settings.get_value("quality") == "medium" and is_equal_approx(root.scaling_3d_scale, 0.8), str(root.scaling_3d_scale))
 	Settings.set_value("quality", "high")
