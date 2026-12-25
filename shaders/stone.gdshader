@@ -3,6 +3,10 @@ shader_type spatial;
 // COLOR (dai dati della zona): rgb = colore della patina, a = quanta. UV/UV2: posizione e misura della faccia in
 // metri, per consumare gli spigoli (UV2 = 0: faccia senza spigoli, come il pavimento).
 
+#include "res://shaders/meadow.gdshaderinc"
+
+uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;   // R = ombra di contatto, G = erba che si riprende il pavimento
+uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.6);
 uniform vec3 hero = vec3(0.0, -1000.0, 0.0);   // il robot: cio' che lo copre alla camera si apre in un retino
 
@@ -65,18 +69,31 @@ void fragment() {
 	float slab = hash(floor(cell) * size + 0.37);
 	float n = texture(noise_tex, p * 0.034).r * 0.6 + texture(noise_tex, p * 0.143 + 0.37).r * 0.4;
 
-	vec3 col = tint * mix(0.86, 1.08, slab) * (0.88 + 0.22 * n);
-	col *= 1.0 - 0.14 * bevel;
-	col = mix(col, col * 0.5, grout);
+	// Le fughe si leggono solo a tratti: il resto e' pietra liscia, a tinte piatte.
+	float broad = texture(noise_tex, p * (is_floor ? 0.045 : 0.09) + 0.13).r;
+	float shown = is_floor ? mix(0.35, 1.0, smoothstep(0.4, 0.6, broad)) : smoothstep(0.52, 0.62, broad);
+	vec3 col = tint * mix(1.0, mix(0.9, 1.07, slab), shown) * (0.94 + 0.1 * smoothstep(0.45, 0.52, n));
+	col *= 1.0 - 0.1 * bevel * shown;
+	col = mix(col, col * vec3(0.52, 0.55, 0.64), grout * shown);
 
 	// Patina della zona: parte dalle fughe e dal piede dei muri.
 	float low = is_floor ? 0.0 : 0.22 * (1.0 - smoothstep(0.0, 1.8, wpos.y));
 	float patina = COLOR.a * smoothstep(0.5, 0.78, n + grout * 0.16 + bevel * 0.08 + low);
-	col = mix(col, COLOR.rgb * COLOR.rgb * (0.7 + 0.6 * n), patina * 0.75);
+	col = mix(col, COLOR.rgb * COLOR.rgb * (0.7 + 0.6 * n), patina * (is_floor ? 0.35 : 0.5));
 
 	if (!is_floor) {
-		col *= mix(0.62, 1.0, smoothstep(-0.05, 0.8, wpos.y) + step(wpos.y, -0.05));   // ombra di contatto alla base
+		col *= mix(vec3(0.5, 0.54, 0.68), vec3(1.0), min(1.0, smoothstep(-0.05, 1.1, wpos.y) + step(wpos.y, -0.05)));   // ombra di contatto alla base
+		col *= 1.0 + 0.14 * smoothstep(1.0, 4.5, wpos.y);
 		col *= mix(0.08, 1.0, smoothstep(-4.5, -0.1, wpos.y));                          // il vuoto inghiotte la luce
+	}
+	if (is_floor) {
+		vec2 touch = texture(ground_map, (wpos.xz - ground_rect.xy) / ground_rect.zw).rg;
+		float fine = texture(noise_tex, wpos.xz * 0.21 + 0.7).r;
+		float w = touch.g + (fine - 0.5) * 0.4 + grout * 0.12 * step(0.05, touch.g);
+		vec3 turf = meadow_color(COLOR.rgb * COLOR.rgb * 1.25, wpos.xz, noise_tex);
+		col *= 1.0 - 0.25 * smoothstep(0.24, 0.42, w);
+		col = mix(col, turf, smoothstep(0.42, 0.48, w));
+		col *= mix(vec3(1.0), vec3(0.4, 0.46, 0.62), touch.r);
 	}
 	if (UV2.x > 0.0) {
 		vec2 e = min(UV, UV2 - UV);

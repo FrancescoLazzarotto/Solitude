@@ -11,21 +11,21 @@ const EARTH := {"grass": 0, "sand": 0, "moor": 0, "salt": 1, "dock": 2, "wreck":
 
 ## Patina per zona (rgb = colore, a = quantita'): muschio nel cortile, umidita' nella cisterna, fuliggine nella fucina...
 const PATINA := {
-	"": Color(0.36, 0.48, 0.3, 0.55),
-	"serra": Color(0.3, 0.5, 0.22, 0.8),
-	"cistern": Color(0.2, 0.46, 0.48, 0.8),
+	"": Color(0.37, 0.52, 0.28, 0.55),
+	"serra": Color(0.34, 0.52, 0.27, 0.8),
+	"cistern": Color(0.24, 0.47, 0.42, 0.8),
 	"forge": Color(0.24, 0.17, 0.15, 0.85),
 	"hall": Color(0.42, 0.36, 0.55, 0.45),
-	"obs": Color(0.3, 0.33, 0.62, 0.5),
-	"city": Color(0.5, 0.46, 0.4, 0.5),
-	"plaza": Color(0.44, 0.48, 0.32, 0.5),
+	"obs": Color(0.3, 0.44, 0.48, 0.5),
+	"city": Color(0.42, 0.49, 0.3, 0.5),
+	"plaza": Color(0.4, 0.51, 0.3, 0.5),
 	"locks": Color(0.2, 0.46, 0.5, 0.75),
-	"lights": Color(0.62, 0.48, 0.28, 0.55),
-	"bells": Color(0.42, 0.36, 0.56, 0.5),
+	"lights": Color(0.46, 0.5, 0.28, 0.55),
+	"bells": Color(0.4, 0.47, 0.4, 0.5),
 	"works": Color(0.5, 0.3, 0.26, 0.7),
 	"tower": Color(0.36, 0.38, 0.6, 0.45),
 	"mine": Color(0.5, 0.34, 0.47, 0.42),
-	"vault": Color(0.72, 0.56, 0.3, 0.6),
+	"vault": Color(0.5, 0.53, 0.3, 0.6),
 }
 const BOOK_COLORS: Array[Color] = [
 	Color(0.5, 0.2, 0.2), Color(0.2, 0.3, 0.48), Color(0.24, 0.4, 0.3), Color(0.6, 0.48, 0.26), Color(0.36, 0.24, 0.42), Color(0.7, 0.64, 0.52),

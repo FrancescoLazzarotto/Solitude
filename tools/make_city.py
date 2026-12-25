@@ -827,3 +827,4 @@ text = dump(d, 0) + '\n'
 assert json.loads(text) == d
 open(PATH, 'w', encoding='utf-8', newline='').write(text.replace('\n', '\r\n') if crlf else text)
 print('citta:', len(d['solids']), 'solidi,', len(P['enemies']), 'nemici,', len(P['chests']), 'forzieri,', len(P['notes']), 'pagine')
+print('ora: godot --headless --path . --script tools/bake_dress.gd -- --carto-test   (prati e coste)')

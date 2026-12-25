@@ -40,8 +40,8 @@ static func _mesh_for(id: String) -> Mesh:
 			k.shard(0.1, 0.72, Vector3(0.17, 0, 0.05), Color(0.85, 0.85, 0.85), Basis(Vector3.BACK, -0.4))
 			k.shard(0.085, 0.55, Vector3(-0.13, 0, 0.11), Color(0.85, 0.85, 0.85), Basis(Vector3(0.7, 0, 0.7).normalized(), 0.45))
 		"tuft":
-			k.tuft(13, 0.72, 0.42, 0.15, 3)
-			k.tuft(6, 0.95, 0.18, 0.12, 11)
+			k.tuft(16, 0.46, 0.46, 0.17, 3)
+			k.tuft(8, 0.62, 0.22, 0.14, 11)
 		"stems":
 			k.tuft(7, 0.5, 0.3, 0.09, 5)
 		"buds":

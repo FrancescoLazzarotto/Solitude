@@ -300,7 +300,7 @@ func _build_level() -> void:
 	for key: String in _level["materials"]:
 		var tint := LevelData.color(_level["materials"][key])
 		match key:
-			"inlay": mats[key] = _mat(tint, 0.12)   # intarsi: una vena di luce nel pavimento
+			"inlay": mats[key] = _mat(tint.darkened(0.25).lerp(Color(0.5, 0.55, 0.55), 0.35), 0.05)   # intarsi: una vena di luce nel pavimento
 			"prop": continue
 			"paper": mats[key] = LevelArt.paper_material(tint, noise)
 			"grass", "sand", "moor", "salt", "dock", "wreck", "rock", "pale": 
@@ -351,6 +351,18 @@ func _build_level() -> void:
 
 ## Coste, prati, cespugli e ombre di contatto dell'Arcipelago (solo aspetto, vedi isle_art.gd).
 func _dress_isles(paint: Material) -> void:
+	_isle_art = IsleArt.new()
+	if not _isle_art.load_baked():
+		push_warning("levels/dress.bin non corrisponde al livello: si ricalcola (tools/bake_dress.gd)")
+		_compute_dress()
+	for m: ShaderMaterial in _earth_mats.values() + _stone_mats:
+		_isle_art.setup(m)
+	_isle_art.raise(self, _earth_mats, _noise, paint)
+
+
+## Lento (secondi): lo chiama tools/bake_dress.gd, o il gioco se dress.bin non corrisponde al livello.
+func _compute_dress() -> void:
+	_isle_art = IsleArt.new()
 	var things: Array = []
 	for s: Dictionary in _shrines.values():
 		things.append([s["pos"], 0.8])
@@ -359,7 +371,9 @@ func _dress_isles(paint: Material) -> void:
 	for n: Dictionary in _npcs.values():
 		if (n["data"].get("walk", []) as Array).is_empty():
 			things.append([(n["node"] as Node3D).global_position, 0.2])
-	_isle_art = IsleArt.new()
+	for f: Dictionary in _props.get("furniture", []):
+		if str(f["kind"]) == "rug":
+			_isle_art.clear.append(Rect2(float(f["pos"][0]) - 2.3, float(f["pos"][2]) - 2.3, 4.6, 4.6))
 	_isle_art.bake(_level, things)
 	var clear: Array[Rect2] = []
 	for g: Dictionary in _props.get("grids", []):
@@ -369,9 +383,11 @@ func _dress_isles(paint: Material) -> void:
 	for e: Node3D in enemies:
 		if e.kind in e.BOSSES:
 			calm.append(Vector2(e.global_position.x, e.global_position.z))
-	for key: String in _earth_mats:
-		_isle_art.setup(_earth_mats[key])
-	_isle_art.dress(self, _level, _earth_mats, _noise, paint, clear, calm)
+	_isle_art.dress(_level, clear, calm)
+	for pd: Dictionary in _glyph_plates + _bells[0]["bells"]:   # cio' che si usa deve restare sgombro
+		var at: Vector3 = pd["it"].global_position
+		clear.append(Rect2(at.x - 1.0, at.z - 1.0, 2.0, 2.0))
+	_isle_art.dress_ruins(_level, clear, LevelArt.patina)
 
 
 func _build_props() -> void:
@@ -1781,6 +1797,14 @@ func _update_zone_title(delta: float) -> void:
 			queue_scene("beyond", 1.5)
 
 
+## Le tinte di zona sono decise ma non monocrome: si avvicinano a un cielo freddo (ombre) e a un sole caldo (luci).
+func _soften(c: Color, toward: Color, amount: float) -> Color:
+	if player.global_position.z > 74.0:
+		return c   # il Margine e le isole hanno gia' la loro luce
+	var l := c.get_luminance()
+	return c.lerp(Color(toward.r * l, toward.g * l, toward.b * l), amount)
+
+
 ## Luce e nebbia cambiano dolcemente da una zona all'altra (ogni stanza ha un suo colore: ricordare dove si e').
 func _update_tint(delta: float, instant := false) -> void:
 	if _env == null:
@@ -1797,11 +1821,12 @@ func _update_tint(delta: float, instant := false) -> void:
 	var k := 1.0 if instant else 1.0 - exp(-1.6 * delta)
 	for key: String in ["ambient", "sun", "fog"]:
 		_tint_now[key] = (_tint_now[key] as Color).lerp(target[key], k)
-	_env.ambient_light_color = _tint_now["ambient"]
+	_env.ambient_light_color = _soften(_tint_now["ambient"], Color(0.9, 1.0, 1.2), 0.55)
 	_env.fog_light_color = _tint_now["fog"]
-	_sun.light_color = _tint_now["sun"]
+	_sun.light_color = _soften(_tint_now["sun"], Color(1.14, 1.0, 0.8), 0.45)
 	var open_air := 1.0 if player.global_position.z > ISLES_Z else 0.0   # sulle isole c'e' un sole vero, e il cielo rischiara le ombre
-	_sun.light_energy = lerpf(_sun.light_energy, 1.0 + 0.3 * open_air, k)
+	_sun.light_energy = lerpf(_sun.light_energy, 1.18 + 0.12 * open_air, k)
+	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, 0.7 if player.global_position.z > 74.0 else 0.9, k)
 	_sun.shadow_opacity = lerpf(_sun.shadow_opacity, 1.0 - 0.12 * open_air, k)
 	player.daylight = open_air
 	if _abyss != null:
@@ -1956,7 +1981,7 @@ func _process(delta: float) -> void:
 		var lit := keys.has("hook") and player.global_position.distance_to(h["pos"]) < float(h["range"])
 		(h["mat"] as StandardMaterial3D).emission_energy_multiplier = 2.4 + sin(play_time * 6.0) * 0.6 if lit else 0.4
 	DecorScript.set_walker(decor_nodes, player.global_position)
-	if _isle_art != null and player.global_position.z > ISLES_Z:
+	if _isle_art != null:
 		DecorScript.set_walker(_isle_art.nodes, player.global_position)
 	for m in _stone_mats:
 		m.set_shader_parameter("hero", target_pos - Vector3(0, 0.8, 0))

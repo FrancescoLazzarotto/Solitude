@@ -83,6 +83,11 @@ func _initialize() -> void:
 		await physics_frame
 	check("dopo il rotolo la scala del modello torna normale", p._rig.scale.distance_to(Vector3.ONE) < 0.05, str(p._rig.scale))
 
+	print("=== PRATI E COSTE ===")
+	var isle: RefCounted = load("res://scripts/isle_art.gd").new()
+	check("levels/dress.bin corrisponde al livello (altrimenti: godot --headless --path . --script tools/bake_dress.gd -- --carto-test)", isle.load_baked())
+	check("e contiene coste, erba, edera, cespugli e fiori", (isle.data["coasts"] as Array).size() > 10 and ["tuft", "bush", "flower", "ivy"].all(func(k: String) -> bool: return (isle.data["groups"] as Array).any(func(g: Dictionary) -> bool: return g["mesh"] == k and g["count"] > 0)))
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

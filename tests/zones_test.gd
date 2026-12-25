@@ -38,10 +38,10 @@ func _initialize() -> void:
 
 	print("=== COLORI ===")
 	var courtyard: Color = env.ambient_light_color
-	check("nel cortile la luce e' quella di base", near(courtyard, main._tint_default["ambient"]))
+	check("nel cortile la luce e' quella di base", near(courtyard, main._soften(main._tint_default["ambient"], Color(0.9, 1.0, 1.2), 0.55)))
 	p.teleport_to(Vector3(20, 0.05, -32))
 	main._snap_camera()
-	var forge_amb := Color(0.78, 0.5, 0.38)
+	var forge_amb: Color = main._soften(Color(0.78, 0.5, 0.38), Color(0.9, 1.0, 1.2), 0.55)
 	check("teletrasporto nella fonderia: colori subito quelli della fonderia", near(env.ambient_light_color, forge_amb) and near(env.fog_light_color, Color(0.13, 0.05, 0.03)))
 	check("la fonderia e' piu' calda del cortile (piu' rosso che blu)", env.ambient_light_color.r > env.ambient_light_color.b and courtyard.b > courtyard.r)
 	p.teleport_to(Vector3(-20, 0.05, 0))
@@ -54,7 +54,7 @@ func _initialize() -> void:
 	p.global_position = Vector3(20, 0.05, -32)
 	main._update_tint(0.016)
 	var after1 := env.ambient_light_color
-	check("un frame dopo l'ingresso la luce si e' mossa solo un poco", cdist(after1, before) > 0.0 and cdist(after1, forge_amb) > 0.2, str(after1))
+	check("un frame dopo l'ingresso la luce si e' mossa solo un poco", cdist(after1, before) > 0.0 and cdist(after1, forge_amb) > 0.1, str(after1))
 	for i in range(240):
 		main._update_tint(0.016)
 	check("dopo qualche secondo e' arrivata", near(env.ambient_light_color, forge_amb))

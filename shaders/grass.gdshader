@@ -7,6 +7,7 @@ uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.4, 0.55, 0.3);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform float paths = 1.0;   // 1 = il canale G e' un sentiero (isole), 0 = e' l'erba stessa (rovine)
 uniform vec3 walker = vec3(1000.0);
 
 varying vec3 col;
@@ -24,7 +25,8 @@ void vertex() {
 	push += (away / max(dist, 0.05)) * near * 0.2 * k;
 	push.y -= near * 0.12 * k;
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * push;
-	vec3 base = ground_touch(meadow_color(tint, root, noise_tex), root, noise_tex, textureLod(ground_map, (root - ground_rect.xy) / ground_rect.zw, 0.0).rg);
+	vec2 touch = textureLod(ground_map, (root - ground_rect.xy) / ground_rect.zw, 0.0).rg;
+	vec3 base = ground_touch(meadow_color(tint, root, noise_tex), root, noise_tex, vec2(touch.r, touch.g * paths));
 	col = base * mix(vec3(0.92), vec3(1.34, 1.26, 1.0), COLOR.r) * (1.0 + (gust - 0.5) * 0.25 * COLOR.r);
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 }
