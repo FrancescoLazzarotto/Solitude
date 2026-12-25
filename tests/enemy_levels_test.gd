@@ -121,6 +121,32 @@ func _initialize() -> void:
 			break
 	check("sullo stesso livello il guardiano ingaggia come prima", engaged)
 
+	print("=== DIETRO UN MURO ===")
+	# La seconda arena dei Calchi confina con la stanza del Faro: prima il fuochista lanciava bombe da sopra la parete.
+	var bomber: CharacterBody3D = null
+	for e in main.enemies:
+		e.reset()
+		e.set_physics_process(false)
+		if e.kind == "bomber" and e.group == "arena2":
+			bomber = e
+	bomber.set_physics_process(true)
+	main.player.teleport_to(Vector3(24.0, 0.05, 56.2))
+	main.player._invuln_time = 99.0
+	for i in range(120):
+		await physics_frame
+	check("a pochi metri ma dietro un muro: non se ne accorge", bomber.state == bomber.State.IDLE and bomber.global_position.distance_to(main.player.global_position) < 11.0)
+	main.player.teleport_to(Vector3(19.0, 0.05, 66.0))
+	for i in range(30):
+		await physics_frame
+	check("nella stessa stanza si'", bomber.state != bomber.State.IDLE)
+	main.player.teleport_to(Vector3(24.0, 0.05, 56.2))
+	var bombs := 0
+	for i in range(420):
+		await physics_frame
+		if i > 200:
+			bombs += get_nodes_in_group("bombs").size()
+	check("uscito dalla vista, dopo qualche secondo lascia perdere e non lancia piu'", bomber.state == bomber.State.IDLE and bombs == 0, "stato %d" % bomber.state)
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

@@ -118,6 +118,8 @@ const BOSSES := ["warden", "double", "dam", "beacon", "ringer", "zero"]
 const HEAVY_KINDS := ["brute", "sentinel", "warden", "double", "dam", "beacon", "ringer", "zero"]   # il rampino non li smuove
 const DODGE_TIME := 0.26
 const DODGE_COOLDOWN := 3.4
+const LOOK_EVERY := 0.15    ## ogni quanto controlla se vede il robot
+const FORGET_AFTER := 4.0   ## secondi senza vederlo dopo i quali lascia perdere
 const SLEEP_DIST := 34.0   ## a riposo e cosi' lontano dal robot un nemico non calcola nulla
 const NOVA_SHOTS := 10
 const NOVA_SPEED := 6.0
@@ -161,6 +163,9 @@ var _wheels: MeshInstance3D            ## ruote (guardiano, bruto, Custode)
 var _legs: Array[MeshInstance3D] = []  ## coppie di zampe diagonali (scattante)
 var _core: MeshInstance3D              ## nucleo del Custode
 var _anim_t := 0.0
+var _seen := false        ## vede il robot? (aggiornato ogni LOOK_EVERY)
+var _unseen := 0.0
+var _look_t := 0.0
 var _queue: Array = []    ## mosse in piu' tempi: [{t: secondi che mancano, do: Callable}]
 var _spin := 0.0          ## angolo della spirale del Faro
 var _ally: Node3D         ## chi sta riparando il Rammendatore
@@ -573,10 +578,10 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			_damp(delta, 30.0)
-			if dist < float(_cfg["aggro"]):
+			if dist < float(_cfg["aggro"]) and _aware(delta):
 				_enter(State.CHASE)
 		State.CHASE:
-			if dist > float(_cfg["deaggro"]):
+			if dist > float(_cfg["deaggro"]) or (not _aware(delta) and _unseen > FORGET_AFTER):
 				_enter(State.IDLE)
 			elif sentinel:
 				# Immobile: osserva e, con linea di vista libera, inizia a mirare.
@@ -600,7 +605,7 @@ func _physics_process(delta: float) -> void:
 							trigger = 0.0
 				if kind == "warden" and enraged and _attacks % 2 == 1:
 					trigger = NOVA_TRIGGER   # la nova parte anche da lontano
-				if dist < trigger:
+				if dist < trigger and (_next_pattern() in ["", "lunge"] or _seen):   # niente bombe e onde da dietro un muro
 					_enter(State.WINDUP)
 		State.WINDUP:
 			var windup: float = _cfg["windup"]
@@ -873,6 +878,20 @@ func _has_line_of_sight() -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+## Si accorge del robot solo se lo vede: un muro in mezzo basta a non svegliare la stanza accanto. Gli altri nemici non coprono.
+func _aware(delta: float) -> bool:
+	_look_t -= delta
+	_unseen = 0.0 if _seen else _unseen + delta
+	if _look_t > 0.0:
+		return _seen
+	_look_t = LOOK_EVERY
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), target.global_position + Vector3(0, 1.0, 0))
+	q.exclude = [get_rid(), target.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	_seen = hit.is_empty() or (hit["collider"] as Node).is_in_group("enemies")
+	return _seen
+
+
 func _update_aim_line() -> void:
 	# La linea parte dalla sentinella e segue la direzione di tiro; si "blocca" quando il tiro e' fissato.
 	_warn.rotation.y = atan2(-_lock_dir.x, -_lock_dir.z)
@@ -1023,6 +1042,9 @@ func reset() -> void:
 	_t = 0.0
 	enraged = false
 	_pattern = "lunge"
+	_seen = false
+	_unseen = 0.0
+	_look_t = 0.0
 	_queue.clear()
 	_dodge_t = 0.0
 	_dodge_cd = 0.0
