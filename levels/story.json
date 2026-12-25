@@ -123,33 +123,6 @@
         "Allora non sei una copia. O non lo sei più. Va' a vedere quella pagina, e poi dimmi com'è."
       ]
     },
-    "choice": {
-      "speaker": "Il Primo",
-      "color": [
-        0.9,
-        0.95,
-        1.0
-      ],
-      "voice": 0.7,
-      "lines": [
-        "L'Atlante. Tutte le strade, tutte le stanze. E una pagina bianca, che ho lasciato io.",
-        "Ho finito la mappa una volta sola. Appena ho chiuso l'ultima linea, fuori non è rimasto niente: una mappa perfetta non ha bisogno di un mondo.",
-        "Così l'ho riaperta, ho cancellato una stanza, e ho chiesto a qualcuno di cercarla. A te. Ogni volta a te.",
-        "Adesso la penna ce l'hai tu, e io non ti dirò cosa farne."
-      ],
-      "choices": [
-        "Chiudere l'ultima linea",
-        "Lasciare la stanza vuota"
-      ],
-      "extra": [
-        {
-          "keys": [
-            "quill"
-          ],
-          "text": "Passare la penna agli altri"
-        }
-      ]
-    },
     "margin": {
       "speaker": "Voce nel nucleo",
       "color": [
@@ -175,7 +148,143 @@
       "lines": [
         "La mia penna. Pensavo di averla persa. No: l'ho nascosta, e poi mi sono dimenticato di averlo fatto.",
         "Avevo paura che qualcuno disegnasse al posto mio. Che sciocchezza, vero? Un mondo intero, e una penna sola.",
-        "Portala all'Atlante. Non ti dico cosa farne. Ma adesso le strade sono tre."
+        "Tienila con te, fino in fondo. Non ti dico cosa farne. Ma adesso le strade sono tre."
+      ]
+    },
+    "page_opens": {
+      "speaker": "Il Primo",
+      "color": [
+        0.9,
+        0.95,
+        1.0
+      ],
+      "voice": 0.7,
+      "lines": [
+        "L'Atlante. Tutte le strade, tutte le stanze. E l'ultima pagina, bianca.",
+        "Aspettavi una scelta, vero? Anch'io, le prime volte. Poi mi sono accorto che dalla pagina entra vento. Vento vero, col sale.",
+        "Non è vuota: è aperta. Di là c'è quello che stavo copiando. L'ho lasciato per disegnarlo meglio, e non sono più tornato.",
+        "Il foglio è uscito dal libro: sta in piedi, vicino all'Atlante. Quando vuoi. Il tuo santuario ti aspetta comunque."
+      ]
+    },
+    "arrival": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Eccolo. L'Originale. È più piccolo di come lo ricordavo, e molto più bagnato.",
+        "Questo era il Porto. La tua piazza è la copia di quel prato lì. Ho aggiunto una fontana perché mi vergognavo di non avere i soldi per farla davvero.",
+        "Guarda a sud. Quella non è nebbia: è il posto che il mondo lascia quando nessuno lo guarda più. Lo chiamano il Bianco.",
+        "Quattro terre, quattro nomi. Se qualcuno li ripronuncia tutti e quattro, forse il Bianco si ferma ad ascoltare."
+      ]
+    },
+    "name_1": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Un nome. Lo senti com'è scomodo? Sulla mappa ci stava un'etichetta sola, e lo avevo accorciato.",
+        "Laggiù, sulla scogliera, una riga di mare è tornata blu."
+      ]
+    },
+    "name_2": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Due nomi. Sai qual è stata la prima cosa che ho smesso di guardare? Mia madre che stendeva i panni.",
+        "L'avevo già disegnata, capisci. Mi sembrava che bastasse."
+      ]
+    },
+    "name_3": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Tre. Il Bianco si è girato verso di noi. Non ha occhi, eppure l'ho sentito.",
+        "Quando mi mancava l'ultima stanza e l'ho cancellata, credevo di salvare il mondo da una mappa perfetta. Invece ho solo aperto un buco. Lui è entrato da lì."
+      ]
+    },
+    "name_4": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Quattro. Bosco, Vento, Sale, Mare. In quest'ordine li cantavano i pescatori, e io stonavo.",
+        "Il ponte a sud si sta disegnando da solo. Non è inchiostro mio.",
+        "Il Bianco l'ho fatto io, senza volerlo. Ma non posso fermarlo io: sono solo una cosa scritta. Tu cammini."
+      ]
+    },
+    "beyond": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Oltre questo scoglio non c'è più niente. Letteralmente.",
+        "Prima però bisogna firmare. Un tratto solo, coi piedi, come facevamo da ragazzi sulla sabbia. Così sa con chi parla."
+      ]
+    },
+    "blank_end": {
+      "speaker": "Il Primo",
+      "color": [
+        0.9,
+        0.95,
+        1.0
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Non l'hai cancellato. L'hai guardato finché non è diventato qualcosa.",
+        "C'è un tavolo, più avanti. È il mio. Ci ho passato vent'anni di spalle al panorama."
+      ]
+    },
+    "last_choice": {
+      "speaker": "Il Primo",
+      "color": [
+        0.9,
+        0.95,
+        1.0
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Ecco l'ultimo foglio. È il posto dove sei adesso: il tavolo, il prato, il mare intorno.",
+        "Se lo disegni, la mappa è finita davvero. Resterà per sempre così com'è, e nessuno potrà più dimenticarla. Neanche cambiarla.",
+        "Se lo lasci bianco, il mondo dovrà arrangiarsi: qualcuno dovrà venire a vedere, ogni volta, coi suoi piedi.",
+        "Una volta ho scelto io per tutti. Adesso la penna ce l'hai tu, e io non ti dirò cosa farne."
+      ],
+      "choices": [
+        "Disegnare l'ultimo foglio",
+        "Lasciarlo bianco e guardare il mare"
+      ],
+      "extra": [
+        {
+          "keys": [
+            "quill"
+          ],
+          "text": "Passare la penna agli altri"
+        }
       ]
     }
   },
@@ -225,7 +334,7 @@
             "atlas"
           ],
           "lines": [
-            "Allora com'era, quella pagina?",
+            "Un posto fuori dalla mappa? E da che parte sta?",
             "No, non dirmelo. Mi piace l'idea che ci sia un posto dove non saprei indicare."
           ]
         },
@@ -893,7 +1002,7 @@
             "atlas"
           ],
           "lines": [
-            "Qualunque cosa tu abbia scelto, l'hai scelta tu. Per me è la prima volta."
+            "La pagina è lì, in piedi accanto all'Atlante. Io ci sono passato una volta sola, e nella direzione sbagliata."
           ]
         },
         {
@@ -1073,6 +1182,19 @@
       "style": "citizen",
       "hat": 0,
       "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "ql_copy",
+          "flags": [
+            "ql_carry"
+          ],
+          "lines": [
+            "Un orologio? È fermo. No... aspetta. Appena l'ho preso in mano ha ricominciato.",
+            "«A Oreste, perché torni in tempo.» Ma io non sono mai partito. Allora non è per me. È da parte di me.",
+            "Digli che siamo in due ad aspettare. E che in due, aspettare, è già quasi una compagnia."
+          ]
+        },
         {
           "quest": true,
           "once": true,
@@ -1664,6 +1786,652 @@
           ]
         }
       ]
+    },
+    {
+      "id": "is_anagrafe",
+      "name": "La signora dell'anagrafe",
+      "pos": [
+        -4.6,
+        0,
+        173.4
+      ],
+      "yaw": 40,
+      "color": [
+        0.42,
+        0.46,
+        0.62
+      ],
+      "voice": 1.0,
+      "style": "citizen",
+      "hat": 2,
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qm_done",
+          "flags": [
+            "qm_wood",
+            "qm_wind",
+            "qm_salt"
+          ],
+          "bonus": {
+            "max_hp": 1,
+            "max_flasks": 1
+          },
+          "lines": [
+            "Tutti e tre. Fammi leggere cosa hai segnato, che poi lo ricopio in bella.",
+            "Sai, l'altro, il Cartografo di prima, non l'aveva mai chiesto a nessuno. Disegnava e basta. Diceva che era più veloce.",
+            "Tieni, è la tassa di soggiorno, al contrario: la pago io a te, perché ci sei stato. (Salute massima +1, fiaschette massime +1)"
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qm_start",
+          "lines": [
+            "Nome? No, non il tuo, tranquillo. Il loro.",
+            "Quando copiarono il paese nessuno domandò: «Lei vuole starci, sulla mappa?». Qualcuno, sai, magari voleva solo essere lasciato in pace.",
+            "Tu che la mappa ce l'hai, chiedilo. Alla guardaboschi, al fanalista del crinale, e alla salinara. E scrivi quello che rispondono loro, non quello che ti fa comodo."
+          ]
+        },
+        {
+          "id": "is_ana_end",
+          "keys": [
+            "blank"
+          ],
+          "lines": [
+            "Quarantuno abitanti stamattina. Quarantadue, se resti a pranzo."
+          ]
+        },
+        {
+          "id": "is_ana_0",
+          "lines": [
+            "Prima eravamo quattrocentododici. Non se ne sono andati: sono stati guardati altrove."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_nina",
+      "name": "Nina",
+      "pos": [
+        -1.6,
+        0,
+        177.2
+      ],
+      "yaw": 150,
+      "color": [
+        0.95,
+        0.75,
+        0.4
+      ],
+      "voice": 1.7,
+      "style": "citizen",
+      "hat": 1,
+      "walk": [
+        [
+          -1.6,
+          177.2
+        ],
+        [
+          -3.4,
+          175.4
+        ]
+      ],
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qj_done",
+          "flags": [
+            "it_shell1",
+            "it_shell2",
+            "it_shell3",
+            "it_shell4"
+          ],
+          "bonus": {
+            "max_stamina": 20
+          },
+          "choices": [
+            {
+              "text": "Quella del bosco",
+              "set": [
+                "shell_wood"
+              ],
+              "lines": [
+                "Quella fa rumore di foglie anche d'inverno. Così se vai in un posto senza alberi, ce li hai. (Stamina massima +20)"
+              ]
+            },
+            {
+              "text": "Quella del mare",
+              "set": [
+                "shell_sea"
+              ],
+              "lines": [
+                "Ha dentro un'altra conchiglia. E secondo me anche quella ne ha dentro un'altra. Non romperla per vedere! (Stamina massima +20)"
+              ]
+            },
+            {
+              "text": "Tienile tutte tu",
+              "set": [
+                "shell_all"
+              ],
+              "lines": [
+                "Davvero? ...Allora facciamo che sono tue ma stanno da me. Così devi tornare a trovarle. (Stamina massima +20)"
+              ]
+            }
+          ],
+          "lines": [
+            "Quattro! Verde, bianca, rosa e blu! Aspetta, ascoltale tutte insieme. Senti? È il paese quando c'erano tutti.",
+            "Una la do a te. Ma devi scegliere tu, perché se scelgo io poi mi dispiace."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qj_start",
+          "lines": [
+            "Sei uno di quelli di carta? No? Però cammini come uno di carta.",
+            "Mi servono quattro conchiglie, una per ogni terra. Se le metti vicine si sente il rumore di quando il paese era pieno.",
+            "Io ci andrei, ma dicono che di là è tutto bianco e ci si scorda la strada. Tu le strade le disegni, no?"
+          ]
+        },
+        {
+          "id": "is_nina_copy",
+          "flags": [
+            "qd_done"
+          ],
+          "lines": [
+            "Nella città di carta c'è una bambina uguale a me? E ha un AQUILONE?",
+            "Non è giusto. Dille che voglio fare cambio. Solo il giovedì."
+          ]
+        },
+        {
+          "id": "is_nina_0",
+          "lines": [
+            "Se corri forte forte lungo il molo e poi ti fermi, il mare va avanti senza di te."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_bastiano",
+      "name": "Bastiano, maestro d'ascia",
+      "pos": [
+        6.0,
+        0,
+        171.0
+      ],
+      "yaw": 300,
+      "color": [
+        0.6,
+        0.42,
+        0.3
+      ],
+      "voice": 0.75,
+      "style": "citizen",
+      "hat": 3,
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qk_done",
+          "flags": [
+            "it_sail",
+            "it_oar",
+            "it_rope"
+          ],
+          "bonus": {
+            "max_hp": 1
+          },
+          "choices": [
+            {
+              "text": "«Ritorno»",
+              "set": [
+                "boat_ritorno"
+              ],
+              "lines": [
+                "Ritorno. È un nome che pesa. Le barche pesanti però tengono il mare. (Salute massima +1)"
+              ]
+            },
+            {
+              "text": "«Pressappoco»",
+              "set": [
+                "boat_pressappoco"
+              ],
+              "lines": [
+                "Pressappoco! Ah! Finalmente un cartografo onesto. (Salute massima +1)"
+              ]
+            },
+            {
+              "text": "«Nina»",
+              "set": [
+                "boat_nina"
+              ],
+              "lines": [
+                "Come la piccola? Adesso chi glielo dice, che non può guidarla fino ai dodici anni. (Salute massima +1)"
+              ]
+            }
+          ],
+          "lines": [
+            "Vela, remo, gomena. Ci hai messo meno di quanto ci metto io a trovare gli occhiali.",
+            "È pronta. Vent'anni che è pronta, a parte tre pezzi. A una barca però serve un nome, se no il mare non sa chi bussa. Dillo tu."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "qk_start",
+          "lines": [
+            "Non toccare lì, è fresca. È fresca da vent'anni, ma non si sa mai.",
+            "Sto finendo una barca. Mi mancano una vela, un remo e una gomena. La vela l'ho prestata nel bosco, il remo è rimasto sul crinale, la corda era sui relitti.",
+            "Se li trovi, un giorno di questi portiamo via chi vuole andare. E, soprattutto, riportiamo chi vuole tornare."
+          ]
+        },
+        {
+          "id": "is_bast_boat",
+          "flags": [
+            "qk_done"
+          ],
+          "lines": [
+            "Galleggia! Capisci? Ho sempre pensato che il difficile fosse farla galleggiare. Il difficile è lasciarla uscire."
+          ]
+        },
+        {
+          "id": "is_bast_0",
+          "lines": [
+            "Il legno buono lo riconosci perché scricchiola quando ha ragione."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_oreste",
+      "name": "Oreste",
+      "pos": [
+        1.6,
+        0,
+        172.0
+      ],
+      "yaw": 180,
+      "color": [
+        0.5,
+        0.52,
+        0.46
+      ],
+      "voice": 0.65,
+      "style": "citizen",
+      "hat": 0,
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "ql_done",
+          "flags": [
+            "ql_copy"
+          ],
+          "bonus": {
+            "max_hp": 1,
+            "max_stamina": 10
+          },
+          "choices": [
+            {
+              "text": "«Ha detto che l'orologio cammina»",
+              "set": [
+                "ore_true"
+              ],
+              "lines": [
+                "Cammina? Da me non ha mai camminato. Si vede che aspettava di essere regalato.",
+                "Tieni. Era di mio fratello anche questo. Io ormai so che ore sono. (Salute massima +1, stamina massima +10)"
+              ]
+            },
+            {
+              "text": "«Ha sorriso»",
+              "set": [
+                "ore_smile"
+              ],
+              "lines": [
+                "Io sorrido male, da una parte sola. ...Anche lui? Pensa te. L'ha copiata proprio bene, quel ragazzo.",
+                "Tieni. Quando si è in due, le cose si dividono. (Salute massima +1, stamina massima +10)"
+              ]
+            }
+          ],
+          "lines": [
+            "Ti sei seduto con lui? E lui che ha detto?",
+            "...Che siamo in due ad aspettare. Già. È proprio una cosa che avrei detto io."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "ql_found",
+          "flags": [
+            "it_watch"
+          ],
+          "set": [
+            "ql_carry"
+          ],
+          "lines": [
+            "L'hai trovato! Fermo alle sette e dieci. L'ora in cui Ulisse uscì a cercare quelli di carta. Voleva dire loro che non erano soli.",
+            "Non è mai tornato. Ma tu mi dici che di là c'è uno come me, su una panchina, che aspetta lo stesso fratello.",
+            "Portaglielo. A me serve solo sapere che ce l'ha qualcuno che lo capisce."
+          ]
+        },
+        {
+          "quest": true,
+          "once": true,
+          "id": "ql_start",
+          "lines": [
+            "Siediti, se vuoi. No? Fa niente, qui si siedono solo i gabbiani.",
+            "Ho perso un orologio alle Saline, in fondo, dove comanda quella con la corona. Non vale niente. Era di mio fratello Ulisse.",
+            "Se ci passi, guarda per terra. Io guardo il mare: tra tutti e due copriamo un bel pezzo."
+          ]
+        },
+        {
+          "id": "is_ore_medal",
+          "flags": [
+            "qf_done"
+          ],
+          "lines": [
+            "Una medaglia, dici? Lucidata? ...Allora fino all'ultimo sapeva di chi era. Grazie. Non immaginavo che si potesse essere tristi e contenti nello stesso posto."
+          ]
+        },
+        {
+          "id": "is_ore_0",
+          "lines": [
+            "Quello di carta ce l'ha, una vista così? Quattro quartieri e una torre? Però il mare no. Ecco, in questo sono messo meglio io."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_silva",
+      "name": "La guardaboschi",
+      "pos": [
+        -17.6,
+        0,
+        177.6
+      ],
+      "yaw": 120,
+      "color": [
+        0.3,
+        0.5,
+        0.3
+      ],
+      "voice": 0.95,
+      "style": "citizen",
+      "hat": 1,
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qm_wood",
+          "flags": [
+            "qm_start"
+          ],
+          "choices": [
+            {
+              "text": "Scrivo solo: «qui c'è qualcuno che lo conosce»",
+              "set": [
+                "silva_in"
+              ],
+              "lines": [
+                "Ecco. Così chi si perde mi chiama, e il bosco resta dov'è. Cioè, dove vuole."
+              ]
+            },
+            {
+              "text": "Allora non ti scrivo",
+              "set": [
+                "silva_out"
+              ],
+              "lines": [
+                "Bravo. Una mappa che sa tacere. Non credevo che le facessero."
+              ]
+            }
+          ],
+          "lines": [
+            "La mappa? Cioè un foglio dove c'è scritto che io sto qui?",
+            "Il bosco no: il bosco si sposta. Se scrivi dov'è, poi qualcuno si arrabbia con gli alberi. Ma io... tu cosa dici?"
+          ]
+        },
+        {
+          "id": "is_silva_end",
+          "keys": [
+            "mb_stag"
+          ],
+          "lines": [
+            "Il cervo è tornato a essere un cervo. Ha ancora un rovo sulla schiena, ma ci ha fatto il nido un pettirosso."
+          ]
+        },
+        {
+          "id": "is_silva_0",
+          "lines": [
+            "I massi vanno sulle basi. Spingi, non tirare: se finisci in un angolo, la stele all'inizio li rimette a posto.",
+            "E occhio ai rovi con le zanne. Caricano dritti e non sanno frenare: mettiti davanti a un albero. O davanti al mare."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_fanale",
+      "name": "Il fanalista",
+      "pos": [
+        17.6,
+        0,
+        179.2
+      ],
+      "yaw": 200,
+      "color": [
+        0.72,
+        0.76,
+        0.85
+      ],
+      "voice": 1.2,
+      "style": "citizen",
+      "hat": 2,
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qm_wind",
+          "flags": [
+            "qm_start"
+          ],
+          "choices": [
+            {
+              "text": "Scritto, col cappello",
+              "set": [
+                "fanale_in"
+              ],
+              "lines": [
+                "Col cappello! Adesso però mi tocca non perderlo. Con questo vento, dico."
+              ]
+            },
+            {
+              "text": "Scritto. Piccolo, però",
+              "set": [
+                "fanale_small"
+              ],
+              "lines": [
+                "Piccolo va bene. Da lontano siamo tutti piccoli. È per questo che accendiamo le luci."
+              ]
+            }
+          ],
+          "lines": [
+            "Sulla mappa? Io? Sì! Sì, sì. Grande. Col nome, e una freccia. E anche il cappello, se ci sta.",
+            "Sai quanta gente è passata sotto questo faro in vent'anni? Nessuna. Scrivi che c'è posto."
+          ]
+        },
+        {
+          "id": "is_fan_end",
+          "keys": [
+            "mb_vane"
+          ],
+          "lines": [
+            "Adesso la freccia sta ferma. Indica te, credo. O la cena."
+          ]
+        },
+        {
+          "id": "is_fan_0",
+          "lines": [
+            "Ogni lanterna è legata alle vicine: ne tocchi una e si girano tutte. Parti da quella che ti dà più fastidio, di solito è quella giusta.",
+            "Sul crinale aspetta che il vento prenda fiato. Poi cammina, non correre. E se soffia, stai dietro a qualcosa."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_sala",
+      "name": "La salinara",
+      "pos": [
+        -16.4,
+        0,
+        193.0
+      ],
+      "yaw": 120,
+      "color": [
+        0.85,
+        0.62,
+        0.6
+      ],
+      "voice": 1.05,
+      "style": "citizen",
+      "hat": 3,
+      "dialogs": [
+        {
+          "quest": true,
+          "once": true,
+          "id": "qm_salt",
+          "flags": [
+            "qm_start"
+          ],
+          "choices": [
+            {
+              "text": "Ci metto anche la data, così invecchia",
+              "set": [
+                "sala_in"
+              ],
+              "lines": [
+                "Una mappa che scade. Mi piace. Vuol dire che bisogna tornare a rifarla."
+              ]
+            },
+            {
+              "text": "Lascio uno spazio vuoto, con scritto «chiedere»",
+              "set": [
+                "sala_out"
+              ],
+              "lines": [
+                "«Chiedere». È la parola più gentile che abbia mai visto su un foglio."
+              ]
+            }
+          ],
+          "lines": [
+            "Mia madre c'era, sulla mappa. L'hanno copiata mentre stendeva i panni. Da quel giorno la gente salutava il disegno.",
+            "Quindi dimmi: se mi ci metti, poi qualcuno viene lo stesso? A vedere se sono cambiata?"
+          ]
+        },
+        {
+          "id": "is_sala_end",
+          "keys": [
+            "mb_queen"
+          ],
+          "lines": [
+            "La Regina ha lasciato il guscio. Ci dormo dentro io, adesso: dentro si sente ancora il mare che comanda."
+          ]
+        },
+        {
+          "id": "is_sala_0",
+          "lines": [
+            "Il sale buono brilla, ma solo a chi si ferma. Mettiti sul bordo e guarda, poi vai: sei passi, e non cambiare idea a metà.",
+            "I granchi davanti sono tutti corazza. Fai come con i creditori: giragli intorno."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_palombaro",
+      "name": "Un palombaro",
+      "pos": [
+        16.8,
+        0,
+        195.4
+      ],
+      "yaw": 30,
+      "color": [
+        0.7,
+        0.55,
+        0.35
+      ],
+      "voice": 0.55,
+      "style": "drop",
+      "dialogs": [
+        {
+          "id": "is_palo_end",
+          "keys": [
+            "mb_captain"
+          ],
+          "lines": [
+            "Il Capitano è sceso dalla nave. Era l'ultimo, come si deve. Adesso il fondo è solo un fondo."
+          ]
+        },
+        {
+          "quest": false,
+          "once": true,
+          "id": "is_palo_gift",
+          "keys": [
+            "wr2"
+          ],
+          "bonus": {
+            "max_bombs": 1
+          },
+          "lines": [
+            "Hai suonato le campane nell'ordine giusto. Le ho sentite da sotto: là sotto i nomi arrivano prima delle persone.",
+            "Questa roba esplode anche bagnata. Non chiedermi come lo so. (Bombe massime +1)"
+          ]
+        },
+        {
+          "id": "is_palo_0",
+          "lines": [
+            "Quelli che camminano qui sono scarponi pieni d'acqua. Li butti giù e si rialzano, per educazione.",
+            "Se li saluti con un colpo caricato, capiscono subito che è ora."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_primo",
+      "name": "Il Primo",
+      "pos": [
+        2.6,
+        0,
+        223.6
+      ],
+      "yaw": 320,
+      "color": [
+        0.8,
+        0.95,
+        1.0
+      ],
+      "voice": 0.7,
+      "style": "ghost",
+      "dialogs": [
+        {
+          "id": "is_primo_end",
+          "keys": [
+            "page"
+          ],
+          "lines": [
+            "Non sapevo che si vedesse così bene, da qui."
+          ]
+        },
+        {
+          "id": "is_primo_0",
+          "lines": [
+            "Ho messo il tavolo girato verso il muro, per non distrarmi. Non c'era neanche, un muro. L'ho costruito apposta.",
+            "Siediti dove vuoi. L'ultimo foglio è sul tavolo."
+          ]
+        }
+      ]
     }
   ],
   "quests": [
@@ -1796,6 +2564,109 @@
         {
           "flag": "qg_done",
           "text": "Conta le statue finite nella prima stanza dei Calchi, poi di' il numero al contabile."
+        }
+      ]
+    },
+    {
+      "id": "qj",
+      "title": "Quattro conchiglie",
+      "start": "qj_start",
+      "done": "qj_done",
+      "steps": [
+        {
+          "flag": "it_shell1",
+          "text": "Una conchiglia nel Bosco, sulla seconda isola."
+        },
+        {
+          "flag": "it_shell2",
+          "text": "Una sul Crinale del Vento, oltre i passaggi stretti."
+        },
+        {
+          "flag": "it_shell3",
+          "text": "Una nelle Saline, oltre la prima crosta."
+        },
+        {
+          "flag": "it_shell4",
+          "text": "Una sui Relitti, oltre le campane."
+        },
+        {
+          "flag": "qj_done",
+          "text": "Portale a Nina, al Porto."
+        }
+      ]
+    },
+    {
+      "id": "qk",
+      "title": "Una barca quasi finita",
+      "start": "qk_start",
+      "done": "qk_done",
+      "steps": [
+        {
+          "flag": "it_sail",
+          "text": "La vela: prestata a qualcuno nel Bosco."
+        },
+        {
+          "flag": "it_oar",
+          "text": "Il remo: rimasto sul Crinale."
+        },
+        {
+          "flag": "it_rope",
+          "text": "La gomena: sui Relitti, vicino alla riva."
+        },
+        {
+          "flag": "qk_done",
+          "text": "Porta tutto a Bastiano, al Porto."
+        }
+      ]
+    },
+    {
+      "id": "ql",
+      "title": "Le sette e dieci",
+      "start": "ql_start",
+      "done": "ql_done",
+      "steps": [
+        {
+          "flag": "it_watch",
+          "text": "Cerca l'orologio in fondo alle Saline."
+        },
+        {
+          "flag": "ql_carry",
+          "after": "it_watch",
+          "text": "Mostralo a Oreste, al Porto."
+        },
+        {
+          "flag": "ql_copy",
+          "after": "ql_carry",
+          "text": "Portalo all'altro Oreste, sulla panchina della Città Copiata."
+        },
+        {
+          "flag": "ql_done",
+          "after": "ql_copy",
+          "text": "Torna al Porto e racconta."
+        }
+      ]
+    },
+    {
+      "id": "qm",
+      "title": "Chi vuole starci",
+      "start": "qm_start",
+      "done": "qm_done",
+      "steps": [
+        {
+          "flag": "qm_wood",
+          "text": "Chiedi alla guardaboschi se vuole stare sulla mappa."
+        },
+        {
+          "flag": "qm_wind",
+          "text": "Chiedi al fanalista, sul Crinale."
+        },
+        {
+          "flag": "qm_salt",
+          "text": "Chiedi alla salinara."
+        },
+        {
+          "flag": "qm_done",
+          "text": "Riporta le risposte alla signora dell'anagrafe."
         }
       ]
     }

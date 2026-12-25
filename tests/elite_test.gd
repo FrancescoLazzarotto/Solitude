@@ -179,6 +179,36 @@ func _initialize() -> void:
 	print("   [dati] dam: %s" % "  ".join(log))
 	check("dam: battibile da un giocatore medio", wins >= 1, "%d/3" % wins)
 
+	print("=== I GUARDIANI DELLE ISOLE (sul loro terreno, 9 cuori, 5 fiaschette) ===")
+	for e in main.enemies:
+		e.set_physics_process(false)
+		e.reset()
+	for kind: String in ["stag", "vane", "queen", "captain", "blank"]:
+		var e := of(kind)
+		var home: Vector3 = e.global_position
+		var ilog := []
+		var iwins := 0
+		for t in range(3):
+			e.reset()
+			e.global_position = home
+			ready_player(home + (Vector3(4.0, 0.05, 2.0) if kind == "stag" else Vector3(0, 0.05, -4.5)), 9)
+			p.max_flasks = 5
+			p.heal_full()
+			main._snap_camera()
+			e.set_physics_process(true)
+			var bot := Bot.new(self, main, 300 + t)
+			var r: Dictionary = await bot.fight([e], 100.0)
+			ilog.append("%s/%d %.0fs" % ["V" if r["won"] else ("M" if r["died"] else "-%d" % r["left"]), r["lost"], r["secs"]])
+			iwins += 1 if r["won"] else 0
+			if r["died"]:
+				await bot.recover()
+			e.set_physics_process(false)
+			for k: String in main.keys.duplicate():
+				if k.begins_with("mb_") or k == "blank":
+					main.keys.erase(k)
+		print("   [dati] %s: %s" % [kind, "  ".join(ilog)])
+		check("%s: battibile da un giocatore medio" % kind, iwins >= 1, "%d/3" % iwins)
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

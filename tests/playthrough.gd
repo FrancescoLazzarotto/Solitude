@@ -5,7 +5,7 @@ extends "res://tests/walk_test.gd"
 ## Strumento, non fa parte della suite (dura molti minuti). `--seed=N` cambia la partita. Con il combattimento conta anche il caso: si controlla che si arrivi in fondo, non come.
 
 const Bot := preload("res://tests/bot.gd")
-const MAX_MINUTES := 60.0
+const MAX_MINUTES := 100.0
 
 var bot: Bot
 var frames_total := 0
@@ -121,6 +121,8 @@ func go(label: String, to: Vector3, radius := 1.4, kill := false) -> bool:
 		if frames_total > MAX_MINUTES * 3600.0:
 			stuck = "tempo finito a: " + label
 			return false
+		if attempt in [20, 21, 22]:
+			print("DBG ", label, " ", p.global_position, " ", engaged(6.5).map(func(e: Node3D) -> String: return "%s %s st%d hp%d" % [e.kind, str(e.global_position), e.state, e.hp]), " stato ", p.state, " sala ", p.stamina)
 		await land()
 		_refresh_grid()
 		var path := find_path(p.global_position, to, radius * 0.8)
@@ -130,7 +132,7 @@ func go(label: String, to: Vector3, radius := 1.4, kill := false) -> bool:
 			await unstick()
 			path = find_path(p.global_position, to, radius * 0.8)
 		if path.is_empty():
-			stuck = "nessun percorso per: %s da %s" % [label, str(p.global_position.snappedf(0.1))]
+			stuck = "nessun percorso per: %s %s da %s, lastre sparite %d" % [label, str(to), str(p.global_position.snappedf(0.1)), main._erasable.filter(func(e: Dictionary) -> bool: return e["t"] > 0.0).size()]
 			return false
 		var i := 0
 		var last := p.global_position
@@ -178,6 +180,8 @@ func go(label: String, to: Vector3, radius := 1.4, kill := false) -> bool:
 				break
 			last = p.global_position
 			if still > 90:
+				if attempt == 20:
+					print("DBG fermo: i ", i, " verso ", path[i], " path ", path.slice(0, 5), " vel ", p.velocity, " urti ", range(p.get_slide_collision_count()).map(func(k: int) -> String: return str(p.get_slide_collision(k).get_position()) + str(p.get_slide_collision(k).get_collider().get_parent().name)))
 				bot.tap("roll")   # urtato qualcosa: si prova a uscirne
 				still = 0
 				break
@@ -209,7 +213,7 @@ func hunt(label: String, foes: Array) -> bool:
 		var left := foes.filter(func(e: Node) -> bool: return e.alive)
 		if left.is_empty():
 			return true
-		if not await go(label, left[0].global_position, 3.0):
+		if not await go(label, left[0].global_position, maxf(0.9, 3.0 - attempt * 0.7)):
 			return false
 		var n := 0
 		var d0: int = main.deaths
@@ -217,12 +221,14 @@ func hunt(label: String, foes: Array) -> bool:
 			n += 1
 			bot.act(left.filter(func(e: Node3D) -> bool: return e.alive and e.global_position.distance_to(p.global_position) < 14.0) if engaged(14.0).is_empty() else engaged(14.0))
 			await tick()
+			if n % 300 == 0 and OS.get_cmdline_user_args().has("--dbg"):
+				print("DBG ", label, n, " p ", p.global_position.snappedf(0.1), " eng ", engaged(14.0).size(), " ", left.map(func(e: Node3D) -> String: return "%s %s st%d hp%d %s" % [e.kind, str(e.global_position.snappedf(0.1)), e.state, e.hp, "giu" if e.submerged() else ""]))
 			if n % 120 == 0 and engaged(14.0).is_empty():
 				break
 		bot._holding = false
 		bot.release_all()
 		Input.action_release("attack")
-	stuck = "non riesce a battere: " + label
+	stuck = "non riesce a battere: %s (robot %s, restano %s)" % [label, str(p.global_position.snappedf(0.1)), str(foes.filter(func(e: Node) -> bool: return e.alive).map(func(e: Node3D) -> String: return "%s %s st%d hp%d %s" % [e.kind, str(e.global_position.snappedf(0.1)), e.state, e.hp, str(e._pattern)]))]
 	return false
 
 
@@ -326,7 +332,123 @@ func margin() -> bool:
 	return await use("la penna", main.chest_its["city_quill"]) and await rest("city_margin2")
 
 
+func grid_of(id: String) -> Dictionary:
+	return main._strokes.filter(func(s: Dictionary) -> bool: return str(s["data"]["id"]) == id)[0]
+
+
+## Un enigma a griglia. Massi: arrivati davanti, le mosse della soluzione (che ci si arrivi a piedi lo prova tools/puzzles.py).
+## Lanterne: si va da ognuna. Sentiero: si cammina sulle caselle.
+func grid(id: String) -> bool:
+	var st := grid_of(id)
+	var g: Node3D = st["node"]
+	for attempt in range(8):
+		if g.is_solved:
+			break
+		if not await go("enigma " + id, g.entry(), 0.7):
+			return false
+		match g.kind:
+			"push":
+				g.reset()
+				for mv: Array in st["data"]["solution"]:
+					while g._busy > 0.0:
+						await tick()
+					g.push(g.blocks.find(Vector2i(int(mv[0]), int(mv[1]))), Vector2i(int(mv[2]), int(mv[3])))
+					for i in range(40):   # il tempo di girarci attorno
+						await tick()
+			"lamps":
+				for c: Array in st["data"]["solution"]:
+					var cell := Vector2i(int(c[0]), int(c[1]))
+					if not await go("lanterna", g.global_position + g.spot(cell), 1.2):
+						return false
+					g.touch(cell)
+			"path":
+				for i in range(200):   # si guarda il sentiero
+					await tick()
+				for c: Vector2i in g.route:
+					var to: Vector3 = g.global_position + g.spot(c)
+					for n in range(150):
+						var d := to - p.global_position
+						d.y = 0.0
+						if d.length() < 0.25 or g.is_solved:
+							break
+						steer(d)
+						await tick()
+					steer(Vector3.ZERO)
+	if not g.is_solved:
+		stuck = "enigma non risolto: " + id
+		return false
+	for i in range(130):
+		await tick()
+	return true
+
+
+func group(label: String, id: String) -> bool:
+	if not await hunt(label, main.enemies.filter(func(e: Node) -> bool: return e.group == id)):
+		return false
+	for i in range(130):
+		await tick()
+	return true
+
+
+func boss_then_chest(kind: String, chest: String) -> bool:
+	if not await hunt(main.BOSS_NAMES[kind], [main.boss_of(kind)]):
+		return false
+	for i in range(130):
+		await tick()
+	return await use("forziere " + chest, main.chest_its[chest])
+
+
+## Il terzo atto: la pagina, il Porto, le quattro terre, il Bianco, il tavolo.
+func isles() -> bool:
+	if not await go("la pagina bianca", main._portals[0]["its"][0].global_position, 1.3):
+		return false
+	main._portals[0]["its"][0].interact()
+	for i in range(240):
+		await tick()
+	if not await rest("isle_port") or not await grid("px") or not await use("cuore del Porto", main.chest_its["isle_port"]):
+		return false
+	if not await rest("isle_wood") or not await grid("wd1") or not await group("radura dei rovi", "wd_a") or not await grid("wd2") or not await rest("isle_wood") or not await boss_then_chest("stag", "isle_wood"):
+		return false
+	if not await rest("isle_port") or not await rest("isle_wind") or not await grid("vt1") or not await rest("isle_wind2") or not await grid("vt2") or not await boss_then_chest("vane", "isle_wind"):
+		return false
+	if not await rest("isle_port") or not await rest("isle_salt") or not await grid("sl1") or not await rest("isle_salt2") or not await group("granchi", "sl_a") or not await rest("isle_salt2") or not await grid("sl2") or not await boss_then_chest("queen", "isle_salt"):
+		return false
+	if not await rest("isle_wreck") or not await mirrors(2) or not await rest("isle_wreck2"):
+		return false
+	for b: Dictionary in main._bells[1]["bells"]:
+		if not await go("campana " + b["id"], b["root"].global_position, 1.4):
+			return false
+		b["it"].interact()
+	for i in range(130):
+		await tick()
+	if not await rest("isle_wreck2") or not await boss_then_chest("captain", "isle_wreck") or not await rest("isle_beyond"):
+		return false
+	if not await draw(main._strokes.find(main._strokes.filter(func(s: Dictionary) -> bool: return str(s["data"]["id"]) == "st4")[0])):
+		return false
+	for i in range(130):
+		await tick()
+	return await rest("isle_beyond") and await boss_then_chest("blank", "isle_page")
+
+
 func play() -> bool:
+	if OS.get_cmdline_user_args().has("--isles"):   # solo il terzo atto, con cio' che si avrebbe a quel punto
+		for k: String in ["lantern", "lever", "cog", "warden", "sigil", "forge", "ember", "core", "bombs", "hook", "tower", "double"]:
+			main.grant_key(k, true)
+		p.max_hp = 9
+		p.max_stamina = 140.0
+		p.max_flasks = 5
+		p.heal_full()
+		p.teleport_to(Vector3(7, 0.05, 31))
+		main._snap_camera()
+		return await use("l'Atlante", main.chest_its["city_atlas"]) and await isles()
+	if OS.get_cmdline_user_args().has("--margin"):   # solo il Margine
+		for k: String in ["lantern", "lever", "cog", "warden", "sigil", "forge", "ember", "core", "bombs", "hook", "s_works", "arena1", "arena2"]:
+			main.grant_key(k, true)
+		p.max_hp = 6
+		p.heal_full()
+		p.teleport_to(main._shrines["city_works"]["pos"] + Vector3(0, 0.1, 1.5))
+		main._snap_camera()
+		return await margin()
 	var c: Dictionary = main.chest_its
 	var lv: Dictionary = main._levers
 	for s: Array in [["lanterna", c["lantern"]], ["cuore", c["heart"]], ["leva del corridoio", lv["shortcut"]["it"]], ["ingranaggio", c["cog"]]]:
@@ -395,7 +517,7 @@ func play() -> bool:
 		return false
 	for i in range(130):
 		await tick()
-	return await use("l'Atlante", c["city_atlas"])
+	return await use("l'Atlante", c["city_atlas"]) and await isles()
 
 
 func _initialize() -> void:
@@ -416,10 +538,23 @@ func _initialize() -> void:
 		avoid.append(Vector2(sh["pos"].x, sh["pos"].z))
 	for c: Node3D in main.chest_its.values():
 		avoid.append(Vector2(c.global_position.x, c.global_position.z))
-	for pl: Dictionary in main._glyph_plates + main._bells[0]["bells"]:
+	for pl: Dictionary in main._glyph_plates + main._bells[0]["bells"] + main._bells[1]["bells"]:
 		avoid.append(Vector2(pl["it"].global_position.x, pl["it"].global_position.z))
 	for l: Dictionary in main._levers.values():
 		avoid.append(Vector2(l["it"].global_position.x, l["it"].global_position.z))
+	for st: Dictionary in main._strokes:
+		if st.has("grid") and st["node"].kind == "lamps":
+			for c: Vector2i in st["node"].lit.keys():
+				var post: Vector3 = st["node"].global_position + st["node"].spot(c)
+				thin.append(Vector2(post.x, post.z))
+		if st.has("grid") and st["node"].kind == "push":
+			var g: Node3D = st["node"]
+			for c: Vector2i in g.rocks + g._start + g.goals:
+				var at: Vector3 = g.global_position + g.spot(c)
+				avoid.append(Vector2(at.x, at.z))
+				if g.kind == "push":   # i massi sono quadrati
+					for off: Vector2 in [Vector2(0.4, 0.4), Vector2(-0.4, 0.4), Vector2(0.4, -0.4), Vector2(-0.4, -0.4)]:
+						avoid.append(Vector2(at.x, at.z) + off)
 	for m: Node3D in main._mirror_its:
 		avoid.append(Vector2(m.global_position.x, m.global_position.z))
 	for n: Dictionary in main._npcs.values():
@@ -435,7 +570,7 @@ func _initialize() -> void:
 		by_place[d] = int(by_place.get(d, 0)) + 1
 	print("   [dati] partita %d: %s in %.0f minuti di gioco, %d scontri, %d morti %s" % [sd, "FINITA" if done else "FERMA", frames_total / 3600.0, fights, main.deaths, str(by_place)])
 	print("   [dati] alla fine: %d cuori, %d forzieri, sigilli %s" % [p.max_hp, main.chests_opened.size(), str(main.keys.filter(func(k: String) -> bool: return k.begins_with("s_")))])
-	check("la partita arriva fino all'Atlante", done, stuck)
+	check("la partita arriva fino al tavolo del Primo", done, stuck)
 	print("   [dati] minuti per tappa: ", " ".join(times))
 	var fallen: Array = main.enemies.filter(func(e: Node3D) -> bool: return e.alive and e.global_position.y < -1.0).map(func(e: Node) -> String: return e.kind)
 	check("nessun nemico e' rimasto sotto il livello", fallen.is_empty(), str(fallen))

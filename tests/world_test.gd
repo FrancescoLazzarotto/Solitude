@@ -49,10 +49,10 @@ func _initialize() -> void:
 
 	print("=== STRUTTURA ===")
 	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
-	check("tredici santuari (cinque in citta', due sul Margine; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 13 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
-	check("trentaquattro pagine di lore", main._notes.size() == 34)
-	check("ventinove forzieri (nove in citta', tre sul Margine; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 29)
-	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce, dieci in citta' (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 21)
+	check("ventidue santuari (cinque in citta', due sul Margine, nove nell'Arcipelago; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 22 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
+	check("quarantasei pagine di lore", main._notes.size() == 46)
+	check("trentanove forzieri (nove in citta', tre sul Margine, dieci nell'Arcipelago; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 39)
+	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce, dieci in citta', una nelle Saline (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 22)
 	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
 
 	print("=== PORTA DELL'ARCHIVIO ===")
@@ -260,7 +260,9 @@ func _initialize() -> void:
 	main.chest_its["core"].interact()
 	check("aprirlo concede la chiave 'core' e apre la citta', senza finire il gioco", main.keys.has("core") and not main.ending_reached)
 	main.chest_its["city_atlas"].interact()
-	check("l'Atlante avvia il finale", main.keys.has("atlas") and main.ending_reached)
+	check("l'Atlante apre la pagina, senza finire il gioco", main.keys.has("atlas") and not main.ending_reached and main._portals[0]["its"][0].enabled)
+	main.chest_its["isle_page"].interact()
+	check("il tavolo del Primo avvia il finale", main.keys.has("page") and main.ending_reached)
 	var t0 := Time.get_ticks_msec()
 	while not main._end_ready and Time.get_ticks_msec() - t0 < 9000:
 		await physics_frame

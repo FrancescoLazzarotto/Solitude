@@ -12,7 +12,8 @@ use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const THEMES: &[&str] = &["plaza", "locks", "lights", "bells", "works", "tower", "warden", "double",
-    "hall", "forge", "cistern", "serra", "obs", "mine", "vault", "margin", "eraser"];
+    "hall", "forge", "cistern", "serra", "obs", "mine", "vault", "margin", "eraser",
+    "port", "wood", "wind", "salt", "wreck", "blank"];
 
 /// (battito, durata in battiti, nota MIDI): quattro battute in Re dorico. Accordi sotto: Dm, C, F, Dm.
 pub const MOTIF: &[(f32, f32, f32)] = &[
@@ -141,6 +142,12 @@ pub fn song(name: &str, seed: u64) -> Option<Song> {
         "vault" => vault(&mut rng),
         "margin" => margin(&mut rng),
         "eraser" => eraser(&mut rng),
+        "port" => port(&mut rng),
+        "wood" => wood(&mut rng),
+        "wind" => wind(&mut rng),
+        "salt" => salt(&mut rng),
+        "wreck" => wreck(&mut rng),
+        "blank" => blank(&mut rng),
         _ => return None,
     })
 }
@@ -508,6 +515,149 @@ fn eraser(_rng: &mut Rng) -> Song {
     s.line(Inst::Bell, &[(0.0, 4.0, 50.0), (4.0, 4.0, 51.0), (8.0, 4.0, 50.0)], 84.0, 1.0, 0.0, 0.45, 0.0);
     // La cancellatura: tolta la seconda meta' di una battuta ogni quattro (resta la coda del riverbero e il basso).
     s.notes.retain(|n| n.inst == Inst::Bass || !((n.at / 4.0) as usize % 4 == 3 && n.at % 4.0 >= 2.0));
+    s
+}
+
+/// Il Porto: un valzer lento da molo, tre quarti ondeggianti; la fisarmonica sotto, il flauto che ricorda la piazza (ma vera).
+fn port(rng: &mut Rng) -> Song {
+    let mut s = Song::new(96.0, 72.0, 0.35);
+    let chords = [F, C, DM, AM, BB, F, C, DM];
+    for bar in 0..24 {
+        let at = bar as f32 * 3.0;
+        let ch = chords[bar % 8];
+        s.add(Inst::Bass, at, 1.6, ch[0] - 12.0, 0.5, 0.0);
+        s.chord(Inst::Organ, &ch, at + 1.0, 1.6, 0.0, 0.13);
+        for (i, k) in [0usize, 2, 1].iter().enumerate() {
+            s.add(Inst::Pluck, at + i as f32, 0.9, ch[*k] + 12.0, rng.range(0.24, 0.36), 0.3);
+        }
+        // Due frasi: una nota dell'accordo che sale e si ferma, poi la risposta.
+        if bar >= 8 && bar % 4 != 3 {
+            let who = if bar < 16 { Inst::Flute } else { Inst::Box };
+            s.add(who, at, 1.9, ch[(bar + 1) % 3] + 12.0, 0.36, -0.15);
+            s.add(who, at + 2.0, 0.9, ch[(bar + 2) % 3] + 12.0, 0.28, -0.15);
+        }
+        if rng.chance(0.3) {
+            s.add(Inst::Drop, at + 2.5, 0.3, ch[1] + 36.0, 0.14, rng.range(-0.8, 0.8));
+        }
+    }
+    s
+}
+
+/// Il Bosco: legni piccoli e irregolari, un flauto vicino e uno lontano che gli risponde una battuta dopo.
+fn wood(rng: &mut Rng) -> Song {
+    let mut s = Song::new(104.0, 64.0, 0.55);
+    let chords = [DM, F, G, DM, AM, F, G, DM];
+    for bar in 0..16 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 8];
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.2);
+        s.add(Inst::Bass, at, 1.8, ch[0] - 12.0, 0.36, 0.0);
+        for i in [0, 3, 5, 6] {
+            s.add(Inst::Pluck, at + i as f32 * 0.5, 0.6, ch[(i + bar) % 3] + 12.0, rng.range(0.26, 0.38), if i % 2 == 0 { -0.4 } else { 0.4 });
+        }
+        for b in [1.0, 2.5] {
+            s.add(Inst::Tick, at + b, 0.1, 74.0, 0.16, rng.range(-0.6, 0.6));
+        }
+        if bar % 4 < 2 {
+            let m = [ch[2], ch[1], ch[2]];
+            for (i, k) in m.iter().enumerate() {
+                s.add(Inst::Flute, at + i as f32, if i == 2 { 1.9 } else { 0.8 }, k + 12.0, 0.36, -0.3);
+            }
+        } else {
+            s.add(Inst::Flute, at + 1.0, 2.4, ch[2] + 24.0, 0.18, 0.6);
+        }
+    }
+    s
+}
+
+/// Il Crinale: arpeggi larghi che salgono come raffiche, e in mezzo si sente il vuoto.
+fn wind(rng: &mut Rng) -> Song {
+    let mut s = Song::new(116.0, 80.0, 0.8);
+    let chords = [DM, C, F, G, DM, AM, F, C, G, DM];
+    for bar in 0..20 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 10];
+        s.chord(Inst::Pad, &ch, at, 4.0, 12.0, 0.26);
+        s.add(Inst::Bass, at, 3.6, ch[0] - 12.0, 0.34, 0.0);
+        if bar % 2 == 0 {   // la raffica: otto note che corrono da sinistra a destra
+            for i in 0..8 {
+                s.add(Inst::Pluck, at + i as f32 * 0.25, 0.9, ch[i % 3] + 12.0 * (i / 3) as f32 + 12.0, rng.range(0.18, 0.3), i as f32 / 4.0 - 0.9);
+            }
+        } else {
+            s.add(Inst::Flute, at + 0.5, 2.8, ch[2] + 12.0, 0.3, 0.2);
+        }
+    }
+    s
+}
+
+/// Le Saline: pochissime note di vetro, un'altalena di due accordi, il caldo.
+fn salt(rng: &mut Rng) -> Song {
+    let mut s = Song::new(78.0, 56.0, 0.85);
+    let chords = [AM, DM, AM, F, AM, DM, C];
+    for bar in 0..14 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 7];
+        s.chord(Inst::Pad, &ch, at, 4.0, 0.0, 0.26);
+        s.add(Inst::Bass, at, 3.0, ch[0] - 12.0, 0.3, 0.0);
+        for i in 0..4 {
+            if rng.chance(0.7) {
+                s.add(Inst::Box, at + i as f32 + 0.5, 0.8, ch[rng.below(3) as usize] + 24.0, rng.range(0.16, 0.28), rng.range(-0.7, 0.7));
+            }
+        }
+        s.add(Inst::Hat, at + 2.0, 0.1, 60.0, 0.07, 0.4);
+        if bar % 3 == 1 {
+            s.add(Inst::Flute, at, 3.4, ch[1] + 12.0, 0.26, -0.2);
+        }
+    }
+    s
+}
+
+/// I Relitti: organo sommerso, campana di bordo ogni quattro battute, il motivo rallentato come sott'acqua.
+fn wreck(rng: &mut Rng) -> Song {
+    let mut s = Song::new(68.0, 48.0, 0.95);
+    let chords = [DM, DM, F, GM, DM, C];
+    for bar in 0..12 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 6];
+        s.chord(Inst::Organ, &ch, at, 3.8, 0.0, 0.17);
+        s.add(Inst::Bass, at, 3.8, ch[0] - 12.0, 0.4, 0.0);
+        s.add(Inst::Bass, at + 2.0, 1.6, ch[2] - 12.0, 0.24, 0.0);
+        if bar % 4 == 0 {
+            s.add(Inst::Bell, at, 4.0, 62.0, 0.34, 0.4);
+        }
+        for _ in 0..3 {
+            s.add(Inst::Drop, at + rng.below(8) as f32 * 0.5, 0.3, ch[rng.below(3) as usize] + 36.0, rng.range(0.1, 0.22), rng.range(-0.9, 0.9));
+        }
+        if bar % 2 == 1 {
+            s.add(Inst::Box, at + 1.0, 2.5, ch[1] + 12.0, 0.26, -0.3);
+        }
+    }
+    s
+}
+
+/// Il Bianco: il ritmo dei boss, ma il tema arriva una nota alla volta e solo alla fine e' intero.
+fn blank(_rng: &mut Rng) -> Song {
+    let mut s = Song::new(132.0, 96.0, 0.4);
+    drums(&mut s, 24, 8);
+    let chords = [DM, C, F, DM, BB, F, GM, AM];
+    for bar in 0..24 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 8];
+        for i in 0..8 {
+            s.add(Inst::Bass, at + i as f32 * 0.5, 0.42, ch[0] - 12.0 + if i % 4 == 3 { 12.0 } else { 0.0 }, 0.42, 0.0);
+        }
+        s.chord(Inst::Pad, &ch, at, 4.0, 12.0, 0.16);
+        if bar % 2 == 1 {
+            for b in [0.5, 1.5, 2.5] {
+                s.chord(Inst::Organ, &ch, at + b, 0.3, 0.0, 0.18);
+            }
+        }
+    }
+    for (turn, keep) in [(0usize, 4usize), (1, 9), (2, MOTIF.len())] {
+        for &(b, d, m) in MOTIF.iter().take(keep) {
+            s.add(if turn == 0 { Inst::Box } else { Inst::Lead }, turn as f32 * 32.0 + b, d, m + 12.0, 0.36, 0.1);
+        }
+    }
     s
 }
 

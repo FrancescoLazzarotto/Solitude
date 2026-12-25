@@ -13,6 +13,7 @@ enum State { IDLE, CHASE, WINDUP, ATTACK, RECOVER, STAGGER, DEAD }
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const ShockwaveScript := preload("res://scripts/shockwave.gd")
 const BombScript := preload("res://scripts/bomb.gd")
+const SpikeScript := preload("res://scripts/spike.gd")
 const Settings := preload("res://scripts/settings.gd")
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 
@@ -108,6 +109,61 @@ const KINDS := {
 		"lunge_speed": 12.0, "lunge_time": 0.2, "recover": 0.8, "stagger": 0.22, "knockback": 4.0,
 		"hit_range": 1.7, "damage": 1, "scale": 1.15, "color": Color(0.34, 0.3, 0.46), "pitch": 1.25,
 	},
+	# --- Arcipelago ---
+	"thorn": {
+		# Rovo: abbassa la testa e carica dritto. Se finisce contro qualcosa si stordisce da solo; se finisce nel mare, peggio per lui.
+		"hp": 3, "aggro": 9.0, "deaggro": 13.0, "speed": 2.6, "trigger": 5.5, "windup": 0.85,
+		"lunge_speed": 12.0, "lunge_time": 0.62, "recover": 1.35, "stagger": 0.35, "knockback": 5.0,
+		"hit_range": 1.35, "damage": 1, "scale": 1.0, "color": Color(0.3, 0.42, 0.22), "pitch": 0.9,
+	},
+	"gull": {
+		# Gabbiano di lamiera: gira attorno in quota e si butta. Si colpisce quando scende, o quando riprende fiato.
+		"hp": 2, "aggro": 10.0, "deaggro": 15.0, "speed": 4.4, "trigger": 4.2, "windup": 0.6,
+		"lunge_speed": 13.0, "lunge_time": 0.42, "recover": 1.25, "stagger": 0.45, "knockback": 7.0,
+		"hit_range": 1.25, "damage": 1, "scale": 0.85, "color": Color(0.8, 0.84, 0.9), "pitch": 1.8,
+	},
+	"crab": {
+		# Granchio di sale: si muove di lato e davanti e' tutto corazza. Va girato, parato o sfondato.
+		"hp": 3, "aggro": 8.0, "deaggro": 12.0, "speed": 3.2, "trigger": 2.3, "windup": 0.6,
+		"lunge_speed": 9.0, "lunge_time": 0.24, "recover": 1.2, "stagger": 0.4, "knockback": 4.0,
+		"hit_range": 1.55, "damage": 1, "scale": 0.95, "color": Color(0.85, 0.6, 0.58), "pitch": 1.3, "guard": true,
+	},
+	"drowned": {
+		# Annegato: la prima volta che cade si rialza. Un colpo caricato (o una bomba) lo convince subito.
+		"hp": 3, "aggro": 8.0, "deaggro": 12.0, "speed": 2.4, "trigger": 2.5, "windup": 0.7,
+		"lunge_speed": 9.5, "lunge_time": 0.24, "recover": 1.05, "stagger": 0.35, "knockback": 4.5,
+		"hit_range": 1.55, "damage": 1, "scale": 1.05, "color": Color(0.22, 0.42, 0.44), "pitch": 0.6,
+	},
+	"stag": {
+		# Il Cervo di Rovi: cariche lunghissime e spuntoni che inseguono. Contro un tronco si stordisce.
+		"hp": 15, "aggro": 10.0, "deaggro": 22.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
+		"lunge_speed": 12.0, "lunge_time": 0.26, "recover": 1.2, "stagger": 0.14, "knockback": 0.8,
+		"hit_range": 2.1, "damage": 1, "scale": 1.6, "color": Color(0.32, 0.4, 0.24), "pitch": 0.6, "armor": true,
+	},
+	"vane": {
+		# La Banderuola: raffiche che spingono verso il bordo, poi ventagli e spirali.
+		"hp": 14, "aggro": 10.0, "deaggro": 22.0, "speed": 3.2, "trigger": 2.9, "windup": 0.8,
+		"lunge_speed": 12.5, "lunge_time": 0.26, "recover": 1.2, "stagger": 0.15, "knockback": 1.0,
+		"hit_range": 2.0, "damage": 1, "scale": 1.45, "color": Color(0.62, 0.68, 0.78), "pitch": 1.1, "armor": true,
+	},
+	"queen": {
+		# La Regina del Sale: davanti e' chiusa, e fa crescere corone di sale attorno al robot.
+		"hp": 15, "aggro": 10.0, "deaggro": 22.0, "speed": 2.6, "trigger": 3.0, "windup": 0.85,
+		"lunge_speed": 11.0, "lunge_time": 0.27, "recover": 1.4, "stagger": 0.18, "knockback": 0.8,
+		"hit_range": 2.2, "damage": 1, "scale": 1.6, "color": Color(0.92, 0.7, 0.72), "pitch": 0.7, "guard": true,
+	},
+	"captain": {
+		# Il Capitano: carica, cannonate, e la marea che si alza a ondate.
+		"hp": 16, "aggro": 10.0, "deaggro": 22.0, "speed": 3.0, "trigger": 3.0, "windup": 0.8,
+		"lunge_speed": 12.0, "lunge_time": 0.26, "recover": 1.15, "stagger": 0.15, "knockback": 1.0,
+		"hit_range": 2.1, "damage": 1, "scale": 1.5, "color": Color(0.34, 0.5, 0.58), "pitch": 0.5, "armor": true,
+	},
+	"blank": {
+		# Il Bianco: cancella, chiude in un cerchio, soffia via. Quando gli resta poco non prende piu' fiato tra una mossa e l'altra.
+		"hp": 24, "aggro": 12.0, "deaggro": 30.0, "speed": 3.2, "trigger": 3.0, "windup": 0.85,
+		"lunge_speed": 12.5, "lunge_time": 0.28, "recover": 1.25, "stagger": 0.14, "knockback": 0.5,
+		"hit_range": 2.1, "damage": 1, "scale": 1.7, "color": Color(0.96, 0.96, 0.98), "pitch": 0.4, "armor": true,
+	},
 }
 ## Nemici con piu' mosse: le alternano in quest'ordine. `lunge` e' lo scatto normale.
 const PLANS := {
@@ -117,6 +173,11 @@ const PLANS := {
 	"ringer": ["ring", "lunge", "rings"],
 	"zero": ["lunge", "bombs", "lunge", "ring"],
 	"bomber": ["bomb"],
+	"stag": ["charge", "roots", "lunge", "charge"],
+	"vane": ["lunge", "gust", "volley", "lunge", "spiral"],
+	"queen": ["lunge", "crown", "lunge", "ring", "crown"],
+	"captain": ["lunge", "bombs", "charge", "rings"],
+	"blank": ["lunge", "erase", "crown", "spiral", "charge", "erase", "gust", "rings"],
 }
 const PATTERN_CFG := {
 	"erase": {"windup": 1.25, "recover": 1.2},
@@ -126,14 +187,20 @@ const PATTERN_CFG := {
 	"spiral": {"windup": 1.0, "recover": 2.6},
 	"bombs": {"windup": 0.9, "recover": 1.7},
 	"bomb": {"windup": 0.8, "recover": 2.0},
+	"charge": {"windup": 1.0, "recover": 1.5, "lunge_speed": 14.0, "lunge_time": 0.6},
+	"roots": {"windup": 0.8, "recover": 2.3},
+	"crown": {"windup": 0.9, "recover": 2.0},
+	"gust": {"windup": 1.0, "recover": 1.9},
 }
 const RANGED_TRIGGER := 6.5
-const BOSSES := ["warden", "double", "dam", "beacon", "ringer", "zero", "eraser"]
-const HEAVY_KINDS := ["brute", "sentinel", "warden", "double", "dam", "beacon", "ringer", "zero", "eraser", "blot"]   # il rampino non li smuove
+const BOSSES := ["warden", "double", "dam", "beacon", "ringer", "zero", "eraser", "stag", "vane", "queen", "captain", "blank"]
+const FLYERS := ["eraser", "gull", "blank"]   ## si librano: il vuoto non li riguarda
+const HEAVY_KINDS := ["brute", "sentinel", "warden", "double", "dam", "beacon", "ringer", "zero", "eraser", "blot", "stag", "vane", "queen", "captain", "blank"]   # il rampino non li smuove
 const DODGE_TIME := 0.26
 const DODGE_COOLDOWN := 3.4
 const LOOK_EVERY := 0.15    ## ogni quanto controlla se vede il robot
 const FORGET_AFTER := 4.0   ## secondi senza vederlo dopo i quali lascia perdere
+const ISLES_Z := 135.0     ## da qui in poi c'e' il mare: chi insegue costeggia i bordi
 const SLEEP_DIST := 34.0   ## a riposo e cosi' lontano dal robot un nemico non calcola nulla
 const NOVA_SHOTS := 10
 const NOVA_SPEED := 6.0
@@ -160,6 +227,7 @@ var max_hp := 3
 var alive := true
 var state: State = State.IDLE
 var spawn_position := Vector3.ZERO
+var arena := Rect2()           ## chi vola e cancella il pavimento non esce da qui: fuori sarebbe irraggiungibile
 
 var enraged := false   ## solo il Custode: seconda fase (a meta' vita)
 var _attacks := 0
@@ -187,6 +255,9 @@ var _heal_t := 0.0
 var _dodge_t := 0.0       ## > 0: sta schivando (invulnerabile)
 var _dodge_cd := 0.0
 var _dodge_dir := Vector3.ZERO
+var _rose := false        ## l'Annegato si e' gia' rialzato
+var _side := 1.0          ## verso in cui gira il gabbiano o si sposta il granchio
+var _spinner: Node3D      ## la freccia della Banderuola
 var _model: Node3D
 var _col: CollisionShape3D
 var _body_mat: StandardMaterial3D
@@ -269,8 +340,20 @@ func _build_walker_model() -> void:
 	if kind == "skitter":
 		for i in range(2):
 			_legs.append(_add_mesh(Fx.cached_mesh("enemy_legs_%d" % i, _leg_pair.bind(i)), _body_mat, Vector3(0, 0.42, 0)))
+	elif kind == "crab" or kind == "queen":
+		for i in range(2):
+			_legs.append(_add_mesh(Fx.cached_mesh("enemy_legs_%d" % i, _leg_pair.bind(i)), _body_mat, Vector3(0, 0.42, 0)))
 	elif kind in ["guardian", "brute", "warden", "shield", "bomber", "dam", "zero"]:
 		_wheels = _add_mesh(Fx.cached_mesh("enemy_wheels", _wheel_pair), _body_mat, Vector3(0, 0.25, 0))
+	if kind == "vane":
+		_spinner = _add_mesh(Fx.cached_mesh("enemy_vane_arrow", func() -> Mesh:
+			var k := MeshKit.new()
+			k.box(Vector3(0.05, 0.05, 1.5), 0.01)
+			k.frustum(0.2, 0.0, 0.34, 4, Vector3(0, 0, -0.72), Color(1.8, 1.5, 0.8), Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(1, 1, 0.3)))
+			k.box(Vector3(0.03, 0.5, 0.44), 0.01, Vector3(0, 0.08, 0.6), Color(1.8, 1.5, 0.8))
+			k.box(Vector3(0.05, 0.34, 0.6), 0.02, Vector3(0, 0.24, 0.0), Color(1.4, 1.4, 1.4))   # la sagoma di un gallo
+			k.box(Vector3(0.05, 0.24, 0.2), 0.02, Vector3(0, 0.46, -0.24), Color(1.6, 0.7, 0.6))
+			return k.mesh()), _body_mat, Vector3(0, 1.5, 0))
 	if kind == "double":   # spada luminosa, come quella del robot ma viola
 		var blade_mat := StandardMaterial3D.new()
 		blade_mat.albedo_color = Color(0.75, 0.6, 1.0)
@@ -413,6 +496,100 @@ static func _walker_body(k_kind: String) -> Mesh:
 			for i in range(5):   # corona
 				var a := (float(i) - 2.0) * 0.5
 				k.frustum(0.06, 0.0, 0.3 if i == 2 else 0.22, 4, Vector3(sin(a) * 0.26, 1.16, -0.12 - cos(a) * 0.16), Color(2.6, 2.0, 1.1))
+		"thorn":   # un cinghiale di rovi
+			k.box(Vector3(0.72, 0.6, 1.0), 0.18, Vector3(0, 0.52, 0.08))
+			k.box(Vector3(0.52, 0.42, 0.42), 0.12, Vector3(0, 0.46, -0.5), light)
+			for i in range(9):
+				var a := i * 1.7
+				k.frustum(0.07, 0.0, 0.42, 4, Vector3(sin(a) * 0.24, 0.74, 0.3 - 0.1 * i + 0.1), dark, Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.BACK, -sin(a) * 0.9))
+			for sx: float in [-1.0, 1.0]:
+				k.frustum(0.07, 0.0, 0.34, 5, Vector3(0.24 * sx, 0.36, -0.66), Color(2.2, 2.1, 1.6), Basis(Vector3.RIGHT, -0.8) * Basis(Vector3.BACK, -0.4 * sx))
+				for z: float in [-0.28, 0.38]:
+					k.frustum(0.1, 0.07, 0.3, 5, Vector3(0.26 * sx, 0.0, z), dark)
+		"gull":   # un gabbiano di lamiera piegata
+			k.box(Vector3(0.36, 0.32, 0.86), 0.12, Vector3(0, 0.9, 0))
+			k.box(Vector3(0.28, 0.26, 0.3), 0.09, Vector3(0, 1.04, -0.46), light)
+			k.frustum(0.07, 0.0, 0.32, 5, Vector3(0, 1.0, -0.58), Color(1.3, 0.85, 0.3), Basis(Vector3.RIGHT, -PI * 0.5))
+			for sx: float in [-1.0, 1.0]:
+				k.box(Vector3(0.72, 0.05, 0.42), 0.02, Vector3(0.48 * sx, 1.06, 0.0), light, Basis(Vector3.BACK, 0.35 * sx))
+				k.box(Vector3(0.62, 0.05, 0.3), 0.02, Vector3(1.06 * sx, 1.1, 0.08), dark, Basis(Vector3.BACK, -0.25 * sx) * Basis(Vector3.UP, -0.25 * sx))
+			k.box(Vector3(0.34, 0.05, 0.32), 0.02, Vector3(0, 0.94, 0.52), dark)
+		"crab", "queen":   # un granchio incrostato: guscio largo, chele davanti
+			k.frustum(0.62, 0.5, 0.18, 9, Vector3(0, 0.32, 0.02), light)
+			k.frustum(0.6, 0.3, 0.32, 9, Vector3(0, 0.5, 0.02))
+			for i in range(6):
+				var a := TAU * i / 6.0
+				k.frustum(0.09, 0.0, 0.26 + 0.08 * (i % 2), 4, Vector3(sin(a) * 0.3, 0.7, cos(a) * 0.3), Color(1.5, 1.6, 1.6), Basis(Vector3.BACK, -sin(a) * 0.5) * Basis(Vector3.RIGHT, cos(a) * 0.5))
+			for sx: float in [-1.0, 1.0]:
+				k.frustum(0.09, 0.08, 0.36, 6, Vector3(0.46 * sx, 0.46, -0.24), dark, Basis(Vector3.RIGHT, -1.2))
+				k.box(Vector3(0.44, 0.52, 0.2), 0.09, Vector3(0.3 * sx, 0.5, -0.68), Color(1.4, 1.1, 1.05), Basis(Vector3.UP, 0.2 * sx))
+				k.frustum(0.1, 0.0, 0.3, 5, Vector3(0.18 * sx, 0.72, -0.72), light, Basis(Vector3.BACK, 0.3 * sx))
+			if k_kind == "queen":
+				for i in range(7):
+					var a := PI * (i / 6.0 - 0.5)
+					k.frustum(0.08, 0.0, 0.5 - absf(i - 3.0) * 0.06, 5, Vector3(sin(a) * 0.3, 0.86, 0.1 - cos(a) * 0.12), Color(2.0, 2.0, 2.1), Basis(Vector3.BACK, -a * 0.35))
+		"drowned":   # un palombaro vuoto, coperto d'alghe
+			k.frustum(0.3, 0.38, 0.5, 9, Vector3(0, 0.12, 0))
+			k.frustum(0.38, 0.22, 0.18, 9, Vector3(0, 0.62, 0), light)
+			k.frustum(0.3, 0.3, 0.1, 10, Vector3(0, 0.78, 0), Color(2.0, 1.5, 0.8))
+			k.frustum(0.24, 0.3, 0.2, 10, Vector3(0, 0.88, 0), Color(1.8, 1.4, 0.8))
+			k.frustum(0.3, 0.12, 0.2, 10, Vector3(0, 1.08, 0), Color(1.8, 1.4, 0.8))
+			for i in range(6):
+				var a := TAU * i / 6.0 + 0.4
+				k.box(Vector3(0.09, 0.5, 0.03), 0.0, Vector3(sin(a) * 0.38, 0.45, cos(a) * 0.38), Color(0.5, 1.1, 0.5), Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.15))
+			for sx: float in [-1.0, 1.0]:
+				k.frustum(0.1, 0.12, 0.46, 6, Vector3(0.4 * sx, 0.66, -0.02), dark, Basis(Vector3.RIGHT, -1.0) * Basis(Vector3.BACK, 0.3 * sx) * Basis(Vector3.RIGHT, PI * 0.8))
+				k.box(Vector3(0.24, 0.16, 0.36), 0.05, Vector3(0.17 * sx, 0.08, -0.04), dark)
+		"stag":   # il cervo: corpo di radici, un palco enorme
+			k.box(Vector3(0.62, 0.56, 1.1), 0.16, Vector3(0, 0.78, 0.12))
+			k.box(Vector3(0.34, 0.56, 0.34), 0.1, Vector3(0, 1.1, -0.42), Color.WHITE, Basis(Vector3.RIGHT, 0.45))
+			k.box(Vector3(0.3, 0.28, 0.5), 0.09, Vector3(0, 1.36, -0.66), light)
+			for sx: float in [-1.0, 1.0]:
+				for z: float in [-0.3, 0.52]:
+					k.frustum(0.09, 0.12, 0.6, 6, Vector3(0.23 * sx, 0.0, z), dark)
+				var side := Basis(Vector3.BACK, -0.75 * sx)
+				k.frustum(0.06, 0.05, 0.62, 5, Vector3(0.1 * sx, 1.44, -0.56), Color(1.7, 1.4, 0.95), side)
+				var tip := Vector3(0.1 * sx, 1.44, -0.56) + side * Vector3(0, 0.6, 0)
+				k.frustum(0.05, 0.0, 0.55, 5, tip, Color(1.7, 1.4, 0.95), Basis(Vector3.BACK, 0.25 * sx))
+				k.frustum(0.045, 0.0, 0.42, 5, tip, Color(1.7, 1.4, 0.95), Basis(Vector3.BACK, -1.3 * sx))
+				k.frustum(0.04, 0.0, 0.4, 5, tip.lerp(Vector3(0.1 * sx, 1.44, -0.56), 0.5), Color(1.7, 1.4, 0.95), Basis(Vector3.RIGHT, -1.0))
+			for i in range(8):
+				var a := i * 2.1
+				k.frustum(0.08, 0.0, 0.36, 4, Vector3(sin(a) * 0.24, 1.0, -0.2 + 0.11 * i), Color(0.6, 0.85, 0.45), Basis(Vector3.BACK, -sin(a) * 0.9))
+			k.frustum(0.11, 0.0, 0.1, 6, Vector3(0.12, 1.12, 0.3), Color(2.6, 1.0, 1.4))   # un fiore solo
+		"vane":   # una banderuola: treppiede, asta, campanelle (la freccia gira a parte)
+			for i in range(3):
+				var b := Basis(Vector3.UP, TAU * i / 3.0)
+				k.frustum(0.07, 0.05, 0.72, 5, b * Vector3(0, 0.0, 0.46), dark, b * Basis(Vector3.RIGHT, -0.62))
+			k.frustum(0.24, 0.3, 0.2, 8, Vector3(0, 0.5, 0), light)
+			k.frustum(0.3, 0.14, 0.24, 8, Vector3(0, 0.7, 0))
+			k.frustum(0.06, 0.05, 0.6, 6, Vector3(0, 0.9, 0), dark)
+			for i in range(4):
+				var b := Basis(Vector3.UP, TAU * i / 4.0)
+				k.box(Vector3(0.42, 0.04, 0.04), 0.0, b * Vector3(0.28, 0.98, 0), dark, b)
+				k.frustum(0.1, 0.05, 0.13, 6, b * Vector3(0.48, 0.8, 0), Color(1.8, 1.5, 0.8))
+		"captain":   # cappotto, spalline, tricorno; un'ancora al posto della mano
+			k.frustum(0.46, 0.32, 0.62, 9, Vector3(0, 0.1, 0))
+			k.frustum(0.32, 0.36, 0.26, 9, Vector3(0, 0.72, 0), light)
+			k.frustum(0.2, 0.22, 0.24, 8, Vector3(0, 0.98, 0), Color(0.9, 1.2, 1.1))
+			k.box(Vector3(0.84, 0.07, 0.62), 0.02, Vector3(0, 1.22, 0), dark)
+			k.frustum(0.26, 0.2, 0.18, 8, Vector3(0, 1.24, 0), dark)
+			for sx: float in [-1.0, 1.0]:
+				k.box(Vector3(0.42, 0.24, 0.06), 0.02, Vector3(0.24 * sx, 1.34, -0.24), dark, Basis(Vector3.UP, 0.5 * sx))
+				k.box(Vector3(0.28, 0.08, 0.3), 0.03, Vector3(0.38 * sx, 0.96, 0), Color(2.6, 2.0, 0.9))
+				k.frustum(0.1, 0.09, 0.42, 6, Vector3(0.42 * sx, 0.9, 0.0), Color.WHITE, Basis(Vector3.RIGHT, -2.3))
+			k.box(Vector3(0.08, 0.7, 0.08), 0.02, Vector3(0.42, 0.56, -0.44), dark)
+			k.box(Vector3(0.52, 0.09, 0.09), 0.02, Vector3(0.42, 0.24, -0.44), dark)
+			k.box(Vector3(0.3, 0.07, 0.07), 0.02, Vector3(0.42, 0.8, -0.44), dark)
+			for i in range(3):
+				k.frustum(0.03, 0.03, 0.03, 6, Vector3(0, 0.4 + 0.18 * i, -0.4), Color(2.6, 2.0, 0.9), Basis(Vector3.RIGHT, -PI * 0.5))
+		"blank":   # il vuoto: fogli bianchi che girano attorno a niente
+			for i in range(9):
+				var a := TAU * i / 9.0
+				var y := 0.35 + 0.13 * (i * 4 % 9)
+				k.box(Vector3(0.46, 0.62, 0.015), 0.0, Vector3(sin(a) * 0.46, y + 0.2, cos(a) * 0.46), Color.WHITE.darkened(0.05 * (i % 4)), Basis(Vector3.UP, a + 0.3) * Basis(Vector3.RIGHT, 0.25 * sin(i * 2.0)))
+			k.frustum(0.0, 0.3, 0.5, 5, Vector3(0, 0.2, 0), Color(1.3, 1.3, 1.35))
+			k.frustum(0.3, 0.0, 0.7, 5, Vector3(0, 0.7, 0), Color(1.3, 1.3, 1.35))
 		_:   # guardiano: un elmo su ruote
 			k.box(Vector3(0.86, 0.5, 1.06), 0.13, Vector3(0, 0.5, 0))
 			k.box(Vector3(0.6, 0.34, 0.6), 0.12, Vector3(0, 0.86, 0.1), light)
@@ -440,6 +617,28 @@ static func _walker_eye(k_kind: String) -> Mesh:
 		"eraser":
 			for sx: float in [-0.22, 0.22]:
 				k.box(Vector3(0.16, 0.2, 0.06), 0.03, Vector3(sx, 1.14, -0.31))
+		"thorn":
+			for sx: float in [-0.14, 0.14]:
+				k.box(Vector3(0.1, 0.09, 0.06), 0.02, Vector3(sx, 0.58, -0.71))
+		"gull":
+			for sx: float in [-0.1, 0.1]:
+				k.box(Vector3(0.07, 0.07, 0.06), 0.02, Vector3(sx, 1.1, -0.59))
+		"crab", "queen":
+			for sx: float in [-0.14, 0.14]:
+				k.frustum(0.05, 0.06, 0.12, 6, Vector3(sx, 0.82, -0.3))
+		"drowned":
+			k.frustum(0.15, 0.13, 0.05, 10, Vector3(0, 1.0, -0.27), Color.WHITE, Basis(Vector3.RIGHT, -PI * 0.5))
+		"stag":
+			for sx: float in [-0.12, 0.12]:
+				k.box(Vector3(0.08, 0.08, 0.1), 0.02, Vector3(sx, 1.42, -0.86))
+		"vane":
+			k.frustum(0.12, 0.1, 0.06, 8, Vector3(0, 0.82, -0.24), Color.WHITE, Basis(Vector3.RIGHT, -PI * 0.5))
+		"captain":
+			for sx: float in [-0.08, 0.08]:
+				k.box(Vector3(0.09, 0.07, 0.06), 0.02, Vector3(sx, 1.1, -0.2))
+		"blank":
+			k.frustum(0.0, 0.11, 0.14, 6, Vector3(0, 0.62, -0.32))
+			k.frustum(0.11, 0.0, 0.14, 6, Vector3(0, 0.76, -0.32))
 		"dam":
 			for sx: float in [-0.13, 0.13]:
 				k.box(Vector3(0.13, 0.1, 0.08), 0.03, Vector3(sx, 1.14, -0.16))
@@ -542,6 +741,13 @@ func _animate(delta: float) -> void:
 		_model.scale = _model.scale.lerp(Vector3(1.35, 0.12, 1.35) * sc if down else Vector3(0.95, 1.1, 0.95) * sc, kk)
 	elif kind == "eraser":
 		_visual.position.y = 0.25 + sin(_anim_t * 2.2) * 0.12
+	elif kind == "gull":   # in quota mentre gira, rasoterra quando si butta o riprende fiato
+		var high := 0.75 if state in [State.IDLE, State.CHASE, State.WINDUP] else -0.45
+		_visual.position.y = lerpf(_visual.position.y, high + sin(_anim_t * 5.0) * 0.08, 1.0 - exp(-9.0 * delta))
+	elif kind == "blank":
+		_visual.position.y = 0.2 + sin(_anim_t * 1.7) * 0.15
+	if _spinner != null:
+		_spinner.rotation.y = fmod(_spinner.rotation.y + delta * (11.0 if state == State.WINDUP else (5.0 if enraged else 2.0)), TAU)
 	var pitch := 0.0
 	var yaw := 0.0
 	var shiver := 0.0
@@ -569,10 +775,10 @@ func _animate(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
-	if global_position.y < FALL_Y and kind != "eraser":
+	if global_position.y < FALL_Y and kind not in FLYERS:
 		_die()   # spinto o caduto nel vuoto: il santuario lo ripristina come tutti gli altri
 		return
-	if state == State.IDLE and target != null and (is_on_floor() or kind == "eraser") and global_position.distance_squared_to(target.global_position) > SLEEP_DIST * SLEEP_DIST:
+	if state == State.IDLE and target != null and (is_on_floor() or kind in FLYERS) and global_position.distance_squared_to(target.global_position) > SLEEP_DIST * SLEEP_DIST:
 		_model.visible = false
 		return
 	_t += delta
@@ -581,7 +787,7 @@ func _physics_process(delta: float) -> void:
 		# Lontano dal robot (e quindi fuori dall'inquadratura) il modello non si disegna: niente draw call ne' ombre.
 		_cull_t = 0.25
 		_model.visible = global_position.distance_squared_to(target.global_position) < CULL_DIST * CULL_DIST
-	if kind == "eraser":
+	if kind in FLYERS:
 		velocity.y = (spawn_position.y - global_position.y) * 4.0   # si libra: i buchi che fa non sono un problema suo
 	elif is_on_floor():
 		velocity.y = maxf(velocity.y, -1.0)
@@ -636,7 +842,17 @@ func _physics_process(delta: float) -> void:
 				_face(dir, delta)
 				velocity.x = dir.x * float(_cfg["speed"])
 				velocity.z = dir.z * float(_cfg["speed"])
+				if kind == "gull" and dist < 4.0:   # gira attorno, poi si butta
+					var around := dir.cross(Vector3.UP) * _side
+					velocity.x = around.x * float(_cfg["speed"]) - dir.x * (3.4 - dist)
+					velocity.z = around.z * float(_cfg["speed"]) - dir.z * (3.4 - dist)
+				elif kind in ["crab", "queen"] and dist < 5.0:   # avanza di traverso
+					var across := (dir + dir.cross(Vector3.UP) * _side * 0.9).normalized()
+					velocity.x = across.x * float(_cfg["speed"])
+					velocity.z = across.z * float(_cfg["speed"])
 				var trigger := float(_cfg["trigger"])
+				if kind == "gull" and _t < 0.8:
+					trigger = 0.0
 				if _next_pattern() not in ["", "lunge"]:
 					trigger = RANGED_TRIGGER   # onde e bombe partono anche da lontano
 				if kind == "bomber":   # tiene le distanze
@@ -668,7 +884,7 @@ func _physics_process(delta: float) -> void:
 				if kind == "sentinel":
 					_fire()
 					_enter(State.RECOVER)
-				elif PATTERN_CFG.has(_pattern):
+				elif PATTERN_CFG.has(_pattern) and _pattern != "charge":
 					_release_pattern()
 					_enter(State.RECOVER)
 				elif _pattern == "nova":
@@ -685,7 +901,12 @@ func _physics_process(delta: float) -> void:
 					parried()
 				else:
 					target.call("take_damage", int(_cfg["damage"]), global_position)
-			if state == State.ATTACK and _t >= float(_cfg["lunge_time"]):
+			if state == State.ATTACK and (kind == "thorn" or _pattern == "charge") and _t > 0.12 and is_on_wall() and dist > 1.6:
+				stun(1.6)   # a testa bassa contro un tronco
+				_exposed = true
+				Audio.play(&"boom", global_position, -6.0, 1.3)
+				Fx.add_trauma(0.35)
+			elif state == State.ATTACK and _t >= float(_cfg["lunge_time"]):
 				_enter(State.RECOVER)
 		State.RECOVER:
 			_damp(delta, 35.0)
@@ -696,9 +917,44 @@ func _physics_process(delta: float) -> void:
 			if _t >= maxf(_stun, float(_cfg["stagger"])):
 				_enter(State.CHASE)
 
+	_mind_the_edge()
 	move_and_slide()
+	if arena.has_area():
+		global_position.x = clampf(global_position.x, arena.position.x, arena.end.x)
+		global_position.z = clampf(global_position.z, arena.position.y, arena.end.y)
 	if _model.visible:
 		_animate(delta)
+
+
+## Nessuno cammina nel vuoto da solo: sul bordo ci si ferma. I colpi del robot (e la carica di un Rovo) possono ancora buttarci chiunque non sia un boss.
+func _mind_the_edge() -> void:
+	if global_position.z < ISLES_Z or kind in FLYERS or not is_on_floor():   # solo sulle isole: altrove l'equilibrio e' misurato senza
+		return
+	var boss := kind in BOSSES
+	if not boss and state != State.CHASE:
+		return
+	var v := Vector3(velocity.x, 0, velocity.z)
+	if v.length_squared() < 0.04:
+		return
+	if _floor_ahead(v):
+		return
+	if state == State.CHASE:   # costeggia il bordo, cosi' gira gli angoli e trova i ponti
+		for a: float in [0.6, -0.6, 1.2, -1.2]:
+			var w := v.rotated(Vector3.UP, a * (1.0 if _side >= 0.0 else -1.0))
+			if _floor_ahead(w):
+				velocity.x = w.x
+				velocity.z = w.z
+				return
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_side = -_side
+
+
+func _floor_ahead(v: Vector3) -> bool:
+	var probe := global_position + v.normalized() * (0.55 + v.length() * 0.05) + Vector3(0, 0.4, 0)
+	var q := PhysicsRayQueryParameters3D.create(probe, probe + Vector3(0, -1.9, 0))
+	q.exclude = [get_rid(), target.get_rid()] if target != null else [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _next_pattern() -> String:
@@ -722,6 +978,26 @@ func _release_pattern() -> void:
 		"erase":
 			if get_parent().has_method("erase_floor"):
 				get_parent().erase_floor(target.global_position, 4 if enraged else 3)
+		"roots":   # spuntoni che inseguono il robot: ci si salva continuando a muoversi
+			for i in range(7 if enraged else 5):
+				_queue.append({"t": 0.3 * i, "do": func() -> void: _spike(target.global_position, 0.75)})
+		"crown":   # un cerchio di spuntoni attorno al robot, poi uno al centro: bisogna uscire da un varco
+			var mid := target.global_position
+			var skip := randi() % 7
+			for i in range(7):
+				if i != skip:
+					var a := TAU * i / 7.0
+					_spike(mid + Vector3(sin(a), 0, cos(a)) * 2.3, 1.0)
+			_queue.append({"t": 0.45, "do": func() -> void: _spike(mid, 1.0)})
+			if enraged:
+				_queue.append({"t": 1.1, "do": func() -> void: _spike(target.global_position, 0.8)})
+		"gust":
+			if get_parent().has_method("gust"):
+				get_parent().gust(self, 1.5 if enraged else 1.2)
+			Audio.play(&"swing2", global_position, 3.0, 0.35)
+			_queue.append({"t": 1.0, "do": func() -> void:
+				for a: float in [-0.5, -0.17, 0.17, 0.5]:
+					_shoot(_aim_at_target().rotated(Vector3.UP, a), 6.5)})
 		"rings":
 			for i in range(3):
 				_queue.append({"t": 0.55 * i, "do": _wave})
@@ -744,6 +1020,16 @@ func _release_pattern() -> void:
 			for i in range(4 if enraged else 3):
 				_queue.append({"t": 0.28 * i, "do": func() -> void:
 					_lob(Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.6, 1.6)) if i > 0 else Vector3.ZERO)})
+
+
+func _spike(at: Vector3, delay: float) -> void:
+	var s := Node3D.new()
+	s.set_script(SpikeScript)
+	s.target = target
+	s.delay = delay
+	s.color = {"stag": Color(0.55, 0.9, 0.4), "queen": Color(1.0, 0.85, 0.9)}.get(kind, Color(0.95, 0.95, 1.0))
+	s.position = Vector3(at.x, spawn_position.y, at.z)
+	get_parent().add_child(s)
 
 
 func _aim_at_target() -> Vector3:
@@ -894,7 +1180,7 @@ func _enter(new_state: State) -> void:
 			_cfg.merge(PATTERN_CFG.get(_pattern, {}), true)
 			if enraged:
 				_cfg["windup"] = float(_cfg["windup"]) * 0.85
-				_cfg["recover"] = float(_cfg["recover"]) * 0.85
+				_cfg["recover"] = float(_cfg["recover"]) * (0.6 if kind == "blank" and hp * 4 <= max_hp else 0.85)
 			_warn.scale = Vector3.ONE * (1.0 if _pattern == "lunge" else 1.6)
 		elif kind == "double":
 			_plan_double()
@@ -1057,6 +1343,13 @@ func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
 	# Scintille azzurre invece che arancioni quando la corazza regge: si capisce che il colpo non lo ha interrotto.
 	Fx.burst(global_position + Vector3(0, 0.7, 0), Color(0.7, 0.88, 1.0) if armored else Color(1.0, 0.75, 0.4), 12)
 	Fx.add_trauma(0.12 if armored else 0.22)
+	if hp <= 0 and kind == "drowned" and not _rose and not heavy:   # si rialza una volta
+		_rose = true
+		hp = maxi(1, max_hp / 2)
+		stun(1.5)
+		Audio.play(&"enemy_windup", global_position, 0.0, 0.4)
+		Fx.burst(global_position + Vector3(0, 0.6, 0), Color(0.4, 0.8, 0.85), 24, 1.2)
+		return
 	if hp <= 0:
 		_die()
 		return
@@ -1097,6 +1390,7 @@ func reset() -> void:
 	_unseen = 0.0
 	_look_t = 0.0
 	_queue.clear()
+	_rose = false
 	_dodge_t = 0.0
 	_dodge_cd = 0.0
 	_stun = 0.0

@@ -17,7 +17,8 @@ const STONE := Color(0.46, 0.46, 0.5)
 const LEAF := Color(0.2, 0.42, 0.2)
 const KINDS := ["house", "barrel", "crate", "crates", "table", "desk", "bench", "stall", "lamp", "statue", "mold", "shelf", "press", "kiln",
 	"planter", "cart", "machine", "pipe", "sacks", "rug", "banner", "sign", "scaffold", "bookpile", "easel",
-	"tree", "column", "fountain", "telescope", "globe", "anvil", "minecart", "support", "trellis"]
+	"tree", "column", "fountain", "telescope", "globe", "anvil", "minecart", "support", "trellis",
+	"pine", "rock", "boat", "mast", "windmill", "reef"]
 
 
 ## Ritorna {quartiere: materiale delle sue luci}: si ravvivano quando il quartiere torna in funzione.
@@ -249,6 +250,52 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 			for i in range(5):
 				var a := TAU * i / 5.0 + 0.4
 				s.box(Vector3(0.1, 0.1, 0.42), 0.03, Vector3(sin(a) * 0.24, 0.04, cos(a) * 0.24), DARK, Basis(Vector3.UP, a))
+		"pine":   # un abete: coni sempre piu' stretti
+			s.frustum(0.17, 0.1, 0.8, 6, Vector3.ZERO, DARK.lightened(0.1))
+			var tall_k := rng.randf_range(0.9, 1.25)
+			for i in range(4):
+				var r := (0.95 - 0.2 * i) * rng.randf_range(0.92, 1.08)
+				s.frustum(r, r * 0.12, 0.78 * tall_k, 9, Vector3(0, (0.45 + 0.5 * i) * tall_k, 0), Color(0.13, 0.32, 0.22).lightened(0.05 * i), Basis(Vector3.UP, i * 0.7))
+		"rock":   # un masso con due compagni piu' piccoli
+			for q: Array in [[Vector3.ZERO, 0.62, 0.85], [Vector3(0.45, 0, 0.3), 0.3, 0.4], [Vector3(-0.42, 0, 0.34), 0.24, 0.3]]:
+				s.frustum(q[1], float(q[1]) * 0.72, float(q[2]) * 0.62, 7, q[0], STONE.darkened(0.12), Basis(Vector3.UP, rng.randf() * TAU))
+				s.frustum(float(q[1]) * 0.72, float(q[1]) * 0.3, float(q[2]) * 0.38, 7, q[0] + Vector3(0, float(q[2]) * 0.62, 0), STONE.lightened(0.05), Basis(Vector3.UP, rng.randf() * TAU))
+		"reef":   # scogli che spuntano dall'acqua (base sotto il pelo del mare)
+			for i in range(3):
+				var a := TAU * i / 3.0 + rng.randf()
+				var r := rng.randf_range(0.45, 0.8) * (1.25 if i == 0 else 0.7)
+				var q := Vector3(sin(a), 0, cos(a)) * (0.0 if i == 0 else 0.85)
+				var up := rng.randf_range(0.5, 0.85) * r
+				s.frustum(r * 1.15, r * 0.8, 0.75, 7, q, STONE.darkened(0.35), Basis(Vector3.UP, a))
+				s.frustum(r * 0.8, r * 0.22, up, 7, q + Vector3(0, 0.75, 0), STONE.darkened(0.08), Basis(Vector3.UP, a))
+		"boat":   # una barca a remi: fianchi aperti, panche, prua
+			for sx: float in [-1.0, 1.0]:
+				for i in range(2):
+					s.box(Vector3(0.07, 0.2, 2.1), 0.02, Vector3((0.4 + 0.1 * i) * sx, 0.16 + 0.18 * i, 0.1), (Color(0.3, 0.46, 0.5) if i == 1 else WOOD), Basis(Vector3.BACK, -0.3 * sx))
+				s.box(Vector3(0.07, 0.36, 0.72), 0.02, Vector3(0.25 * sx, 0.26, -1.18), Color(0.3, 0.46, 0.5), Basis(Vector3.UP, -0.72 * sx))
+			s.box(Vector3(0.86, 0.06, 2.0), 0.01, Vector3(0, 0.1, 0.1), WOOD.darkened(0.2))
+			s.box(Vector3(0.94, 0.36, 0.07), 0.02, Vector3(0, 0.27, 1.13), WOOD)
+			for z: float in [-0.35, 0.5]:
+				s.box(Vector3(0.9, 0.05, 0.24), 0.01, Vector3(0, 0.3, z), WOOD.lightened(0.15))
+			s.box(Vector3(0.05, 0.05, 1.9), 0.01, Vector3(0.18, 0.37, 0.0), WOOD.lightened(0.25), Basis(Vector3.UP, 0.25))
+		"mast":   # un albero maestro spezzato, col pennone storto e un lembo di vela
+			s.frustum(0.34, 0.26, 0.2, 8, Vector3.ZERO, DARK)
+			s.frustum(0.15, 0.1, 3.4, 8, Vector3.ZERO, WOOD, Basis(Vector3.BACK, 0.09))
+			s.box(Vector3(2.3, 0.1, 0.1), 0.02, Vector3(-0.22, 2.5, 0), WOOD.darkened(0.15), Basis(Vector3.BACK, 0.2))
+			for i in range(4):
+				s.box(Vector3(0.42, 0.9 - 0.16 * i, 0.03), 0.0, Vector3(-1.05 + 0.44 * i, 1.86 + 0.13 * i, 0.03), Color(0.74, 0.7, 0.62).darkened(0.05 * i), Basis(Vector3.BACK, 0.2))
+			for i in range(3):
+				s.box(Vector3(0.03, 0.03, 2.2), 0.0, Vector3(-0.1, 1.2, 0.0), DARK, Basis(Vector3.UP, 1.2 + 2.0 * i) * Basis(Vector3.RIGHT, 0.95))
+		"windmill":   # un mulino basso: le pale stanno ferme, il vento qui lo si vede altrove
+			s.frustum(0.8, 0.52, 2.0, 8, Vector3.ZERO, PLASTER)
+			s.frustum(0.86, 0.82, 0.2, 8, Vector3.ZERO, STONE)
+			s.frustum(0.66, 0.05, 0.75, 8, Vector3(0, 2.0, 0), Color(0.5, 0.27, 0.22))
+			s.box(Vector3(0.44, 0.86, 0.1), 0.03, Vector3(0, 0.43, 0.76), DARK)
+			g.box(Vector3(0.26, 0.26, 0.06), 0.02, Vector3(0, 1.42, 0.64), Color(1.0, 0.8, 0.45))
+			for i in range(4):
+				var b := Basis(Vector3.BACK, PI * 0.5 * i + 0.4)
+				s.box(Vector3(0.08, 1.35, 0.05), 0.01, Vector3(0, 1.95, 0.86) + b * Vector3(0, 0.68, 0), WOOD, b)
+				s.box(Vector3(0.34, 0.95, 0.03), 0.0, Vector3(0, 1.95, 0.88) + b * Vector3(0.17, 0.82, 0), PAPER, b)
 		"column":   # una colonna spezzata, col pezzo caduto accanto
 			s.box(Vector3(0.72, 0.16, 0.72), 0.04, Vector3(0, 0.08, 0), STONE)
 			var tall := rng.randf_range(0.7, 1.35)

@@ -26,6 +26,8 @@ for k in ('shrines', 'chests', 'gates', 'levers', 'notes', 'hooks', 'bridges', '
     P[k] = [x for x in P[k] if not ours(x)]
 P['items'] = []
 P['strokes'] = []
+P['grids'], P['portals'], P['winds'] = [], [], []
+KEEP = []   # riquadri da lasciare liberi dagli arredi (enigmi a griglia)
 P['water'], P['beams'], P['bells'], P['combos'] = [], [], [], []
 
 n_solid = [0]
@@ -301,7 +303,7 @@ zone('tower', 0, 25.5, 14, 38, [0.42, 0.42, 0.58], [0.85, 0.85, 1.0], [0.04, 0.0
 wall('x', 29.5, 0, 14, [(5.5, 8.5, 'door')], h=1.7)
 gate('city_throne', [5.5, 0, 29.25], [8.5, 2.6, 29.75], 'double', [7, 0, 31.0], "Dietro la porta qualcuno sta disegnando.\nChi la sorveglia ha la tua stessa ombra.", )
 enemy(7.0, 32.6, 'double', grants='double', toast="L'altro Cartografo posa la spada.\nLa porta si apre senza rumore.")
-chest('city_atlas', 7.0, 27.4, 0, [0.9, 0.95, 1.0], "L'ATLANTE.\nTutte le strade, tutte le stanze. E una pagina bianca.", grants='atlas', ending=True)
+chest('city_atlas', 7.0, 27.4, 0, [0.9, 0.95, 1.0], "L'ATLANTE.\nTutte le strade, tutte le stanze. E una pagina bianca, che non è vuota: è aperta.", grants='atlas')
 note('city_tower', 12.2, 27.6, "L'ultima riga del primo",
      "Ho finito la mappa una volta sola. Appena ho chiuso l'ultima linea, fuori non è rimasto niente.\nAllora ho lasciato una stanza vuota, e ho chiesto a te di cercarla.")
 
@@ -434,6 +436,7 @@ FOOT = {'table': (1.5, 0.8, 0.75), 'desk': (1.5, 0.8, 0.75), 'bench': (1.5, 0.5,
         'barrel': (0.5, 0.7, 0.5), 'sacks': (0.75, 0.7, 0.75), 'scaffold': (2.5, 2.4, 1.0), 'easel': (1.0, 1.4, 0.75), 'sign': (0.25, 1.3, 0.25),
         'tree': (0.5, 1.6, 0.5), 'column': (0.75, 1.3, 0.75), 'fountain': (2.0, 0.5, 2.0), 'telescope': (0.75, 1.6, 0.75), 'globe': (0.75, 1.3, 0.75),
         'anvil': (0.75, 0.75, 0.75), 'minecart': (1.25, 0.85, 0.75), 'support': None, 'trellis': None,
+        'pine': (0.5, 1.6, 0.5), 'rock': (1.5, 1.2, 1.25), 'boat': None, 'reef': None, 'mast': (0.5, 2.6, 0.5), 'windmill': (1.5, 2.6, 1.5),
         'bookpile': None, 'pipe': None, 'rug': None, 'banner': None}
 d['materials']['prop'] = [0.5, 0.5, 0.5]
 P['furniture'] = []
@@ -632,6 +635,10 @@ put('tree', -1.0, 117.8, 0, None, WHITE)
 put('lamp', 0.8, 115.0)
 put('lamp', 5.2, 115.0)
 
+# ===== Terzo atto: l'Arcipelago (tools/make_isles.py) =====
+import make_isles
+make_isles.build(globals())
+
 # ===== La prima meta' del gioco: gli stessi oggetti, ma abbandonati da tempo =====
 # Cortile, altopiano, terrazza e corridoio.
 put('tree', 4.6, -5.0)
@@ -744,16 +751,19 @@ for i, (k, x0, z0, x1, z1, h, y) in enumerate(props):
         if x0 < a1 and a0 < x1 and z0 < b1 and b0 < z1:
             errors.append('%s sopra %s (%.2f, %.2f)' % (who, k2, (a0 + a1) / 2, (b0 + b1) / 2))
     for s in d['solids']:
-        if s['mat'] in ('wall', 'stone', 'ground') and s['max'][1] > y + 0.3 and s['min'][1] < y + h and x0 < s['max'][0] and s['min'][0] < x1 and z0 < s['max'][2] and s['min'][2] < z1:
+        if s['mat'] in ('wall', 'stone', 'ground', 'rock') and s.get('collide', True) and s['max'][1] > y + 0.3 and s['min'][1] < y + h and x0 < s['max'][0] and s['min'][0] < x1 and z0 < s['max'][2] and s['min'][2] < z1:
             errors.append('%s dentro il muro %s' % (who, s['id']))
-    if not any(s['mat'] in ('ground', 'stone', 'paper') and abs(s['max'][1] - y) < 0.01 and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
+    if not any(s['mat'] in ('ground', 'stone', 'paper', 'grass', 'sand', 'salt', 'moor', 'wreck', 'dock', 'pale') and abs(s['max'][1] - y) < 0.01 and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
         errors.append('%s esce dal pavimento' % who)
+    for (a0, b0, a1, b1, name) in KEEP:
+        if x0 < a1 and a0 < x1 and z0 < b1 and b0 < z1:
+            errors.append('%s sopra l\'enigma %s' % (who, name))
 
     def dist(px, pz):
         return (max(x0 - px, 0, px - x1) ** 2 + max(z0 - pz, 0, pz - z1) ** 2) ** 0.5
     pts = [('forziere ' + c['id'], c['pos'], 0.75) for c in P['chests']] + [('santuario ' + c['id'], c['pos'], 1.05) for c in P['shrines']]
     pts += [('arrivo ' + c['id'], c['spawn'], 0.8) for c in P['shrines']] + [('leva ' + c['id'], c['pos'], 0.75) for c in P['levers']]
-    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double', 'dam', 'beacon', 'ringer', 'zero', 'eraser') else 0.6) for e in P['enemies']]
+    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double', 'dam', 'beacon', 'ringer', 'zero', 'eraser', 'stag', 'vane', 'queen', 'captain', 'blank') else 0.6) for e in P['enemies']]
     all_beams = [P['beam']] + P['beams']
     for t in P['strokes']:
         pts += [('disegno ' + t['id'], [t['origin'][0] + cx * 1.5, 0, t['origin'][1] + cy * 1.5], 0.7) for cy, r_ in enumerate(t['rows']) for cx, ch in enumerate(r_) if ch != '.']

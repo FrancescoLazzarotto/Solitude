@@ -11,14 +11,15 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 ## Il gioco in breve
 - **Quattro zone sul percorso principale** (cortile, altopiano e corridoio, archivio con il Custode, fonderia) piu'
   cinque zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio, le Gallerie) e, dopo il nucleo, la **Citta' Copiata**: 16 riquadri di
-  stanze, quattro quartieri con enigmi che attraversano piu' stanze, una torre e un finale con una scelta. Progressione a chiavi: lanterna, leva,
-  ingranaggio, brace, Custode... dimostrata dal validatore Rust (12 fasi).
-- **Tredici tipi di nemico**, sei dei quali boss (il Custode, quattro guardiani di quartiere, l'altro Cartografo) con telegrafo e punti deboli.
+  stanze, quattro quartieri con enigmi che attraversano piu' stanze, una torre e l'Atlante. Poi il terzo atto, **l'Arcipelago**: un porto, quattro terre sul mare
+  (Bosco di Rovi, Crinale del Vento, Saline, Relitti) e il Bianco, con la scelta finale. Progressione a chiavi dimostrata dal validatore Rust (20 fasi).
+- **Ventiquattro tipi di nemico**, dodici dei quali boss (il Custode, quattro guardiani di quartiere, l'altro Cartografo, la Gomma, cinque nell'Arcipelago) con telegrafo e punti deboli.
 - **Combattimento**: fendente, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili), rotolo.
 - **Strumenti**: bombe (muri crepati, nemici corazzati) e rampino (anelli oltre il vuoto, trascina i nemici leggeri).
-- **Incarichi**: sette, con oggetti da cercare in tutto il mondo.
+- **Incarichi**: undici, con oggetti da cercare in tutto il mondo.
 - **Musica** generata da codice: un tema per quartiere e uno per boss, tutti sullo stesso motivo.
-- **Personaggi**: nove, da Bussola a Calco Tre, piu' nove abitanti della citta', parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
+- **Personaggi**: nove, da Bussola a Calco Tre, piu' nove abitanti della citta' e quelli dell'Arcipelago, parlano in base ai progressi (`levels/story.json`) e ricambiano le scoperte.
+- **Enigmi a griglia** nell'Arcipelago: massi da spingere, lanterne che si accendono a gruppi, sentieri da ricordare (risolvibilita' dimostrata da `tools/puzzles.py`).
 - **Enigma del raggio**: quattro specchi da orientare. **Enigma dei tre segni** (alla maniera della stele), pagine di lore da raccogliere, upgrade di cuori,
   stamina e fiaschette.
 - Luce, nebbia e pulviscolo cambiano da stanza a stanza.
@@ -32,7 +33,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 ```powershell
 .\tools\build.ps1                    # compila l'estensione nativa (profilo "fast") e copia la DLL in bin/
 .\tools\build.ps1 -Profile release   # con LTO
-.\tools\test.ps1                     # cargo test + 30 suite headless di Godot + controllo salvataggi (~3 min)
+.\tools\test.ps1                     # cargo test + suite headless di Godot + controllo salvataggi (~3 min)
 .\tools\test.ps1 -SkipNative         # solo Godot (se il Rust non e' cambiato)
 .\tools\bench.ps1                    # benchmark (mediana su 3 giri)
 .\tools\export.ps1                   # esporta la versione Windows in build\ (servono i template di Godot)

@@ -12,3 +12,4 @@ native/target/
 Thumbs.db
 desktop.ini
 build/
+__pycache__/

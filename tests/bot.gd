@@ -5,7 +5,7 @@ extends RefCounted
 
 const CAMERA_YAW := deg_to_rad(45.0)
 const ACTIONS := ["move_left", "move_right", "move_up", "move_down", "attack", "roll", "heal"]
-const RANGED := ["ring", "rings", "volley", "spiral", "bomb", "bombs", "nova"]
+const RANGED := ["ring", "rings", "volley", "spiral", "bomb", "bombs", "nova", "erase", "roots", "crown", "gust"]
 
 var tree: SceneTree
 var main: Node
@@ -81,6 +81,28 @@ func _dodge(foes: Array) -> bool:
 				_drop_charge()
 				steer(d.normalized() if d.length() > 0.1 else Vector3(1, 0, 0))
 				return true
+	var spikes := tree.get_nodes_in_group("spikes").filter(func(s: Node3D) -> bool: return _flat(at - s.global_position).length() < 1.5 and _notices("k%d" % s.get_instance_id()))
+	if not spikes.is_empty():   # spuntoni: verso il punto vicino piu' lontano da tutti i cerchi
+		_drop_charge()
+		var all := tree.get_nodes_in_group("spikes")
+		var go := Vector3.ZERO
+		var score := -INF
+		for i in range(12):
+			var a := TAU * i / 12.0
+			var to := at + Vector3(sin(a), 0, cos(a)) * 1.7
+			var near := INF
+			for s: Node3D in all:
+				near = minf(near, _flat(to - s.global_position).length())
+			near += minf(0.0, _over_land(to) * 5.0)
+			if near > score:
+				score = near
+				go = to - at
+		steer(go.normalized())
+		return true
+	if p.wind.length() > 3.0 and _over_land(at + p.wind.normalized() * 2.2) < 0.0:   # la raffica porta fuori: contro vento
+		_drop_charge()
+		steer(-p.wind.normalized())
+		return true
 	for e: Dictionary in main._erasable:   # il pavimento che sbiadisce: via, verso le lastre intere
 		if e["t"] <= 0.0:
 			continue
@@ -110,8 +132,17 @@ func _dodge(foes: Array) -> bool:
 	return false
 
 
+## 0 se sotto `pos` c'e' terra, -1 se no (una persona vede dove finisce l'isola).
+func _over_land(pos: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, p.global_position.y + 0.6, pos.z), Vector3(pos.x, p.global_position.y - 1.2, pos.z))
+	q.exclude = [p.get_rid()]
+	return -1.0 if p.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 0.0
+
+
 func _roll(dir: Vector3) -> void:
 	_drop_charge()
+	if p.global_position.z > 135.0 and _over_land(p.global_position + dir.normalized() * 3.6) < 0.0:   # sulle isole non si rotola in mare
+		dir = -dir
 	Input.action_release("attack")
 	steer(dir.normalized())
 	tap("roll")

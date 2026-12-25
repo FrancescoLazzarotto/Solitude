@@ -47,14 +47,21 @@ const SPACES := {
 	"works": {"room": 0.5, "damp": 0.65, "wet": 0.12, "cutoff": 16000.0},
 	"tower": {"room": 0.95, "damp": 0.3, "wet": 0.3, "cutoff": 16000.0},
 	"margin": {"room": 0.25, "damp": 0.8, "wet": 0.04, "cutoff": 20500.0},
+	"isles": {"room": 0.3, "damp": 0.7, "wet": 0.05, "cutoff": 20500.0},
+	"wood": {"room": 0.42, "damp": 0.8, "wet": 0.09, "cutoff": 20500.0},
+	"wind": {"room": 0.6, "damp": 0.6, "wet": 0.08, "cutoff": 20500.0},
+	"salt": {"room": 0.7, "damp": 0.35, "wet": 0.14, "cutoff": 20500.0},
+	"wreck": {"room": 0.82, "damp": 0.45, "wet": 0.2, "cutoff": 12000.0},
+	"beyond": {"room": 0.95, "damp": 0.2, "wet": 0.3, "cutoff": 20500.0},
 	"mine": {"room": 0.88, "damp": 0.35, "wet": 0.26, "cutoff": 14000.0},
 	"serra": {"room": 0.3, "damp": 0.75, "wet": 0.06, "cutoff": 20500.0},
 	"obs": {"room": 0.85, "damp": 0.35, "wet": 0.25, "cutoff": 20500.0},
 }
 ## Tema di ogni zona. Cortile, altopiano e corridoi (zona "") tengono la musica d'ambiente: e' casa.
 const ZONE_THEME := {"hall": "hall", "forge": "forge", "cistern": "cistern", "serra": "serra", "obs": "obs", "mine": "mine", "vault": "vault", "margin": "margin",
+	"isles": "port", "wood": "wood", "wind": "wind", "salt": "salt", "wreck": "wreck", "beyond": "margin",
 	"city": "plaza", "plaza": "plaza", "locks": "locks", "lights": "lights", "bells": "bells", "works": "works", "tower": "tower"}
-const BOSS_THEMES := ["warden", "double", "eraser"]
+const BOSS_THEMES := ["warden", "double", "eraser", "blank"]
 const AMBIENT := "ambient"
 const THEME_SETTLE := 1.2      # secondi da passare in una zona prima che cambi la musica (sulle porte non salta avanti e indietro)
 const FADE_SECONDS := 2.8

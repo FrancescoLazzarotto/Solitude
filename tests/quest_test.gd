@@ -77,7 +77,7 @@ func _initialize() -> void:
 		if not produced.has(f):
 			problems.append("nessuno produce '%s'" % f)
 	check("ogni condizione e' ottenibile da qualcosa", problems.is_empty(), str(problems))
-	check("sette incarichi, quattro oggetti", main._quests.size() == 7 and main._items.size() == 4)
+	check("undici incarichi, dodici oggetti", main._quests.size() == 11 and main._items.size() == 12)
 	var statues := 0
 	for f: Dictionary in main._props["furniture"]:
 		if f["kind"] == "statue" and float(f["pos"][0]) > 0.0 and float(f["pos"][0]) < 14.0 and float(f["pos"][2]) > 50.0 and float(f["pos"][2]) < 62.0:
@@ -128,7 +128,25 @@ func _initialize() -> void:
 	check("quello giusto si'", state("qg") == 2 and p.max_bombs == b0 + 1)
 	hear("cz_conta", "qg_ask", 1)
 	check("e il premio non si ripete", p.max_bombs == b0 + 1)
-	check("tutti e sette completati", main.quests_done() == 7)
+	check("i sette della citta' completati", main.quests_done() == 7)
+
+	print("=== ARCIPELAGO ===")
+	check("conchiglie: chieste", hear("is_nina", "qj_start") and main._items["shell1"]["it"].enabled)
+	for i in range(1, 5):
+		check("prima di averle tutte Nina aspetta", not ("qj_done" in main.flags)) if i == 4 else null
+		main._items["shell%d" % i]["it"].interact()
+	check("Nina ne regala una", hear("is_nina", "qj_done", 2) and "shell_all" in main.flags and state("qj") == 2)
+	hear("is_bastiano", "qk_start")
+	for i: String in ["sail", "oar", "rope"]:
+		main._items[i]["it"].interact()
+	check("la barca ha un nome", hear("is_bastiano", "qk_done", 1) and "boat_pressappoco" in main.flags)
+	var h0: int = p.max_hp
+	hear("is_oreste", "ql_start")
+	main._items["watch"]["it"].interact()
+	check("l'orologio va da un Oreste all'altro e ritorno", not hear("cz_nonni", "ql_copy") and hear("is_oreste", "ql_found") and hear("cz_nonni", "ql_copy") and hear("is_oreste", "ql_done", 0) and p.max_hp == h0 + 1)
+	check("prima dell'anagrafe nessuno chiede niente", not hear("is_silva", "qm_wood"))
+	check("poi chiedere a tre persone, e tornare", hear("is_anagrafe", "qm_start") and hear("is_silva", "qm_wood", 0) and hear("is_fanale", "qm_wind", 1) and hear("is_sala", "qm_salt", 1) and hear("is_anagrafe", "qm_done"))
+	check("tutti e undici completati", main.quests_done() == 11)
 
 	print("=== SALVATAGGIO A META' ===")
 	main.free()

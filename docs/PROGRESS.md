@@ -163,6 +163,15 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
   - [x] **Abisso al posto del nero** (`shaders/abyss.gdshader`), **aria diversa per ogni zona** (`AIR` in main.gd), arredi a schizzo sul Margine (`furniture.gdshader`, z > 74,6). Costo dell'abisso: al massimo 0,12 ms di GPU; nessuno scatto quando il pavimento sparisce.
   - [x] Le mappe esplorate dei salvataggi precedenti restano valide anche col mondo piu' lungo (`map_view.deserialize`: le righe si aggiungono solo in fondo).
   - Totali: 15 tipi di nemico, 7 boss, 7 incarichi, 13 santuari, 29 forzieri, 34 pagine, 85 nemici, 3 finali, 30 suite Godot, 58 test Rust.
+  - [x] **Terzo atto, l'Arcipelago** (z > 135): l'Atlante non e' piu' la fine, apre la pagina bianca verso il Porto. Quattro terre in qualunque ordine (Bosco, Crinale, Saline, Relitti), poi il Bianco e il tavolo del Primo con la scelta finale.
+    - Generato da `tools/make_isles.py` (chiamato da `make_city.py`; coordinate locali z + 16). Enigmi a griglia (`scripts/grid_puzzle.gd`): massi, lanterne, sentieri; `tools/puzzles.py` dimostra che tutti e sette si risolvono e che i massi non si bloccano senza rimedio (stele per ricominciare).
+    - Vento a raffiche, mare (`shaders/sea.gdshader`), prati e sale (`shaders/earth.gdshader`), 4 nemici e 5 boss nuovi, 4 incarichi, 12 pagine, 10 forzieri, 9 santuari, 6 temi musicali (mai ascoltati da una persona).
+    - Salvataggi vecchi: chi aveva gia' finito riparte dalla pagina bianca (il finale vecchio viene dimenticato).
+    - `_mind_the_edge` (chi insegue costeggia i bordi) vale SOLO sulle isole: esteso al resto rendeva la Diga e il Custode troppo duri. La Gomma e il Bianco non escono dalla loro arena (`arena`): prima potevano restare sospesi sul vuoto, irraggiungibili (trovato dal bot, seme 2).
+    - Bot (`playthrough.gd`; `--isles` = solo terzo atto, `--margin` = solo Margine): partita intera finita in 27 minuti e 2 morti (seme 1), contro i 17 di prima; terzo atto da solo in 9 minuti, senza morti, sui semi 1-4. Il bot conosce le soluzioni e salta dialoghi, pagine e incarichi: e' un minimo, non una durata.
+    - Duelli (3 per boss, 9 cuori, 5 fiaschette): tutti e cinque vinti; i piu' duri sono la Regina e il Bianco (fino a 13-14 cuori persi).
+    - GPU a 1280x720: isole 7,7-15,3 ms, zone vecchie 10,5-21,5 ms nella stessa corsa. Avvio della scena 5,3 s.
+  - Totali: 24 tipi di nemico, 12 boss, 11 incarichi, 22 santuari, 39 forzieri, 46 pagine, 111 nemici, 3 finali, 31 suite Godot, 59 test Rust.
   - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 

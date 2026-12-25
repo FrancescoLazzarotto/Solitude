@@ -87,6 +87,7 @@ var max_bombs := 3
 var charge_ready := false          ## il colpo caricato e' al massimo
 var heavy := false                 ## l'attacco in corso e' quello caricato
 var facing := Vector3(1.0, 0.0, 1.0).normalized()
+var wind := Vector3.ZERO           ## spinta del vento (m/s): la decide il Main; rotolando non si sente
 
 var _state_time := 0.0
 var _invuln_time := 0.0
@@ -312,6 +313,8 @@ func _physics_process(delta: float) -> void:
 			_tick_parry(delta)
 
 	_apply_gravity(delta)
+	if wind != Vector3.ZERO and state != State.ROLL:
+		move_and_collide(wind * delta)
 	move_and_slide()
 	_track_safe_position(delta)
 	if global_position.y < FALL_Y:
@@ -797,6 +800,12 @@ func add_max_stamina(amount: float) -> void:
 	max_stamina += amount
 	stamina = max_stamina
 	stats_changed.emit()
+
+
+## Come `fall_recover`, ma in un punto deciso da chi chiama (il bordo di un enigma, non l'ultima crosta calpestata).
+func fall_recover_at(pos: Vector3) -> void:
+	_safe_history.clear()
+	fall_recover(pos)
 
 
 func fall_recover(fallback: Vector3) -> void:

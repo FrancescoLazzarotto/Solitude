@@ -184,7 +184,7 @@ func _initialize() -> void:
 	write_raw('{"version": 2, "checkpoint": "hall", "keys": ["cog", "core", "atlas"], "chests_opened": ["cog", "core"], "notes": ["nessuna", "sanctum"], "max_hp": 4}')
 	var w3: Node = await new_game()
 	check("pagine sconosciute ignorate, quelle note restano", w3.notes_found == ["sanctum"], str(w3.notes_found))
-	check("con 'atlas' salvato il finale non si rilancia", w3.ending_reached and not w3._end_ready)
+	check("con 'atlas' salvato la partita continua (la pagina e' aperta), senza finale", not w3.ending_reached and w3._portals[0]["its"][0].enabled and not w3._end_ready)
 	await close_game(w3)
 	write_raw('{"version": 2, "checkpoint": "shrine", "keys": ["warden"], "chests_opened": [], "notes": "non una lista", "max_hp": 4}')
 	write_raw('{"version": 2, "checkpoint": "shrine", "keys": 7, "chests_opened": {"a": 1}, "notes": 3.5, "max_hp": 4}')

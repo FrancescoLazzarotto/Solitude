@@ -24,7 +24,7 @@ const KINDS := {
 		{"mesh": "pool", "y": 0.05, "emit": 0.0, "color": Color(1.0, 0.45, 0.16), "tilt": 0.0, "shader": "glow"},
 	],
 }
-const MAX_GROUPS := 48
+const MAX_GROUPS := 96
 const REGION := 34.0   # le istanze si dividono in riquadri di 34 m: quelli fuori dall'inquadratura non si disegnano
 
 

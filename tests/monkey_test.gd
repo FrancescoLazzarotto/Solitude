@@ -28,7 +28,7 @@ func world_ok() -> String:
 	var pp: Vector3 = p.global_position
 	if not (is_finite(pp.x) and is_finite(pp.y) and is_finite(pp.z)):
 		return "posizione del robot non finita"
-	if pp.y < -6.0 or absf(pp.x) > 80.0 or pp.z < -80.0 or pp.z > 122.0:
+	if pp.y < -6.0 or absf(pp.x) > 80.0 or pp.z < -80.0 or pp.z > 236.0:
 		return "robot fuori dal mondo: " + str(pp)
 	if p.hp < 0 or p.hp > p.max_hp:
 		return "vita fuori limiti: %d/%d" % [p.hp, p.max_hp]
@@ -64,7 +64,7 @@ func run(seed_value: int) -> void:
 	var force_interact := 0
 	var interest: Array[Vector3] = []
 	for cid: String in main.chest_its.keys():
-		if cid != "city_atlas":
+		if cid != "isle_page":
 			interest.append((main.chest_its[cid] as Node3D).global_position)
 	for n: Dictionary in main._npcs.values():
 		interest.append((n["node"] as Node3D).global_position)

@@ -114,7 +114,8 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 15] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero", "blot", "eraser"];
+pub const ENEMY_KINDS: [&str; 24] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero", "blot", "eraser",
+    "thorn", "gull", "crab", "drowned", "stag", "vane", "queen", "captain", "blank"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
@@ -192,6 +193,18 @@ pub struct Stroke {
     pub radius: f32,
 }
 
+/// Passaggio tra due luoghi lontani (la pagina dell'Atlante): con la chiave si va da `a` a `b_out` e da `b` a `a_out`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Portal {
+    pub id: String,
+    pub requires: String,
+    pub radius: f32,
+    pub a: V3,
+    pub a_out: V3,
+    pub b: V3,
+    pub b_out: V3,
+}
+
 /// Oggetto di un incarico: compare quando l'incarico comincia. Il validatore pretende solo che sia raggiungibile.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Item {
@@ -250,6 +263,11 @@ pub struct Props {
     pub items: Vec<Item>,
     #[serde(default)]
     pub strokes: Vec<Stroke>,
+    /// Enigmi a griglia dell'Arcipelago (massi, lanterne, sentieri): la soluzione la dimostra `tools/puzzles.py`.
+    #[serde(default)]
+    pub grids: Vec<Stroke>,
+    #[serde(default)]
+    pub portals: Vec<Portal>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -266,6 +284,11 @@ pub struct Level {
 impl Props {
     pub fn all_beams(&self) -> impl Iterator<Item = &Beam> {
         self.beam.iter().chain(self.beams.iter())
+    }
+
+    /// Disegni a un tratto ed enigmi a griglia: per il validatore sono la stessa cosa (un punto da raggiungere).
+    pub fn all_strokes(&self) -> impl Iterator<Item = &Stroke> {
+        self.strokes.iter().chain(self.grids.iter())
     }
 }
 
@@ -367,8 +390,9 @@ impl Level {
         }
         unique("oggetti", p.items.iter().map(|x| &x.id))?;
         unique("campane", p.bells.iter().flat_map(|b| b.bells.iter().map(|x| &x.id)))?;
-        unique("disegni", p.strokes.iter().map(|x| &x.id))?;
-        granted.extend(p.strokes.iter().map(|x| x.grants.as_str()));
+        unique("disegni", p.all_strokes().map(|x| &x.id))?;
+        unique("passaggi", p.portals.iter().map(|x| &x.id))?;
+        granted.extend(p.all_strokes().map(|x| x.grants.as_str()));
         granted.extend(p.enemies.iter().filter_map(|e| e.group.as_deref()));
         for k in &p.combos {
             if let Some(n) = k.needs.iter().find(|n| !granted.contains(n.as_str())) {
@@ -384,6 +408,11 @@ impl Level {
         for h in &p.hooks {
             if !granted.contains(h.requires.as_str()) {
                 return Err(format!("anello '{}': la chiave '{}' non viene concessa da nessuno", h.id, h.requires));
+            }
+        }
+        for t in &p.portals {
+            if !granted.contains(t.requires.as_str()) {
+                return Err(format!("passaggio '{}': la chiave '{}' non viene concessa da nessuno", t.id, t.requires));
             }
         }
         for g in &p.gates {
@@ -508,39 +537,50 @@ pub fn build_grid(level: &Level, keys: &BTreeSet<String>) -> Grid {
     let bridges: Vec<&Bridge> = level.props.bridges.iter().filter(|b| keys.contains(&b.requires)).collect();
     let closed_gates: Vec<&Gate> = level.props.gates.iter().filter(|g| !keys.contains(&g.opened_by)).collect();
 
-    for iz in 0..h {
-        for ix in 0..w {
-            let (x, z) = grid.center(ix, iz);
-            let i = grid.idx(ix, iz);
-            let mut slot = f32::NAN;
-            for s in level.solids.iter().filter(|s| s.collide) {
-                if x >= s.min[0] && x <= s.max[0] && z >= s.min[2] && z <= s.max[2] {
-                    raise(&mut slot, s.max[1]);
+    // Ogni scatola riempie solo le celle che copre (con centinaia di solidi e' decine di volte piu' veloce che provarli tutti).
+    let mut fill = |min: V3, max: V3, height: &dyn Fn(f32, f32) -> Option<f32>| {
+        let cell = |v: f32, o: f32, n: usize| (((v - o) / CELL).floor().max(0.0) as usize).min(n.saturating_sub(1));
+        let (ax, bx) = (cell(min[0], x0, w), cell(max[0], x0, w));
+        for iz in cell(min[2], z0, h)..=cell(max[2], z0, h) {
+            for ix in ax..=bx {
+                let (x, z) = grid.center(ix, iz);
+                if x >= min[0] && x <= max[0] && z >= min[2] && z <= max[2] {
+                    if let Some(y) = height(x, z) {
+                        let i = grid.idx(ix, iz);
+                        raise(&mut grid.top[i], y);
+                    }
                 }
             }
-            for wd in &level.wedges {
-                if let Some(y) = wedge_height(wd, x, z) {
-                    raise(&mut slot, y);
-                }
-            }
-            for b in &bridges {
-                if x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] {
-                    raise(&mut slot, b.max[1]);
-                }
-            }
-            for g in &closed_gates {
-                if x >= g.min[0] && x <= g.max[0] && z >= g.min[2] && z <= g.max[2] {
-                    raise(&mut slot, g.max[1]);
-                }
-            }
-            grid.top[i] = slot;
         }
+    };
+    for s in level.solids.iter().filter(|s| s.collide) {
+        fill(s.min, s.max, &|_, _| Some(s.max[1]));
+    }
+    for wd in &level.wedges {
+        let r = wd.width;
+        let lo = [wd.start[0].min(wd.end[0]) - r, 0.0, wd.start[2].min(wd.end[2]) - r];
+        let hi = [wd.start[0].max(wd.end[0]) + r, 0.0, wd.start[2].max(wd.end[2]) + r];
+        fill(lo, hi, &|x, z| wedge_height(wd, x, z));
+    }
+    for b in &bridges {
+        fill(b.min, b.max, &|_, _| Some(b.max[1]));
+    }
+    for g in &closed_gates {
+        fill(g.min, g.max, &|_, _| Some(g.max[1]));
     }
     for k in level.props.hooks.iter().filter(|k| keys.contains(&k.requires)) {
         if let Some((ix, iz)) = grid.cell_of(k.land[0], k.land[2]) {
             let land = grid.idx(ix, iz);
             if grid.walkable(land) {
                 grid.hooks.push((k.pos[0], k.pos[2], k.range, k.pos[1], land));
+            }
+        }
+    }
+    // Un passaggio e' un volo cortissimo: ci si mette sopra e si arriva dall'altra parte.
+    for t in level.props.portals.iter().filter(|t| keys.contains(&t.requires)) {
+        for (from, to) in [(t.a, t.b_out), (t.b, t.a_out)] {
+            if let Some(land) = grid.cell_of(to[0], to[2]).map(|(ix, iz)| grid.idx(ix, iz)).filter(|&i| grid.walkable(i)) {
+                grid.hooks.push((from[0], from[2], t.radius, from[1], land));
             }
         }
     }
@@ -695,7 +735,7 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             items.insert(format!("mirror:{}", m.id));
         }
     }
-    for st in &p.strokes {
+    for st in p.all_strokes() {
         if item_reached(grid, reach, st.pos, st.radius) {
             items.insert(format!("stroke:{}", st.id));
         }
@@ -757,7 +797,7 @@ pub fn analyze(level: &Level) -> Analysis {
                 gained.insert(b.grants.clone());
             }
         }
-        for st in level.props.strokes.iter().filter(|st| items.contains(&format!("stroke:{}", st.id))) {
+        for st in level.props.all_strokes().filter(|st| items.contains(&format!("stroke:{}", st.id))) {
             gained.insert(st.grants.clone());
         }
         for g in level.props.enemies.iter().filter_map(|e| e.group.as_ref()) {
@@ -893,8 +933,9 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas", "city_inkwell", "city_folio", "city_quill"]);
-        assert_eq!(l.props.enemies.len(), 85);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas", "city_inkwell", "city_folio", "city_quill",
+            "isle_port", "isle_wood", "isle_acorn", "isle_wind", "isle_feather", "isle_salt", "isle_pearl", "isle_wreck", "isle_rum", "isle_page"]);
+        assert_eq!(l.props.enemies.len(), 111);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(kinds.iter().filter(|k| **k == "double").count(), 1);
@@ -902,8 +943,8 @@ mod tests {
             kinds[..40],
             ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter", "guardian", "skitter", "brute", "guardian", "skitter"]
         );
-        assert_eq!(l.props.shrines.len(), 13);
-        assert_eq!(l.props.notes.len(), 34);
+        assert_eq!(l.props.shrines.len(), 22);
+        assert_eq!(l.props.notes.len(), 46);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -953,7 +994,7 @@ mod tests {
     fn progression_has_six_stages_up_to_the_core_and_seven_in_the_city() {
         let a = analyze(&slice());
         let set = |ks: &[&str]| ks.iter().map(|k| k.to_string()).collect::<BTreeSet<String>>();
-        assert_eq!(a.stages.len(), 13, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo, poi la citta'");
+        assert_eq!(a.stages.len(), 20, "niente, lanterna, +leva+ingranaggio, +custode/sigillo/ponte, +brace/segni, +nucleo, poi la citta'");
         assert!(a.stages[0].keys.is_empty());
         assert_eq!(a.stages[1].keys, set(&["lantern"]));
         assert_eq!(a.stages[2].keys, set(&["lantern", "lever", "cog"]));   // il sigillo sta nella sala: arriva con il custode
@@ -1383,7 +1424,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double", "mb_water", "mb_light", "mb_bells", "st1", "st2", "st3", "arena3", "margin", "eraser", "quill"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double", "mb_water", "mb_light", "mb_bells", "st1", "st2", "st3", "arena3", "margin", "eraser", "quill", "atlas", "wd1", "wdx", "vt1", "vt2", "sl1", "sl2", "sl_a", "wr1", "wr2", "mb_stag", "mb_vane", "names", "st4", "blank"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
@@ -1427,11 +1468,44 @@ mod tests {
         assert!(can_reach(&l, &["core", "arena2", "st1", "st2", "bombs", "margin", "eraser"], start, quill.pos, quill.radius));
         // Senza il Margine il gioco si finisce lo stesso.
         let mut without = slice();
-        without.props.strokes.clear();
+        without.props.strokes.retain(|s| s.id == "st4");
         without.props.combos.retain(|k| k.grants != "margin");
         without.props.bridges.retain(|b| !b.id.starts_with("city_ink_"));
         assert!(without.check_structure().is_ok());
         assert!(analyze(&without).final_stage().keys.contains("atlas"));
+    }
+
+    /// Terzo atto (tools/make_isles.py): la pagina dell'Atlante porta all'Arcipelago, quattro nomi aprono la via del Bianco.
+    #[test]
+    fn the_archipelago_opens_with_the_atlas_and_four_names_lead_to_the_blank() {
+        let l = slice();
+        let a = analyze(&l);
+        let at = |i: &str| a.first_stage_with(i).unwrap_or_else(|| panic!("{i} mai raggiunto"));
+        let atlas = at("chest:city_atlas");
+        assert_eq!(at("shrine:isle_port"), atlas + 1, "il Porto si apre con l'Atlante");
+        for f in ["stroke:wd1", "stroke:vt1", "stroke:sl1", "shrine:isle_wreck", "stroke:px"] {
+            assert_eq!(at(f), atlas + 1, "{f}: le quattro terre si aprono insieme");
+        }
+        let last = ["wood", "wind", "salt", "wreck"].map(|n| at(&format!("chest:isle_{n}"))).into_iter().max().unwrap();
+        assert!(at("stroke:st4") > last, "la scogliera vuole i quattro nomi");
+        assert!(at("chest:isle_page") > at("stroke:st4"));
+        assert_eq!(at("chest:isle_page"), a.stages.len() - 2, "il tavolo del Primo e' l'ultima cosa del gioco");
+        // Il passaggio: solo con l'Atlante, e nei due versi.
+        let port = l.props.shrines.iter().find(|s| s.id == "isle_port").unwrap();
+        let start = l.props.player_start;
+        let keys = ["core", "tower", "double"];
+        assert!(!can_reach(&l, &keys, start, port.pos, port.radius));
+        assert!(can_reach(&l, &["core", "tower", "double", "atlas"], start, port.pos, port.radius));
+        assert!(can_reach(&l, &["core", "tower", "double", "atlas"], port.spawn, start, 1.0));
+        // Ogni terra si finisce da sola, in qualunque ordine.
+        let chest = |i: &str| l.props.chests.iter().find(|c| c.id == i).unwrap();
+        for (keys, id) in [(vec!["wd1", "wdx"], "isle_wood"), (vec!["vt1", "vt2"], "isle_wind"), (vec!["sl1", "sl2", "sl_a"], "isle_salt"), (vec!["wr1", "wr2"], "isle_wreck")] {
+            assert!(can_reach(&l, &keys, port.spawn, chest(id).pos, 1.6), "{id}");
+            assert!(!can_reach(&l, &keys[..keys.len() - 1], port.spawn, chest(id).pos, 1.6), "{id} senza l'ultima chiave");
+        }
+        let mut broken = slice();
+        broken.props.portals[0].requires = "boh".into();
+        assert!(broken.check_structure().unwrap_err().contains("passaggio"));
     }
 
     /// Fasi della Citta' Copiata (dopo il nucleo): vedi tools/make_city.py.

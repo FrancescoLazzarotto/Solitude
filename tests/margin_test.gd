@@ -70,13 +70,14 @@ func _initialize() -> void:
 		e.set_physics_process(false)
 
 	print("=== I DISEGNI ===")
-	check("ci sono tre disegni", main._strokes.size() == 3)
-	for st: Dictionary in main._strokes:
+	var drawings: Array = main._strokes.filter(func(s: Dictionary) -> bool: return str(s["data"]["id"]) in ["st1", "st2", "st3"])
+	check("ci sono tre disegni", drawings.size() == 3)
+	for st: Dictionary in drawings:
 		var rows: Array = st["data"]["rows"]
 		var way: Array = Stroke.solve(rows)
 		check("%s ha una soluzione" % st["data"]["id"], way.size() == Stroke.parse(rows)["cells"].size())
-	var node: Node3D = main._strokes[0]["node"]
-	var sol: Array = Stroke.solve(main._strokes[0]["data"]["rows"])
+	var node: Node3D = drawings[0]["node"]
+	var sol: Array = Stroke.solve(drawings[0]["data"]["rows"])
 	check("non si comincia da una casella qualsiasi", node.step(sol[1]) == "" and node.path.is_empty())
 	check("si comincia dal segno pieno", node.step(sol[0]) == "ok")
 	check("una casella lontana fa ricominciare", node.step(sol[4]) == "wrong" and node.path.is_empty())
@@ -92,8 +93,8 @@ func _initialize() -> void:
 	var ids := ["st1", "st2", "st3"]
 	var opens := [["city_ink_west", "city_ink_east"], ["city_ink_far"], []]
 	for i in range(3):
-		var n: Node3D = main._strokes[i]["node"]
-		var path: Array = Stroke.solve(main._strokes[i]["data"]["rows"])
+		var n: Node3D = drawings[i]["node"]
+		var path: Array = Stroke.solve(drawings[i]["data"]["rows"])
 		p.teleport_to(n.global_position + n.spot(path[0]) + Vector3(0, 0.05, 0))
 		for b: String in opens[i]:
 			check("%s: prima il ponte non c'e'" % b, not bridge_solid(b))
@@ -127,7 +128,7 @@ func _initialize() -> void:
 
 	print("=== LA GOMMA ===")
 	var boss: CharacterBody3D = main.boss_of("eraser")
-	check("l'arena e' fatta di 30 lastre", main._erasable.size() == 30)
+	check("l'arena e' fatta di 30 lastre", main._erasable.filter(func(e: Dictionary) -> bool: return e["center"].z < 130.0).size() == 30)
 	var here := Vector3(4.5, 0.05, 101.5)
 	p.teleport_to(here)
 	p.max_hp = 9
@@ -176,13 +177,13 @@ func _initialize() -> void:
 	while main.dialogue.is_open():
 		main.dialogue.advance()
 		await phys(1)
-	main.play_scene("choice")
+	main.play_scene("last_choice")
 	check("senza la penna le risposte sono due", main.dialogue._choices.size() == 2)
 	main.dialogue._choices = []
 	main.dialogue.close()
-	main.flags.erase("scene_choice")
+	main.flags.erase("scene_last_choice")
 	main.grant_key("quill", true)
-	main.play_scene("choice")
+	main.play_scene("last_choice")
 	check("con la penna sono tre", main.dialogue._choices.size() == 3, str(main.dialogue._choices))
 	main._on_choice(2)
 	check("la terza si ricorda", main.ending_choice == "share" and "end_share" in main.flags)

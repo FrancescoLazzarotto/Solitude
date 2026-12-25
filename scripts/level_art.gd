@@ -5,6 +5,9 @@ extends RefCounted
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 const PaperShader := preload("res://shaders/paper.gdshader")
 const StoneShader := preload("res://shaders/stone.gdshader")
+const EarthShader := preload("res://shaders/earth.gdshader")
+## Materiali dell'Arcipelago: tipo di superficie per earth.gdshader.
+const EARTH := {"grass": 0, "sand": 0, "moor": 0, "salt": 1, "dock": 2, "wreck": 2, "rock": 3, "pale": 3}
 
 ## Patina per zona (rgb = colore, a = quantita'): muschio nel cortile, umidita' nella cisterna, fuliggine nella fucina...
 const PATINA := {
@@ -65,6 +68,15 @@ static func stone_material(tint: Color, noise: Texture2D) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = StoneShader
 	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("noise_tex", noise)
+	return m
+
+
+static func earth_material(key: String, tint: Color, noise: Texture2D) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = EarthShader
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("kind", EARTH[key])
 	m.set_shader_parameter("noise_tex", noise)
 	return m
 

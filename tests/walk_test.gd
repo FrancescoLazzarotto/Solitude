@@ -10,7 +10,7 @@ const CELL := 0.25
 const X0 := -29.0
 const Z0 := -45.0
 const COLS := 248     # 62 m
-const ROWS := 672     # 168 m
+const ROWS := 1128    # 282 m
 const STEP := 0.2
 const SMALL_STEP := 0.1   # dislivello che il capsule supera comunque scivolando sul bordo
 const CAMERA_YAW := deg_to_rad(45.0)
@@ -25,6 +25,7 @@ var _grid_keys := "-"          # chiavi per cui valgono le tabelle qui sotto (si
 var _points := PackedVector2Array()
 var _h := PackedFloat32Array()
 var _clear := PackedByteArray()
+var thin: Array[Vector2] = []   # paletti: ci si passa accanto piu' da vicino
 
 
 func check(name: String, cond: bool, extra := "") -> void:
@@ -50,14 +51,15 @@ func find_path(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
 	_refresh_grid()
 	var h := _h
 	var ok := _clear.duplicate()
-	for a in avoid:
+	for a in avoid + thin:
+		var keep := 0.62 if a in thin else 0.9
 		if Vector2(to.x, to.z).distance_to(a) <= 0.5:
 			continue
 		var cx := int((a.x - X0) / CELL)
 		var cz := int((a.y - Z0) / CELL)
 		for iz in range(maxi(0, cz - 4), mini(ROWS, cz + 5)):
 			for ix in range(maxi(0, cx - 4), mini(COLS, cx + 5)):
-				if a.distance_to(_points[iz * COLS + ix]) < 0.9:
+				if a.distance_to(_points[iz * COLS + ix]) < keep:
 					ok[iz * COLS + ix] = 0
 	var start := cell_of(from)
 	if start == -1:

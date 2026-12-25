@@ -6,6 +6,9 @@ extends RefCounted
 const SEALS := [["s_water", "le Chiuse (ovest)"], ["s_light", "i Lanternai (est)"], ["s_bells", "le Campane (sud-ovest)"], ["s_works", "i Calchi (sud-est)"]]
 
 
+const NAMES := [["n_wood", "il Bosco (nord-ovest del Porto)"], ["n_wind", "il Crinale del Vento (nord-est)"], ["n_salt", "le Saline (sud-ovest)"], ["n_wreck", "i Relitti (sud-est)"]]
+
+
 ## `keys`: chiavi possedute; `chests`/`notes`: (trovati, totali); `done`: il finale e' gia' stato raggiunto.
 static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool) -> String:
 	if not keys.has("lantern"):
@@ -18,9 +21,23 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 		return "La Fucina si apre a est dell'Archivio. Una brace ancora accesa serve al sigillo della rampa."
 	if not keys.has("core"):
 		return "Il nucleo ti aspetta in cima alla rampa del sacrario."
+	if not done and keys.has("atlas"):
+		if keys.has("blank"):
+			return "Oltre il ponte, sull'ultima isola, c'è un tavolo. È la fine del viaggio."
+		if keys.has("st4"):
+			return "Il Bianco è davanti a te, a sud dell'Ultimo Scoglio."
+		if keys.has("names"):
+			return "I quattro nomi hanno aperto un ponte a sud del Porto: porta all'Ultimo Scoglio."
+		var lands: Array[String] = []
+		for n: Array in NAMES:
+			if not keys.has(n[0]):
+				lands.append(n[1])
+		if lands.size() == NAMES.size():
+			return "La pagina bianca, nella torre, porta all'Arcipelago: il mondo che il Primo aveva copiato. Servono i nomi delle sue quattro terre."
+		return "Mancano i nomi di queste terre: %s." % ", ".join(lands)
 	if not done:
 		if keys.has("double"):
-			return "La porta in fondo alla torre è aperta. Dentro c'è l'Atlante."
+			return "La porta in fondo alla torre è aperta. Dentro c'è l'Atlante, e forse non è l'ultima pagina."
 		if keys.has("tower"):
 			return "I quattro sigilli sono al loro posto: la torre a nord della piazza è aperta." + ("" if keys.has("quill") else "\n(Oltre i Calchi, il Margine: non è obbligatorio.)")
 		var left: Array[String] = []

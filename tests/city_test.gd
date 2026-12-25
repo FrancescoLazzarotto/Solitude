@@ -196,7 +196,7 @@ func _initialize() -> void:
 	print("=== LE SCENE E LA SCELTA ===")
 	check("nei test le scene non partono da sole", main._scene_queue.is_empty() and not main.dialogue.is_open())
 	main.scenes_auto = true
-	for id in ["intro", "core", "arrive", "seal_1", "seal_2", "seal_3", "seal_4", "tower", "double_end", "choice"]:
+	for id in ["intro", "core", "arrive", "seal_1", "seal_2", "seal_3", "seal_4", "tower", "double_end", "page_opens", "arrival", "name_1", "name_2", "name_3", "name_4", "beyond", "blank_end", "last_choice"]:
 		if not main._scenes.has(id):
 			check("scena %s" % id, false)
 	main.queue_scene("arrive", 0.1)
@@ -207,10 +207,13 @@ func _initialize() -> void:
 	main.queue_scene("arrive")
 	check("e non si ripete", main._scene_queue.is_empty())
 	main.chest_its["city_atlas"].interact()
+	check("l'Atlante apre la pagina, non il finale", not main.ending_reached and "page_opens" in main._scene_queue)
+	main._scene_queue.clear()
+	main.chest_its["isle_page"].interact()
 	var t0 := Time.get_ticks_msec()
 	while not main.dialogue.is_open() and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
-	check("aprire l'Atlante porta alla scelta", main.dialogue.is_open() and main.dialogue._choices.size() == 2 and not main.ending_reached)
+	check("aprire il tavolo del Primo porta alla scelta", main.dialogue.is_open() and main.dialogue._choices.size() == 2 and not main.ending_reached)
 	for i in range(12):
 		if not main.dialogue.choosing():
 			main.dialogue.advance()
@@ -221,7 +224,7 @@ func _initialize() -> void:
 	check("la scelta fa partire il finale e si ricorda", main.ending_reached and main.ending_choice == "leave" and "end_leave" in main.flags and not paused)
 	var a: String = main.ending_text(false, "x", "finish")
 	var b: String = main.ending_text(false, "x", "leave")
-	check("due scelte, due finali diversi", a != b and a.contains("scaffale") and b.contains("ricopierà"))
+	check("due scelte, due finali diversi", a != b and a.contains("in posa") and b.contains("mattina"))
 
 	print("=== SALVATAGGIO ===")
 	var save: Dictionary = JSON.parse_string(JSON.stringify(main.get_save_data()))
@@ -257,7 +260,7 @@ func _initialize() -> void:
 		kinds[it["kind"]] = true
 	check("piu' di cento arredi, di almeno venti tipi, tutti noti", items.size() > 100 and kinds.size() >= 20 and kinds.keys().all(func(k: String) -> bool: return k in Furniture.KINDS), "%d arredi, %d tipi" % [items.size(), kinds.size()])
 	var meshes: int = w.get_children().filter(func(n: Node) -> bool: return str(n.name).begins_with("Furniture_")).size()
-	check("ma poche mesh (fusi per riquadro)", meshes < 120, str(meshes))
+	check("ma poche mesh (fusi per riquadro)", meshes < 190, str(meshes))
 	check("i quartieri con il sigillo sono di nuovo illuminati", w._lamps["locks"].emission_energy_multiplier > 1.5 and w._lamps["plaza"].emission_energy_multiplier > 1.5)
 	var walker: Node3D = w._npcs["cz_posta"]["node"]
 	w.player.teleport_to(Vector3(0, 0.05, 4))
