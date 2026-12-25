@@ -3,6 +3,7 @@ extends RefCounted
 ## santuari. La geometria di gioco resta quella dei dati del livello, l'unica che conoscono la fisica e il validatore.
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
+const PaperShader := preload("res://shaders/paper.gdshader")
 const StoneShader := preload("res://shaders/stone.gdshader")
 
 ## Patina per zona (rgb = colore, a = quantita'): muschio nel cortile, umidita' nella cisterna, fuliggine nella fucina...
@@ -65,6 +66,15 @@ static func stone_material(tint: Color, noise: Texture2D) -> ShaderMaterial:
 	m.shader = StoneShader
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("noise_tex", noise)
+	return m
+
+
+static func paper_material(tint: Color, noise: Texture2D, outline := 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PaperShader
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("noise_tex", noise)
+	m.set_shader_parameter("outline", outline)
 	return m
 
 

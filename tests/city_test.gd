@@ -244,6 +244,10 @@ func _initialize() -> void:
 	old_bits[100] = 255
 	m.deserialize(Marshalls.raw_to_base64(old_bits))
 	check("la mappa di un salvataggio di prima della citta' si conserva", m.explored_count() == 8, str(m.explored_count()))
+	m.clear()
+	old_bits.resize((m.cols * 119 + 7) / 8)
+	m.deserialize(Marshalls.raw_to_base64(old_bits))
+	check("e anche quella di prima del Margine", m.explored_count() == 8, str(m.explored_count()))
 
 	print("=== ARREDI E ABITANTI ===")
 	var Furniture: GDScript = load("res://scripts/furniture.gd")

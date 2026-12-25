@@ -110,7 +110,7 @@ func _initialize() -> void:
 	check("la musica parte", audio._music.playing)
 
 	print("=== TEMI MUSICALI ===")
-	check("quindici temi composti in Rust", audio._native.theme_names().size() == 15)
+	check("diciassette temi composti in Rust", audio._native.theme_names().size() == 17)
 	var with_theme := true
 	for z: Dictionary in main._level["zones"]:
 		with_theme = with_theme and audio.ZONE_THEME.has(str(z["id"]))

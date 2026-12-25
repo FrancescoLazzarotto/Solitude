@@ -20,12 +20,12 @@ def region(x, z):
 
 NAMES = {'serra': 'Serra', 'obs': 'Osservatorio', 'forge': 'Fonderia', 'hall': 'Archivio', 'cistern': 'Cisterna',
          'vault': 'Camera dei segni', 'mine': 'Gallerie', 'city': 'Citta\' Copiata (ingresso)', 'plaza': 'Piazza',
-         'locks': 'Chiuse', 'lights': 'Lanternai', 'bells': 'Campane', 'works': 'Calchi', 'tower': 'Torre', 'cortile/altopiano': 'Cortile e altopiano'}
+         'locks': 'Chiuse', 'lights': 'Lanternai', 'bells': 'Campane', 'works': 'Calchi', 'tower': 'Torre', 'margin': 'Margine', 'cortile/altopiano': 'Cortile e altopiano'}
 KEYS = {'lantern': 'lanterna', 'lever': 'leva', 'cog': 'ingranaggio', 'sigil': 'sigillo', 'warden': 'Custode sconfitto',
         'forge': 'ponte della fonderia', 'ember': 'brace', 'glyphs': 'tre segni', 'lens': 'lente', 'core': 'nucleo', 'bombs': 'bombe',
         'hook': 'rampino', 'beam': 'enigma degli specchi', 'tower': 'i quattro sigilli', 'double': 'l\'altro Cartografo sconfitto', 'light': 'raggio dei Lanternai',
         'bells': 'campane in ordine', 'arena1': 'prima arena vinta', 'arena2': 'seconda arena vinta', 's_water': 'sigillo della goccia', 's_light': 'sigillo della fiamma',
-        's_bells': 'sigillo della campana', 's_works': 'sigillo della mano', 'atlas': 'Atlante'}
+        's_bells': 'sigillo della campana', 's_works': 'sigillo della mano', 'atlas': 'Atlante', 'margin': 'due disegni e l\'arena delle macchie', 'eraser': 'la Gomma sconfitta', 'quill': 'penna del Primo'}
 
 out = []
 w = out.append
@@ -49,6 +49,7 @@ route = [
     "**Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.",
     "**Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaio (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.",
     "**Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'Atlante, con la scelta finale.",
+    "**Il Margine** (facoltativo; porta a sud dei Calchi, a (7, 74), dopo la seconda arena): tre disegni a un tratto disegnano i ponti; a est l'arena delle macchie; poi la Gomma (3, 102), che cancella il pavimento. La **penna del Primo** (3, 116.6) aggiunge una terza risposta davanti all'Atlante.",
 ]
 for i, r in enumerate(route, 1):
     w("%d. %s" % (i, r))
@@ -85,7 +86,7 @@ for e in p['enemies']:
     counts.setdefault(z, {}).setdefault(e['kind'], 0)
     counts[z][e['kind']] += 1
 KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti', 'double': 'altro Cartografo', 'shield': 'scudieri', 'bomber': 'fuochisti', 'mender': 'rammendatori',
-      'dam': 'La Diga', 'beacon': 'Il Faro', 'ringer': 'Il Campanaro', 'zero': 'Calco Zero'}
+      'dam': 'La Diga', 'beacon': 'Il Faro', 'ringer': 'Il Campanaro', 'zero': 'Calco Zero', 'blot': 'macchie', 'eraser': 'La Gomma'}
 for z, c in counts.items():
     w("- **%s**: %s" % (z, ", ".join("%d %s" % (n, KN.get(k, k)) for k, n in c.items())))
 w("\nTotali: %d santuari, %d forzieri, %d pagine, %d porte, %d nemici.\n" % (len(p['shrines']), len(p['chests']), len(p['notes']), len(p['gates']), len(p['enemies'])))

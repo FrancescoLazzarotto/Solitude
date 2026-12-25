@@ -25,6 +25,8 @@ const NpcScript := preload("res://scripts/npc.gd")
 const DialogueScript := preload("res://scripts/dialogue.gd")
 const FurnitureScript := preload("res://scripts/furniture.gd")
 const FurnitureShader := preload("res://shaders/furniture.gdshader")
+const StrokePuzzle := preload("res://scripts/stroke_puzzle.gd")
+const AbyssShader := preload("res://shaders/abyss.gdshader")
 const AutoQuality := preload("res://scripts/auto_quality.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
@@ -44,9 +46,9 @@ const WATER_LOW := -2.3
 const WATER_HIGH := -0.36
 ## Riportato un sigillo, il suo quartiere si riaccende (e con la torre aperta, la piazza e l'ingresso).
 const RELIGHT := {"lantern": [""], "warden": ["hall"], "forge": ["forge"], "sigil": ["cistern"], "lens": ["serra", "obs"], "glyphs": ["vault"], "hook": ["mine"],
-	"s_water": ["locks"], "s_light": ["lights"], "s_bells": ["bells"], "s_works": ["works"], "tower": ["plaza", "city", "tower"]}
+	"s_water": ["locks"], "s_light": ["lights"], "s_bells": ["bells"], "s_works": ["works"], "tower": ["plaza", "city", "tower"], "margin": ["margin"]}
 const LAMPS_ON := 2.2
-const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo", "dam": "La Diga", "beacon": "Il Faro", "ringer": "Il Campanaro", "zero": "Calco Zero"}
+const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo", "dam": "La Diga", "beacon": "Il Faro", "ringer": "Il Campanaro", "zero": "Calco Zero", "eraser": "La Gomma"}
 const BOSS_THEME := {"dam": "warden", "beacon": "warden", "ringer": "warden", "zero": "warden"}   ## gli altri hanno il proprio
 const MENU_PATH := "res://scenes/menu.tscn"
 
@@ -143,6 +145,10 @@ var _mirror_its: Array[Node3D] = []
 var _beams: Array[Dictionary] = []     ## {node, grants, its}
 var _bells: Array[Dictionary] = []     ## {grants, progress, bells}
 var _waters: Array[Dictionary] = []    ## {key, mesh}
+var _strokes: Array[Dictionary] = []   ## {node, grants, data}
+var _erasable: Array[Dictionary] = []   ## lastre dell'arena: {body, col, mat, center, t}
+var _abyss: MeshInstance3D
+var _noise: ImageTexture
 var _lamps: Dictionary = {}            ## quartiere -> materiale di finestre e lampioni
 var _dial_gems: Dictionary = {}        ## sigillo -> materiale del cristallo
 var _bosses: Array[CharacterBody3D] = []
@@ -271,12 +277,14 @@ func _build_environment() -> void:
 
 func _build_level() -> void:
 	var noise := LevelArt.noise_texture()
+	_noise = noise
 	var mats := {}
 	for key: String in _level["materials"]:
 		var tint := LevelData.color(_level["materials"][key])
 		match key:
 			"inlay": mats[key] = _mat(tint, 0.12)   # intarsi: una vena di luce nel pavimento
 			"prop": continue
+			"paper": mats[key] = LevelArt.paper_material(tint, noise)
 			"void": mats[key] = _mat(tint)
 			_:
 				mats[key] = LevelArt.stone_material(tint, noise)
@@ -287,8 +295,11 @@ func _build_level() -> void:
 	for sd: Dictionary in _level["solids"]:
 		var lo := LevelData.v3(sd["min"])
 		var hi := LevelData.v3(sd["max"])
-		if bool(sd.get("collide", true)):
+		if bool(sd.get("collide", true)) and not str(sd["id"]).begins_with("city_erasable"):
 			_box_body(lo, hi)
+		if str(sd["id"]).begins_with("city_erasable"):
+			_build_erasable(sd, noise)
+			continue
 		if sd["mat"] == "prop":   # l'ingombro di un arredo: l'aspetto lo disegna furniture.gd
 			continue
 		var cell := Vector2i(floori((lo.x + hi.x) * 0.5 / BATCH_CELL), floori((lo.z + hi.z) * 0.5 / BATCH_CELL))
@@ -327,6 +338,8 @@ func _build_props() -> void:
 	_build_bells()
 	_build_water()
 	_build_dial()
+	_build_strokes()
+	_build_abyss()
 	var paint := ShaderMaterial.new()
 	paint.shader = FurnitureShader
 	_stone_mats.append(paint)   # anche gli arredi si aprono quando coprono il robot
@@ -582,7 +595,7 @@ func _build_gates() -> void:
 ## Colore di ogni chiave: quello del forziere che la contiene; leve, segni e Custode hanno il loro.
 func _key_colors() -> Dictionary:
 	var out := {"lever": Color(1.0, 0.25, 0.2), "forge": Color(1.0, 0.25, 0.2), "glyphs": Color(0.3, 0.9, 1.0), "warden": Color(1.0, 0.65, 0.15), "beam": Color(1.0, 0.45, 0.8),
-		"light": Color(1.0, 0.75, 0.3), "bells": Color(0.8, 0.6, 1.0), "arena1": Color(1.0, 0.4, 0.35), "arena2": Color(1.0, 0.4, 0.35), "tower": Color(0.9, 0.95, 1.0), "double": Color(0.7, 0.6, 1.0)}
+		"light": Color(1.0, 0.75, 0.3), "bells": Color(0.8, 0.6, 1.0), "arena1": Color(1.0, 0.4, 0.35), "arena2": Color(1.0, 0.4, 0.35), "margin": Color(0.4, 0.45, 0.8), "eraser": Color(1.0, 0.7, 0.75), "tower": Color(0.9, 0.95, 1.0), "double": Color(0.7, 0.6, 1.0)}
 	for c: Dictionary in _props["chests"]:
 		if c.get("grants") != null and c.has("glow"):
 			out[str(c["grants"])] = LevelData.color(c["glow"])
@@ -872,7 +885,11 @@ func play_scene(id: String) -> bool:
 	var sc: Dictionary = _scenes[id]
 	flags.append(flag)
 	_choice_handler = _on_choice
-	dialogue.start(str(sc.get("speaker", "")), LevelData.color(sc.get("color", [0.8, 0.85, 0.9])), sc["lines"], float(sc.get("voice", 1.0)), sc.get("choices", []))
+	var choices: Array = (sc.get("choices", []) as Array).duplicate()
+	for ex: Dictionary in sc.get("extra", []):   # risposte che bisogna essersi guadagnati
+		if (ex["keys"] as Array).all(func(k: Variant) -> bool: return keys.has(str(k))):
+			choices.append(ex["text"])
+	dialogue.start(str(sc.get("speaker", "")), LevelData.color(sc.get("color", [0.8, 0.85, 0.9])), sc["lines"], float(sc.get("voice", 1.0)), choices)
 	return true
 
 
@@ -891,7 +908,7 @@ func _update_scenes(delta: float) -> void:
 
 
 func _on_choice(index: int) -> void:
-	ending_choice = "finish" if index == 0 else "leave"
+	ending_choice = ["finish", "leave", "share"][clampi(index, 0, 2)]
 	flags.append("end_" + ending_choice)
 	_autosave()
 	_trigger_ending()
@@ -937,6 +954,83 @@ func _cull_far() -> void:
 		((sh["it"] as Node3D).get_parent() as Node3D).visible = at.distance_to(sh["pos"]) < CULL_RADIUS + 6.0   # con la portata della luce
 	for it: Node3D in chest_its.values():
 		(it.get_parent() as Node3D).visible = at.distance_to(it.global_position) < CULL_RADIUS + 5.0
+
+
+## Disegni a un tratto del Margine: completarne uno disegna un ponte.
+func _build_strokes() -> void:
+	for data: Dictionary in _props.get("strokes", []):
+		var node := Node3D.new()
+		node.set_script(StrokePuzzle)
+		add_child(node)
+		node.setup(data)
+		node.solved.connect(func() -> void:
+			grant_key(str(data["grants"]))
+			hud.toast(str(data["toast"]), 5.0)
+			_autosave())
+		_strokes.append({"node": node, "grants": str(data["grants"]), "data": data})
+
+
+## Una lastra dell'arena della Gomma: corpo e materiale propri, cosi' si puo' cancellare e far tornare.
+func _build_erasable(sd: Dictionary, noise: Texture2D) -> void:
+	var lo := LevelData.v3(sd["min"])
+	var hi := LevelData.v3(sd["max"])
+	var body := _box_body(lo, hi)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_box_faces(st, lo - body.position, hi - body.position, Color.WHITE, true)
+	var mat := LevelArt.paper_material(LevelData.color(_level["materials"]["paper"]), noise, 0.0)
+	_mesh(body, st.commit(), mat, Vector3.ZERO)
+	_erasable.append({"body": body, "col": body.get_child(0), "mat": mat, "center": (lo + hi) * 0.5, "t": 0.0})
+
+
+const ERASE_WARN := 0.9    ## la lastra sbiadisce e trema prima di sparire
+const ERASE_HOLD := 5.0    ## quanto resta il buco
+
+## La Gomma cancella la lastra sotto `at` e altre vicine. Le lastre tornano da sole.
+func erase_floor(at: Vector3, count: int) -> void:
+	var near := _erasable.filter(func(e: Dictionary) -> bool: return e["t"] <= 0.0)
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["center"].distance_squared_to(at) < b["center"].distance_squared_to(at))
+	for i in range(mini(count, near.size())):
+		near[i if i == 0 else mini(near.size() - 1, i + randi() % 3)]["t"] = ERASE_WARN + ERASE_HOLD
+	Audio.play(&"mirror", at, -2.0, 0.5)
+
+
+## Rimette tutte le lastre (il robot e' caduto, o la Gomma e' finita): nessuno resta senza terra sotto i piedi.
+func restore_floor() -> void:
+	for e: Dictionary in _erasable:
+		if e["t"] > 0.0:
+			e["t"] = 0.0
+			(e["col"] as CollisionShape3D).set_deferred("disabled", false)
+			(e["mat"] as ShaderMaterial).set_shader_parameter("fade", 0.0)
+			(e["body"] as Node3D).visible = true
+
+
+func _physics_process(delta: float) -> void:
+	for e: Dictionary in _erasable:
+		if e["t"] <= 0.0:
+			continue
+		e["t"] = maxf(0.0, e["t"] - delta)
+		var gone: float = clampf((ERASE_WARN + ERASE_HOLD - e["t"]) / ERASE_WARN, 0.0, 1.0)
+		var back: float = clampf(1.0 - e["t"] / 0.5, 0.0, 1.0)   # nell'ultimo mezzo secondo si ridisegna
+		var fade := maxf(0.0, gone - back)
+		(e["mat"] as ShaderMaterial).set_shader_parameter("fade", fade)
+		(e["col"] as CollisionShape3D).disabled = fade > 0.9
+		(e["body"] as Node3D).visible = fade < 0.98
+
+
+## L'abisso sotto il mondo: un piano di nebbia che segue il robot, al posto del nero.
+func _build_abyss() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(130, 130)
+	var m := ShaderMaterial.new()
+	m.shader = AbyssShader
+	m.set_shader_parameter("noise_tex", _noise)
+	_abyss = MeshInstance3D.new()
+	_abyss.mesh = plane
+	_abyss.material_override = m
+	_abyss.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_abyss.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_abyss)
 
 
 func _on_beam_solved(key: String) -> void:
@@ -1240,9 +1334,12 @@ func _build_bridges() -> void:
 		var is_float := str(bd.get("style", "")) == "float"
 		if is_float:
 			mat = LevelArt.painted(Color(0.5, 0.38, 0.26))
+		var is_ink := str(bd.get("style", "")) == "ink"
+		if is_ink:
+			mat = LevelArt.painted(Color(0.17, 0.16, 0.22))
 		var mi := _mesh(body, LevelArt.bridge_mesh(bmax - bmin, str(bd.get("span", "z")) == "z"), mat, Vector3.ZERO)
 		mi.visible = false
-		_bridges[str(bd["id"])] = {"col": col, "mesh": mi, "mat": mat, "center": center, "requires": str(bd["requires"]), "float": is_float}
+		_bridges[str(bd["id"])] = {"col": col, "mesh": mi, "mat": mat, "center": center, "requires": str(bd["requires"]), "float": is_float, "ink": is_ink}
 
 
 # ===========================================================================
@@ -1257,6 +1354,8 @@ func _build_player() -> void:
 	player.connect("died", _on_player_died)
 	player.connect("fell", _on_player_fell)
 	player.connect("stats_changed", _sync_hud)
+	for st: Dictionary in _strokes:
+		st["node"].player = player
 	player.connect("tool_requested", _on_tool_requested)
 	for id: String in _npcs:
 		_npcs[id]["node"].target = player
@@ -1313,7 +1412,7 @@ func _build_camera() -> void:
 ## 40 particelle sulla GPU, seguono la camera: costo trascurabile.
 func _build_motes() -> void:
 	motes = GPUParticles3D.new()
-	motes.amount = 40
+	motes.amount = 56
 	motes.lifetime = 8.0
 	motes.preprocess = 8.0
 	motes.local_coords = false
@@ -1343,6 +1442,38 @@ func _build_motes() -> void:
 	add_child(motes)
 
 
+## Che cosa fluttua nell'aria, zona per zona: [colore, dimensione, spinta verticale, vento laterale, velocita'].
+const AIR := {
+	"": [Color(0.7, 0.9, 1.0, 0.35), 1.0, 0.015, 0.0, 0.2],
+	"hall": [Color(0.95, 0.88, 0.7, 0.4), 1.1, -0.02, 0.01, 0.12],         # polvere di carta
+	"forge": [Color(1.0, 0.5, 0.18, 0.95), 0.75, 0.5, 0.05, 0.5],          # faville
+	"cistern": [Color(0.55, 0.9, 1.0, 0.3), 0.9, -0.1, 0.0, 0.1],
+	"serra": [Color(0.85, 1.0, 0.45, 0.7), 0.9, 0.03, 0.08, 0.35],         # polline e lucciole
+	"obs": [Color(0.8, 0.85, 1.0, 0.75), 0.7, 0.0, 0.0, 0.06],             # stelle basse
+	"mine": [Color(1.0, 0.55, 0.9, 0.7), 0.8, 0.02, 0.0, 0.12],
+	"vault": [Color(1.0, 0.85, 0.45, 0.55), 0.9, 0.02, 0.0, 0.12],
+	"locks": [Color(0.7, 0.95, 1.0, 0.35), 1.5, 0.05, 0.12, 0.25],         # spruzzi
+	"lights": [Color(1.0, 0.85, 0.45, 0.75), 0.8, 0.04, 0.0, 0.22],        # falene
+	"bells": [Color(0.85, 0.75, 1.0, 0.4), 1.0, -0.03, 0.05, 0.14],
+	"works": [Color(0.95, 0.9, 0.82, 0.45), 1.3, -0.06, 0.03, 0.2],        # polvere di gesso
+	"tower": [Color(0.75, 0.75, 1.0, 0.6), 0.8, 0.06, 0.0, 0.1],
+	"margin": [Color(0.16, 0.15, 0.22, 0.6), 1.2, 0.05, 0.25, 0.3],        # briciole d'inchiostro nel vento
+}
+var _air := "-"
+
+func _update_motes(id: String) -> void:
+	if motes == null or id == _air:
+		return
+	_air = id
+	var a: Array = AIR.get(id, AIR[""])
+	var pm := motes.process_material as ParticleProcessMaterial
+	(motes.draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color = a[0]
+	pm.scale_min = 0.5 * a[1]
+	pm.scale_max = 1.3 * a[1]
+	pm.gravity = Vector3(a[3], a[2], a[3] * 0.4)
+	pm.initial_velocity_max = a[4]
+
+
 ## Zona (stanza) in cui si trova un punto: "" = il cortile e i corridoi. Le zone sono rettangoli nei dati del livello.
 func zone_at(pos: Vector3) -> String:
 	for z: Dictionary in _level.get("zones", []):
@@ -1363,6 +1494,7 @@ static func zone_title(id: String) -> String:
 		"serra": return "La Serra"
 		"obs": return "L'Osservatorio"
 		"mine": return "Le Gallerie"
+		"margin": return "Il Margine"
 		"city": return "La Città Copiata"
 		"plaza": return "La Piazza"
 		"locks": return "Le Chiuse"
@@ -1397,6 +1529,8 @@ func _update_zone_title(delta: float) -> void:
 		hud.show_zone(zone_title(id))
 		if id == "city":
 			queue_scene("arrive", 2.5)
+		elif id == "margin":
+			queue_scene("margin", 1.5)
 		elif id == "tower":
 			queue_scene("tower", 0.6)
 
@@ -1420,6 +1554,17 @@ func _update_tint(delta: float, instant := false) -> void:
 	_env.ambient_light_color = _tint_now["ambient"]
 	_env.fog_light_color = _tint_now["fog"]
 	_sun.light_color = _tint_now["sun"]
+	if _abyss != null:
+		_abyss.global_position = Vector3(player.global_position.x, -13.0, player.global_position.z)
+		var am := _abyss.material_override as ShaderMaterial
+		var f: Color = _tint_now["fog"]
+		var on_paper := smoothstep(0.2, 0.38, f.get_luminance())   # sul Margine l'abisso e' un foglio, altrove e' notte
+		am.set_shader_parameter("deep", (f * 0.55).lerp(Color(0.3, 0.36, 0.48), on_paper))
+		am.set_shader_parameter("mist", (f * 1.7 + (_tint_now["ambient"] as Color) * 0.09).lerp(Color(0.5, 0.56, 0.66), on_paper))
+		am.set_shader_parameter("glint", _tint_now["ambient"])
+		am.set_shader_parameter("on_paper", on_paper)
+		_env.background_color = (f * 0.55).lerp(Color(0.36, 0.42, 0.53), on_paper)
+	_update_motes(id)
 
 
 func _snap_camera() -> void:
@@ -1630,6 +1775,7 @@ func respawn_at_checkpoint() -> void:
 
 
 func _on_player_fell() -> void:
+	restore_floor()   # nell'arena della Gomma l'ultimo punto sicuro potrebbe essere stato cancellato
 	player.fall_recover(checkpoint_pos)
 	_snap_camera()
 	if not bool(player.call("is_dead")):
@@ -1707,6 +1853,8 @@ func open_chest(id: String) -> void:
 			_trigger_ending()
 	elif id == "core":
 		queue_scene("core", 2.5)
+	elif id == "city_quill":
+		queue_scene("quill", 3.0)
 	elif c.get("grants") != null and str(c["grants"]).begins_with("s_"):
 		var seals := 0
 		for k in keys:
@@ -1756,6 +1904,8 @@ static func ending_text(full: bool, summary: String, choice := "", helped_all :=
 			body = "Hai chiuso l'ultima linea. Fuori, per un attimo, non è rimasto niente.\nPoi qualcuno, su uno scaffale, ha aperto gli occhi e ha chiesto dov'era."
 		"leave":
 			body = "Hai lasciato una stanza vuota, e la città ha ripreso a muoversi per riempirla.\nNessuno ti ricopierà più. Sei l'unico che c'è."
+		"share":
+			body = "Hai posato la penna sul tavolo della piazza. Per un po' nessuno l'ha toccata.\nPoi Mica ha disegnato un forno storto, la bambina un aquilone, Calco Tre un punto di domanda.\nLa mappa non è mai stata così sbagliata. Non è mai stata così grande."
 		_:
 			body = "Il Cartografo può finalmente smettere di cercare."
 	if helped_all:
@@ -1832,6 +1982,11 @@ func grant_key(key: String, instant := false) -> void:
 				b["node"].set_solved()
 			for it: Node3D in b["its"]:
 				it.set("enabled", false)
+	if key == "eraser":
+		restore_floor()
+	for st: Dictionary in _strokes:
+		if st["grants"] == key and not st["node"].is_solved:
+			st["node"].set_solved(st["data"]["rows"])
 	for rec: Dictionary in _bells:
 		if rec["grants"] == key:
 			rec["progress"] = (rec["bells"] as Array).size()
@@ -1871,6 +2026,18 @@ func grant_key(key: String, instant := false) -> void:
 func _reveal_bridge(b: Dictionary, instant: bool) -> void:
 	var col: CollisionShape3D = b["col"]
 	var mat: StandardMaterial3D = b["mat"]
+	if b["ink"]:   # si disegna: dal nulla, asse dopo asse
+		var drawn := b["mesh"] as MeshInstance3D
+		drawn.visible = true
+		if instant:
+			col.disabled = false
+			return
+		drawn.scale = Vector3(0.02, 1.0, 0.02)
+		Audio.play(&"bridge_reveal", player.global_position, -3.0, 1.3)
+		var ink_tw := create_tween()
+		ink_tw.tween_property(drawn, "scale", Vector3.ONE, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		ink_tw.tween_callback(func() -> void: col.set_deferred("disabled", false))
+		return
 	if b["float"]:   # zattere: salgono insieme all'acqua
 		var mesh := b["mesh"] as MeshInstance3D
 		mesh.visible = true
@@ -1929,6 +2096,8 @@ func _known_keys() -> Array[String]:
 		known.append(b["grants"])
 	for rec: Dictionary in _bells:
 		known.append(rec["grants"])
+	for st: Dictionary in _strokes:
+		known.append(st["grants"])
 	for combo: Dictionary in _props.get("combos", []):
 		known.append(str(combo["grants"]))
 	for e: Dictionary in _props["enemies"]:
@@ -2003,7 +2172,7 @@ func apply_save_data(d: Dictionary) -> void:
 		known_flags["it_" + iid] = true
 	for sid: String in _scenes:
 		known_flags["scene_" + sid] = true
-	for f: String in ["end_finish", "end_leave"]:
+	for f: String in ["end_finish", "end_leave", "end_share"]:
 		known_flags[f] = true
 	for f: Variant in _list(d, "flags"):
 		if known_flags.has(str(f)) and str(f) not in flags:
@@ -2031,7 +2200,7 @@ func apply_save_data(d: Dictionary) -> void:
 	deaths = clampi(int(dv), 0, 99999) if ((dv is int or dv is float) and is_finite(float(dv))) else 0
 	var pt: Variant = d.get("play_time", 0.0)
 	play_time = clampf(float(pt), 0.0, 3600000.0) if ((pt is float or pt is int) and is_finite(float(pt))) else 0.0
-	var chose := "end_finish" in flags or "end_leave" in flags
+	var chose := "end_finish" in flags or "end_leave" in flags or "end_share" in flags
 	if keys.has("atlas") and scenes_auto and not chose:
 		queue_scene("choice", 1.5)   # gioco chiuso proprio davanti alla scelta: la si ripropone
 	elif keys.has("atlas"):

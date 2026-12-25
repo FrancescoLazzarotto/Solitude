@@ -202,9 +202,13 @@ func deserialize(data: Variant) -> void:
 	var bytes := Marshalls.base64_to_raw(s)
 	var cells := explored.size()
 	if bytes.size() != (cells + 7) / 8:
-		cells = cols * LEGACY_ROWS
-		if cells > explored.size() or bytes.size() != (cells + 7) / 8:
+		# Salvataggio di quando il mondo era piu' corto (prima della citta', prima del Margine): le righe si aggiungono solo in fondo.
+		var old_rows := rows - 1
+		while old_rows >= LEGACY_ROWS and (cols * old_rows + 7) / 8 != bytes.size():
+			old_rows -= 1
+		if old_rows < LEGACY_ROWS:
 			return
+		cells = cols * old_rows
 		explored.fill(0)
 	for i in range(cells):
 		explored[i] = 1 if (bytes[i >> 3] & (1 << (i & 7))) != 0 else 0

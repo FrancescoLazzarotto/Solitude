@@ -140,6 +140,42 @@
       "choices": [
         "Chiudere l'ultima linea",
         "Lasciare la stanza vuota"
+      ],
+      "extra": [
+        {
+          "keys": [
+            "quill"
+          ],
+          "text": "Passare la penna agli altri"
+        }
+      ]
+    },
+    "margin": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "Oh. Sei venuto fin qui.",
+        "Questo è il Margine. Tutto quello che non ho avuto il coraggio di disegnare, e quello che ho cancellato pensando di fare ordine.",
+        "Cammina piano. Qui i passi lasciano il segno: è l'unico posto dove la mappa la fai tu."
+      ]
+    },
+    "quill": {
+      "speaker": "Voce nel nucleo",
+      "color": [
+        0.5,
+        1.0,
+        0.9
+      ],
+      "voice": 0.7,
+      "lines": [
+        "La mia penna. Pensavo di averla persa. No: l'ho nascosta, e poi mi sono dimenticato di averlo fatto.",
+        "Avevo paura che qualcuno disegnasse al posto mio. Che sciocchezza, vero? Un mondo intero, e una penna sola.",
+        "Portala all'Atlante. Non ti dico cosa farne. Ma adesso le strade sono tre."
       ]
     }
   },
@@ -241,6 +277,18 @@
           "lines": [
             "Ventiquattro pagine! Sai che nessuno di voi era mai arrivato a tante?",
             "Le altre volte ti fermavi quando capivi. Stavolta hai capito e hai continuato. Questo lo segno io, per una volta. (Salute massima +1)"
+          ]
+        },
+        {
+          "id": "b_margin",
+          "once": true,
+          "keys": [
+            "arena2"
+          ],
+          "lines": [
+            "Hai aperto la porta in fondo ai Calchi? Quella dove il mio ago gira a vuoto?",
+            "Lì la mappa finisce. Il Primo ci andava da solo, la sera, e tornava con le mani sporche d'inchiostro e nessuna voglia di parlare.",
+            "Non sei obbligato ad andarci. Ma se all'Atlante vuoi avere una risposta in più, è lì che la troverai."
           ]
         },
         {
@@ -1450,11 +1498,11 @@
       "id": "cz_nove",
       "name": "Calco Nove",
       "pos": [
-        6.4,
+        11.6,
         0,
-        73.0
+        70.6
       ],
-      "yaw": 160,
+      "yaw": 230,
       "color": [
         0.84,
         0.8,
@@ -1552,6 +1600,70 @@
         "name_nove": "Nove",
         "name_primo": "Primo"
       }
+    },
+    {
+      "id": "postilla",
+      "name": "Postilla",
+      "pos": [
+        6.4,
+        0,
+        83.6
+      ],
+      "yaw": 200,
+      "color": [
+        0.95,
+        0.93,
+        0.86
+      ],
+      "voice": 1.6,
+      "style": "note",
+      "dialogs": [
+        {
+          "id": "po_intro",
+          "once": true,
+          "lines": [
+            "Ehi! Attento, qui sotto non c'è niente. Cioè, c'è il foglio. Ma piccolo.",
+            "Io sono Postilla. Mi hanno scritta in fretta, in un angolo, e poi nessuno mi ha più riletta.",
+            "Il Primo disegnava così: un tratto solo, casella per casella, senza mai ripassare. Prova laggiù, dal segno pieno. Se il disegno è giusto, il foglio si allunga."
+          ]
+        },
+        {
+          "id": "po_quill",
+          "keys": [
+            "quill"
+          ],
+          "lines": [
+            "Ce l'hai! La sua penna! Lo sai che non la prestava a nessuno?",
+            "...Forse è per quello che ha fatto tutto da solo. Tu potresti anche non farlo."
+          ]
+        },
+        {
+          "id": "po_margin",
+          "keys": [
+            "margin"
+          ],
+          "lines": [
+            "Il ponte a sud si è disegnato. In fondo c'è la Gomma. È bianca, è grossa, ed è convinta di aiutare.",
+            "Quando il pavimento comincia a sbiadire, spostati. Non è un modo di dire."
+          ]
+        },
+        {
+          "id": "po_st1",
+          "keys": [
+            "st1"
+          ],
+          "lines": [
+            "Hai visto? Il foglio si allunga! A ovest c'è un altro disegno, a est ci sono le macchie.",
+            "Le macchie vanno sotto l'inchiostro e non le tocchi. Però per colpirti devono uscire. Tutti, prima o poi, devono uscire."
+          ]
+        },
+        {
+          "id": "po_default",
+          "lines": [
+            "Ogni casella una volta sola, e solo da una casella vicina. Se sbagli, l'inchiostro si asciuga e ricominci. Nessuno ti guarda. A parte me."
+          ]
+        }
+      ]
     }
   ],
   "quests": [

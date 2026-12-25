@@ -155,7 +155,14 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
     `godot --headless --fixed-fps 60 --path . --script tests/playthrough.gd -- --carto-test --carto-no-audio --seed=1`
   - [x] **I nemici si svegliavano attraverso i muri** (bastava la distanza): nel quartiere dei Lanternai il fuochista della stanza accanto bombardava chi lottava col Faro. Due partite su tre ci morivano 35 e 54 volte; nelle prove in arena non si vedeva. Ora un nemico si accorge del robot solo se lo vede, lo dimentica dopo 4 s, e non lancia da dietro un muro (`_aware`, test in `enemy_levels_test`). Lezione: gli scontri vanno provati anche **sul posto**, non solo in un'arena.
   - [x] Le 29 suite sono verdi dopo queste modifiche (eseguite a blocchi per la poca memoria del PC) e l'eseguibile e' aggiornato.
-  - Totali: 13 tipi di nemico, 6 boss, 7 incarichi, 29 suite Godot, 57 test Rust.
+  - [x] **Il Margine** (terra facoltativa a sud della citta', dalla porta dei Calchi a (7, 74) dopo la seconda arena; anch'essa generata da `tools/make_city.py`): isole di carta su un mare di mappa.
+    - **Disegni a un tratto** (`strokes`, `scripts/stroke_puzzle.gd`): si cammina su ogni casella una volta; completarne uno disegna un ponte d'inchiostro (`style: ink`). Il generatore si rifiuta di scrivere un disegno senza soluzione (uno, fatto a mano, lo era).
+    - **Macchie** (`blot`: intoccabili finche' strisciano, escono per colpire) e **la Gomma** (`eraser`, 15 PV: cancella il pavimento a lastre, 0,9 s di preavviso, 5 s di buco; cadendo tutte le lastre tornano).
+    - **Penna del Primo** e **terza risposta** davanti all'Atlante (`extra` nelle scene, `end_share`), con la mappa finale a piu' mani. Personaggio Postilla, 4 pagine, 3 forzieri, 2 santuari, 2 temi musicali (mai ascoltati da una persona).
+    - Il validatore Rust dimostra che e' facoltativo e che si apre un disegno alla volta. Bot: Gomma battuta in 37 s perdendo 5 cuori su 8; partita intera col Margine in 17 minuti e 3 morti (un solo seme).
+  - [x] **Abisso al posto del nero** (`shaders/abyss.gdshader`), **aria diversa per ogni zona** (`AIR` in main.gd), arredi a schizzo sul Margine (`furniture.gdshader`, z > 74,6). Costo dell'abisso: al massimo 0,12 ms di GPU; nessuno scatto quando il pavimento sparisce.
+  - [x] Le mappe esplorate dei salvataggi precedenti restano valide anche col mondo piu' lungo (`map_view.deserialize`: le righe si aggiungono solo in fondo).
+  - Totali: 15 tipi di nemico, 7 boss, 7 incarichi, 13 santuari, 29 forzieri, 34 pagine, 85 nemici, 3 finali, 30 suite Godot, 58 test Rust.
   - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 

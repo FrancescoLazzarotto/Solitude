@@ -12,7 +12,7 @@ use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const THEMES: &[&str] = &["plaza", "locks", "lights", "bells", "works", "tower", "warden", "double",
-    "hall", "forge", "cistern", "serra", "obs", "mine", "vault"];
+    "hall", "forge", "cistern", "serra", "obs", "mine", "vault", "margin", "eraser"];
 
 /// (battito, durata in battiti, nota MIDI): quattro battute in Re dorico. Accordi sotto: Dm, C, F, Dm.
 pub const MOTIF: &[(f32, f32, f32)] = &[
@@ -139,6 +139,8 @@ pub fn song(name: &str, seed: u64) -> Option<Song> {
         "obs" => obs(&mut rng),
         "mine" => mine(&mut rng),
         "vault" => vault(&mut rng),
+        "margin" => margin(&mut rng),
+        "eraser" => eraser(&mut rng),
         _ => return None,
     })
 }
@@ -456,6 +458,56 @@ fn vault(rng: &mut Rng) -> Song {
         }
     }
     s.line(Inst::Flute, MOTIF, 0.0, 1.0, 0.0, 0.26, -0.1);
+    s
+}
+
+/// Il Margine: quasi niente. Una corda alla volta, il motivo a frammenti con le note che mancano.
+fn margin(rng: &mut Rng) -> Song {
+    let mut s = Song::new(88.0, 64.0, 0.8);
+    let chords = [DM, C, F, DM, F, C, GM, DM];
+    for bar in 0..16 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 8];
+        s.chord(Inst::Pad, &ch, at, 4.0, 12.0, 0.2);
+        s.add(Inst::Bass, at, 2.6, ch[0] - 12.0, 0.26, 0.0);
+        for i in 0..6 {
+            if rng.chance(0.62) {
+                s.add(Inst::Pluck, at + i as f32 * 0.5, 1.2, ch[rng.below(3) as usize] + 24.0, rng.range(0.2, 0.34), rng.range(-0.7, 0.7));
+            }
+        }
+        if bar % 2 == 0 {
+            s.add(Inst::Tick, at + 3.0, 0.1, 81.0, 0.14, 0.5);   // il pennino che batte sul bordo del calamaio
+        }
+    }
+    for (i, &(b, d, m)) in MOTIF.iter().enumerate() {
+        if i % 4 != 2 {
+            s.add(Inst::Box, b, d, m + 12.0, 0.32, -0.2);
+        }
+        s.add(Inst::Flute, 32.0 + b, d, m, 0.32, 0.15);
+    }
+    s
+}
+
+/// La Gomma: un tempo che perde pezzi. Ogni quattro battute una battuta viene cancellata a meta'.
+fn eraser(_rng: &mut Rng) -> Song {
+    let mut s = Song::new(138.0, 104.0, 0.3);
+    drums(&mut s, 26, 6);
+    let chords = [DM, EB, DM, C, DM, EB, F, AM];
+    for bar in 0..26 {
+        let at = bar as f32 * 4.0;
+        let ch = chords[bar % 8];
+        for i in 0..8 {
+            s.add(Inst::Bass, at + i as f32 * 0.5, 0.4, ch[0] - 12.0 + if i % 3 == 2 { 12.0 } else { 0.0 }, 0.4, 0.0);
+        }
+        for b in [0.0, 0.75, 2.5] {
+            s.chord(Inst::Organ, &ch, at + b, 0.35, 0.0, 0.24);
+        }
+    }
+    s.line(Inst::Lead, MOTIF, 32.0, 1.0, 0.0, 0.42, 0.1);
+    s.line(Inst::Lead, MOTIF, 64.0, 1.0, 12.0, 0.34, -0.1);
+    s.line(Inst::Bell, &[(0.0, 4.0, 50.0), (4.0, 4.0, 51.0), (8.0, 4.0, 50.0)], 84.0, 1.0, 0.0, 0.45, 0.0);
+    // La cancellatura: tolta la seconda meta' di una battuta ogni quattro (resta la coda del riverbero e il basso).
+    s.notes.retain(|n| n.inst == Inst::Bass || !((n.at / 4.0) as usize % 4 == 3 && n.at % 4.0 >= 2.0));
     s
 }
 
@@ -840,7 +892,7 @@ mod tests {
                     continue;
                 }
                 let pc = (n.midi as i32 - 62).rem_euclid(12);
-                let allowed = DORIAN.contains(&pc) || pc == 8 || (matches!(*name, "works" | "mine") && pc == 1);
+                let allowed = DORIAN.contains(&pc) || pc == 8 || (matches!(*name, "works" | "mine" | "eraser") && pc == 1);
                 assert!(allowed, "{name}: nota {} fuori scala ({:?})", n.midi, n.inst);
                 assert!((21.0..=103.0).contains(&n.midi), "{name}: nota {} fuori registro", n.midi);
             }

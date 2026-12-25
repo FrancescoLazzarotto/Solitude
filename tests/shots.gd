@@ -66,6 +66,12 @@ func _initialize() -> void:
 		["47_calchi_d4", Vector3(21.0, 0.05, 68.0), []],
 		["48_torre", Vector3(7.0, 0.05, 35.0), ["s_bells", "s_works"]],
 		["49_atlante", Vector3(8.0, 0.05, 28.3), ["double"]],
+		["50_margine", Vector3(7.0, 0.05, 80.0), []],
+		["51_margine_ovest", Vector3(-8.0, 0.05, 84.0), ["st1"]],
+		["52_margine_disegno", Vector3(-22.0, 0.05, 86.0), ["st2"]],
+		["53_margine_macchie", Vector3(21.0, 0.05, 82.0), []],
+		["54_gomma", Vector3(3.0, 0.05, 105.0), ["st3", "arena3"]],
+		["55_penna", Vector3(3.0, 0.05, 114.5), ["eraser"]],
 		["25_osservatorio_pedana", Vector3(-18.0, 0.05, -19.5), ["sigil", "lens"]],
 	]
 	for s: Array in spots:

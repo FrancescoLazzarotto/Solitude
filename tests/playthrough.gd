@@ -274,6 +274,58 @@ func mirrors(which: int) -> bool:
 	return b["node"].is_solved
 
 
+## Disegna camminando: una casella dopo l'altra. Se lo disturbano (o cade) l'inchiostro si asciuga e si ricomincia.
+func draw(i: int) -> bool:
+	var st: Dictionary = main._strokes[i]
+	var node: Node3D = st["node"]
+	var way: Array = node.solve(st["data"]["rows"])
+	for attempt in range(12):
+		if node.is_solved:
+			return true
+		if not await go("disegno %d" % (i + 1), node.global_position + node.spot(way[0]), 0.4):
+			return false
+		for c: Vector2i in way:
+			var to: Vector3 = node.global_position + node.spot(c)
+			for n in range(150):
+				var d := to - p.global_position
+				d.y = 0.0
+				if d.length() < 0.25 or node.is_solved:
+					break
+				steer(d)
+				await tick()
+			steer(Vector3.ZERO)
+			if not engaged(6.5).is_empty():
+				break
+		await tick()
+		if not engaged(6.5).is_empty():
+			await brawl()
+	stuck = "il disegno %d non viene" % (i + 1)
+	return node.is_solved
+
+
+## Il Margine, per intero: tre disegni, l'arena delle macchie, la Gomma, la penna.
+func margin() -> bool:
+	if not await rest("city_margin") or not await draw(0):
+		return false
+	for i in range(130):
+		await tick()
+	if not await hunt("arena delle macchie", main.enemies.filter(func(e: Node) -> bool: return e.group == "arena3")):
+		return false
+	if not await use("cuore di carta", main.chest_its["city_folio"]) or not await rest("city_margin2") or not await draw(1):
+		return false
+	for i in range(130):
+		await tick()
+	if not await draw(2) or not await use("calamaio", main.chest_its["city_inkwell"]) or not await rest("city_margin2"):
+		return false
+	for i in range(130):
+		await tick()
+	if not await hunt("La Gomma", [main.boss_of("eraser")]):
+		return false
+	for i in range(130):
+		await tick()
+	return await use("la penna", main.chest_its["city_quill"]) and await rest("city_margin2")
+
+
 func play() -> bool:
 	var c: Dictionary = main.chest_its
 	var lv: Dictionary = main._levers
@@ -332,6 +384,8 @@ func play() -> bool:
 	for i in range(130):
 		await tick()
 	if not await use("sigillo della mano", c["city_seal_works"]) or not await rest("city_works"):
+		return false
+	if not await margin() or not await rest("city_works"):
 		return false
 	# Per il modello, con le bombe, quel muro e' gia' un passaggio: qui bisogna abbatterlo davvero.
 	if not await bomb_wall("city_crack", Vector3(1.7, 0, 71.7), Vector3(-1, 0, 0)) or not await rest("city_plaza"):

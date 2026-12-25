@@ -114,7 +114,7 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 13] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero"];
+pub const ENEMY_KINDS: [&str; 15] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero", "blot", "eraser"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
@@ -182,6 +182,16 @@ pub struct Beam {
     pub mirrors: Vec<Mirror>,
 }
 
+/// Disegno a un solo tratto: si cammina su ogni casella una volta. Qui conta solo raggiungere la partenza
+/// (che una soluzione esista lo controllano `tools/make_city.py` e `tests/margin_test.gd`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Stroke {
+    pub id: String,
+    pub grants: String,
+    pub pos: V3,
+    pub radius: f32,
+}
+
 /// Oggetto di un incarico: compare quando l'incarico comincia. Il validatore pretende solo che sia raggiungibile.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Item {
@@ -238,6 +248,8 @@ pub struct Props {
     pub combos: Vec<Combo>,
     #[serde(default)]
     pub items: Vec<Item>,
+    #[serde(default)]
+    pub strokes: Vec<Stroke>,
     pub enemies: Vec<EnemySpawn>,
 }
 
@@ -355,6 +367,8 @@ impl Level {
         }
         unique("oggetti", p.items.iter().map(|x| &x.id))?;
         unique("campane", p.bells.iter().flat_map(|b| b.bells.iter().map(|x| &x.id)))?;
+        unique("disegni", p.strokes.iter().map(|x| &x.id))?;
+        granted.extend(p.strokes.iter().map(|x| x.grants.as_str()));
         granted.extend(p.enemies.iter().filter_map(|e| e.group.as_deref()));
         for k in &p.combos {
             if let Some(n) = k.needs.iter().find(|n| !granted.contains(n.as_str())) {
@@ -681,6 +695,11 @@ fn items_in(level: &Level, grid: &Grid, reach: &[bool]) -> BTreeSet<String> {
             items.insert(format!("mirror:{}", m.id));
         }
     }
+    for st in &p.strokes {
+        if item_reached(grid, reach, st.pos, st.radius) {
+            items.insert(format!("stroke:{}", st.id));
+        }
+    }
     for it in &p.items {
         if item_reached(grid, reach, it.pos, it.radius) {
             items.insert(format!("item:{}", it.id));
@@ -737,6 +756,9 @@ pub fn analyze(level: &Level) -> Analysis {
             if b.bells.iter().all(|x| items.contains(&format!("bell:{}", x.id))) {
                 gained.insert(b.grants.clone());
             }
+        }
+        for st in level.props.strokes.iter().filter(|st| items.contains(&format!("stroke:{}", st.id))) {
+            gained.insert(st.grants.clone());
         }
         for g in level.props.enemies.iter().filter_map(|e| e.group.as_ref()) {
             if level.props.enemies.iter().enumerate().all(|(n, e)| e.group.as_ref() != Some(g) || items.contains(&format!("enemy:{n}"))) {
@@ -871,8 +893,8 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() == 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas"]);
-        assert_eq!(l.props.enemies.len(), 75);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas", "city_inkwell", "city_folio", "city_quill"]);
+        assert_eq!(l.props.enemies.len(), 85);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(kinds.iter().filter(|k| **k == "double").count(), 1);
@@ -880,8 +902,8 @@ mod tests {
             kinds[..40],
             ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter", "guardian", "skitter", "brute", "guardian", "skitter"]
         );
-        assert_eq!(l.props.shrines.len(), 11);
-        assert_eq!(l.props.notes.len(), 30);
+        assert_eq!(l.props.shrines.len(), 13);
+        assert_eq!(l.props.notes.len(), 34);
         assert_eq!(l.props.enemies[9].grants.as_deref(), Some("warden"), "il boss concede la chiave");
     }
 
@@ -1361,7 +1383,7 @@ mod tests {
     #[test]
     fn props_sit_on_walkable_surfaces() {
         let l = slice();
-        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double", "mb_water", "mb_light", "mb_bells"].iter().map(|k| k.to_string()).collect();
+        let all: BTreeSet<String> = ["lantern", "lever", "cog", "sigil", "warden", "forge", "ember", "glyphs", "lens", "core", "bombs", "hook", "beam", "w1", "w2", "w3", "light", "bells", "arena1", "arena2", "tower", "double", "mb_water", "mb_light", "mb_bells", "st1", "st2", "st3", "arena3", "margin", "eraser", "quill"].iter().map(|k| k.to_string()).collect();
         let g = build_grid(&l, &all);
         let on_floor = |name: &str, p: V3| {
             let t = g.top_at(p[0], p[2]).unwrap_or_else(|| panic!("{name}: nessuna superficie sotto"));
@@ -1389,6 +1411,27 @@ mod tests {
         for (n, e) in l.props.enemies.iter().enumerate() {
             on_floor(&format!("enemy {n}"), e.pos);
         }
+    }
+
+    #[test]
+    fn the_margin_is_optional_and_opens_one_drawing_at_a_time() {
+        let l = slice();
+        let a = analyze(&l);
+        let at = |i: &str| a.first_stage_with(i);
+        assert_eq!((at("stroke:st1"), at("stroke:st2"), at("stroke:st3")), (Some(6), Some(7), Some(8)));
+        assert_eq!(at("chest:city_quill"), Some(10), "la penna e' oltre la Gomma");
+        let start = l.props.player_start;
+        let quill = l.props.chests.iter().find(|c| c.id == "city_quill").unwrap();
+        let base = ["core", "arena2", "st1", "st2", "bombs"];
+        assert!(!can_reach(&l, &base, start, quill.pos, quill.radius));
+        assert!(can_reach(&l, &["core", "arena2", "st1", "st2", "bombs", "margin", "eraser"], start, quill.pos, quill.radius));
+        // Senza il Margine il gioco si finisce lo stesso.
+        let mut without = slice();
+        without.props.strokes.clear();
+        without.props.combos.retain(|k| k.grants != "margin");
+        without.props.bridges.retain(|b| !b.id.starts_with("city_ink_"));
+        assert!(without.check_structure().is_ok());
+        assert!(analyze(&without).final_stage().keys.contains("atlas"));
     }
 
     /// Fasi della Citta' Copiata (dopo il nucleo): vedi tools/make_city.py.
@@ -1425,4 +1468,5 @@ mod tests {
         broken.props.levers.iter_mut().find(|v| v.id == "city_w2").unwrap().pos = [0.0, 0.0, 200.0];
         assert!(!analyze(&broken).final_stage().keys.contains("atlas"), "una leva irraggiungibile blocca il finale, e si vede");
     }
+
 }

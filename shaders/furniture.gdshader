@@ -26,6 +26,12 @@ void fragment() {
 		}
 	}
 	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * mix(0.72, 1.0, smoothstep(0.0, 0.5, wpos.y));   // un po' di buio dove tocca terra
+	if (wpos.z > 74.6) {   // sul Margine le cose sono schizzi: carta e tratteggio, piu' fitto dove il colore era scuro
+		float lum = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
+		float stripe = abs(fract((wpos.x + wpos.z * 0.6 + wpos.y * 1.4) * 5.0) - 0.5) * 2.0;
+		float hatch = smoothstep(lum * 1.5 - 0.12, lum * 1.5 + 0.12, stripe);
+		ALBEDO = mix(vec3(0.8, 0.77, 0.7), vec3(0.11, 0.11, 0.17), hatch * 0.8);
+	}
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.25;
 	RIM = 0.25;

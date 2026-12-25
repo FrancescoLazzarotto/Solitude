@@ -4,7 +4,7 @@ extends Node3D
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 const LevelArt := preload("res://scripts/level_art.gd")
-const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92, "level": 0.86, "drop": 0.62, "lamp": 1.18, "bell": 0.95, "cast": 0.86, "citizen": 0.92, "ghost": 0.95}
+const HEAD_Y := {"compass": 0.86, "scribe": 0.95, "miner": 0.92, "level": 0.86, "drop": 0.62, "lamp": 1.18, "bell": 0.95, "cast": 0.86, "citizen": 0.92, "note": 0.7, "ghost": 0.95}
 
 var data: Dictionary
 var target: Node3D
@@ -141,6 +141,16 @@ func _ready() -> void:
 			h.frustum(0.27, 0.12, 0.2, 10, Vector3(0, -0.04, 0))
 			h.frustum(0.02, 0.02, 0.2, 4, Vector3(0, 0.15, 0), Color(0.7, 0.7, 0.7))
 			e.box(Vector3(0.34, 0.08, 0.1), 0.03, Vector3(0, -0.03, -0.22))
+		"note":   # un foglietto piegato che cammina
+			for sx: float in [-0.11, 0.11]:
+				b.box(Vector3(0.05, 0.34, 0.05), 0.01, Vector3(sx, 0.17, 0), dark)
+				b.box(Vector3(0.1, 0.05, 0.18), 0.02, Vector3(sx, 0.03, -0.05), dark)
+			h.box(Vector3(0.62, 0.74, 0.03), 0.0, Vector3(0, -0.02, 0))
+			h.box(Vector3(0.22, 0.03, 0.22), 0.0, Vector3(0.2, 0.34, -0.09), Color(0.85, 0.82, 0.74), Basis(Vector3.RIGHT, 0.7))
+			for i in range(3):
+				h.box(Vector3(0.4 - 0.08 * i, 0.025, 0.012), 0.0, Vector3(-0.03 - 0.03 * i, -0.12 - 0.09 * i, -0.02), Color(0.3, 0.32, 0.45))
+			for sx: float in [-0.12, 0.12]:
+				e.box(Vector3(0.07, 0.1, 0.03), 0.015, Vector3(sx, 0.12, -0.03))
 		"citizen":   # un abitante: mantella, maschera chiara, cappello diverso per ognuno
 			b.frustum(0.3, 0.17, 0.66, 8, Vector3(0, 0.12, 0))
 			b.frustum(0.33, 0.29, 0.08, 8, Vector3(0, 0.1, 0), dark)

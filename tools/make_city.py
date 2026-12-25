@@ -25,6 +25,7 @@ for k in ('solids', 'wedges', 'decor', 'zones'):
 for k in ('shrines', 'chests', 'gates', 'levers', 'notes', 'hooks', 'bridges', 'enemies'):
     P[k] = [x for x in P[k] if not ours(x)]
 P['items'] = []
+P['strokes'] = []
 P['water'], P['beams'], P['bells'], P['combos'] = [], [], [], []
 
 n_solid = [0]
@@ -128,7 +129,8 @@ solid([-28.5, -5, 25.5], [-9.75, 5, 26])
 solid([-7, -5, 25.5], [28.5, 5, 26])
 solid([-28.5, -5, 26], [-28, 5, 74.5])
 solid([28, -5, 26], [28.5, 0.9, 74.5])
-solid([-28, -5, 74], [28, 0.9, 74.5])
+solid([-28, -5, 74], [5.5, 0.9, 74.5])
+solid([8.5, -5, 74], [28, 0.9, 74.5])
 
 # --- Muri interni --------------------------------------------------------------------------------------------
 wall('z', -14, 26, 38)
@@ -312,6 +314,84 @@ item('yeast', 20.6, -2.7, 'qb_start', "il lievito madre", "Un vaso coperto da un
 item('kite', -26.6, -23.6, 'qd_start', "l'aquilone", "Un aquilone di carta da mappe. Sul retro, a matita: «per quando torna il vento».", [1.0, 0.5, 0.5])
 item('amethyst', 28.6, -22.4, 'qe_start', "un'ametista grezza", "Un cristallo che trattiene la luce un attimo più del dovuto.\nSembra che ci stia pensando.", [0.85, 0.5, 1.0])
 item('medal', -27.3, 0.0, 'qf_start', "la medaglia di Ulisse", "Una medaglia da guardiano, lucidata da poco.\nDietro c'è inciso: «se mi dimentico, ricordamelo tu».", [1.0, 0.8, 0.4], y=0.4)
+
+# --- Il Margine: isole di carta a sud della citta'. I ponti si disegnano da soli quando si completa un disegno ----------------
+d['materials']['paper'] = [0.8, 0.77, 0.7]
+
+
+def paper(x0, z0, x1, z1, name='paper'):
+    solid([x0, -1.5, z0], [x1, 0, z1], 'paper', name)
+
+
+def one_stroke(rows):
+    """Quante soluzioni ha un disegno a un tratto (partenza 'S', caselle '#'); si ferma a 200."""
+    cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in 'S#'}
+    start = next((x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch == 'S')
+    found = [0]
+
+    def walk(at, left):
+        if not left:
+            found[0] += 1
+            return
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (at[0] + dx, at[1] + dy)
+            if q in left and found[0] < 200:
+                walk(q, left - {q})
+    walk(start, frozenset(cells - {start}))
+    return found[0]
+
+
+def stroke(i, x, z, rows, toast):
+    n = one_stroke(rows)
+    assert n > 0, 'disegno impossibile: ' + i
+    sx, sy = next((a, b) for b, r in enumerate(rows) for a, ch in enumerate(r) if ch == 'S')
+    P['strokes'].append({'id': i, 'grants': i, 'origin': [x, z], 'pitch': 1.5, 'rows': rows, 'pos': [x + sx * 1.5, 0, z + sy * 1.5], 'radius': 0.6, 'toast': toast})
+
+
+def ink_bridge(i, x0, z0, x1, z1, key, span):
+    P['bridges'].append({'id': 'city_ink_' + i, 'min': [x0, -0.3, z0], 'max': [x1, 0, z1], 'requires': key, 'span': span, 'style': 'ink'})
+
+
+zone('margin', -28.5, 74.5, 28.5, 121, [0.56, 0.62, 0.76], [0.9, 0.88, 0.86], [0.36, 0.41, 0.5])
+gate('city_margin', [5.5, 0, 74], [8.5, 2.0, 74.5], 'arena2', [7, 0, 72.8], "Oltre questa porta non c'è niente. Letteralmente: qualcuno ha scritto «niente», a matita.\nLa tiene chiusa la stessa mano di gesso.")
+paper(5.5, 74, 8.5, 76, 'sill')
+paper(1, 76, 13, 85)
+paper(-14, 78, -3, 90)
+paper(-28, 78, -18, 92)
+paper(17, 76, 27, 88)
+for ix in range(6):   # l'arena della Gomma: lastre di 3 m che si possono cancellare
+    for iz in range(5):
+        paper(-6 + ix * 3, 94 + iz * 3, -3 + ix * 3, 97 + iz * 3, 'erasable')
+paper(-2, 112, 8, 119)
+ink_bridge('west', -3, 80.5, 1, 83, 'st1', 'x')
+ink_bridge('east', 13, 77, 17, 79.5, 'st1', 'x')
+ink_bridge('far', -18, 80, -14, 82.5, 'st2', 'x')
+ink_bridge('south', -6, 90, -3.5, 94, 'margin', 'z')
+ink_bridge('end', 1.5, 109, 4.5, 112, 'eraser', 'z')
+stroke('st1', 8.75, 80.5, ['S##', '###', '###'], "Il tratto si chiude, e l'inchiostro non si ferma: corre oltre il bordo del foglio.\nDue ponti si disegnano da soli.")
+stroke('st2', -12.6, 84.6, ['S##.', '####', '.###', '####'], "Un altro tratto, un altro ponte. Verso ovest la carta continua.")
+stroke('st3', -26.5, 84.4, ['#####', '#####', 'S###.', '####.', '..###'], "Il disegno più grande. Per un attimo ti sembra di riconoscere una stanza.")
+P['combos'].append({'grants': 'margin', 'needs': ['st2', 'st3', 'arena3']})
+shrine('city_margin', 2.6, 78.0, 4.2, 78.8)
+shrine('city_margin2', -4.8, 87.4, -6.2, 86.4)
+for x, z, k in ((20.0, 80.0, 'blot'), (24.5, 79.5, 'blot'), (22.0, 85.5, 'blot'), (24.5, 83.5, 'shield'), (19.0, 86.0, 'mender')):
+    enemy(x, z, k, group='arena3')
+enemy(-9.0, 81.0, 'blot')
+enemy(-12.4, 80.6, 'blot')
+enemy(-20.4, 81.0, 'blot')
+enemy(-24.5, 81.6, 'bomber')
+enemy(3.0, 102.0, 'eraser', grants='eraser', toast="La Gomma si consuma fino a sparire.\nDi tutto quello che ha cancellato, adesso resta il segno.")
+chest('city_inkwell', -26.6, 79.4, 90, [0.35, 0.4, 0.75], "Un calamaio ancora pieno: stamina massima +20, bombe massime +1.", bonus={'max_stamina': 20, 'max_bombs': 1})
+chest('city_folio', 25.6, 86.6, 270, [1.0, 0.5, 0.5], "Un cuore di carta, piegato bene: salute massima +1.", bonus={'max_hp': 1})
+chest('city_quill', 3.0, 116.6, 180, [0.95, 0.9, 0.7], "La PENNA DEL PRIMO.\nNon è consumata. Aspettava qualcuno che non volesse tenerla per sé.", grants='quill')
+note('city_margin1', 11.8, 77.4, "Appunto a margine",
+     "Qui finisce la mappa. Non perché il mondo finisca: perché ho finito il foglio.\nPotevo prenderne un altro. Non l'ha mai detto nessuno.")
+note('city_margin2', -12.6, 79.0, "Sul disegnare",
+     "Un tratto solo, senza staccare la penna e senza passare due volte dallo stesso punto.\nSe sbagli non si cancella: si ricomincia. È molto diverso.")
+note('city_margin3', 26.0, 77.4, "Sulla Gomma",
+     "L'ho fatta per correggere una strada. Ha imparato a correggere le case, poi la gente.\nNon ce l'ha con te. Crede che bianco voglia dire pulito.")
+note('city_margin4', -0.6, 113.6, "Per chi arriva qui",
+     "Ho sempre pensato che la mappa avesse bisogno di un cartografo.\nE se ne avesse bisogno di quattrocentododici?")
 
 # --- Il nucleo non e' piu' la fine ------------------------------------------------------------------------------------
 for c in P['chests']:
@@ -506,7 +586,7 @@ put('crates', 3.4, 61.35, 180)
 put('sacks', 11.0, 61.3)
 put('mold', 3.6, 62.75)
 put('mold', 10.0, 62.75)
-put('kiln', 9.8, 72.9, 180)
+put('kiln', 10.6, 72.9, 180)
 put('statue', 10.6, 69.6, 200)
 put('press', 24.4, 63.1)
 put('machine', 15.4, 65.4, 90)
@@ -528,6 +608,29 @@ put('banner', 9.2, 26.0, 0, None, [0.3, 0.3, 0.55])
 put('rug', 7.0, 33.6, 0, (2.4, 0.0, 7.4), [0.34, 0.26, 0.5])
 put('statue', 1.0, 36.9, 135)
 put('statue', 13.0, 32.6, 270)
+
+# Il Margine: schizzi di cose, bianchi e neri.
+WHITE = [0.93, 0.9, 0.82]
+put('tree', 2.2, 83.8, 0, None, WHITE)
+put('lamp', 5.0, 76.4)
+put('lamp', 9.0, 76.4)
+put('easel', 5.0, 84.2, 160)
+put('house', -7.4, 79.1, 0, (2.5, 2.4, 1.5), WHITE)
+put('tree', -13.6, 78.4, 0, None, WHITE)
+put('tree', -3.8, 84.4, 0, None, WHITE)
+put('desk', -7.0, 83.4)
+put('house', -22.4, 79.1, 0, (3.0, 2.6, 2.0), WHITE)
+put('tree', -18.8, 90.8, 0, None, WHITE)
+put('column', -18.9, 84.6)
+put('bookpile', -20.0, 83.4, 30)
+put('house', 21.4, 77.1, 0, (3.0, 2.5, 2.0), WHITE)
+put('tree', 26.2, 81.4, 0, None, WHITE)
+put('tree', 17.8, 83.0, 0, None, WHITE)
+put('bench', 23.4, 87.4, 180)
+put('easel', 6.4, 116.8, 230)
+put('tree', -1.0, 117.8, 0, None, WHITE)
+put('lamp', 0.8, 115.0)
+put('lamp', 5.2, 115.0)
 
 # ===== La prima meta' del gioco: gli stessi oggetti, ma abbandonati da tempo =====
 # Cortile, altopiano, terrazza e corridoio.
@@ -643,15 +746,17 @@ for i, (k, x0, z0, x1, z1, h, y) in enumerate(props):
     for s in d['solids']:
         if s['mat'] in ('wall', 'stone', 'ground') and s['max'][1] > y + 0.3 and s['min'][1] < y + h and x0 < s['max'][0] and s['min'][0] < x1 and z0 < s['max'][2] and s['min'][2] < z1:
             errors.append('%s dentro il muro %s' % (who, s['id']))
-    if not any(s['mat'] in ('ground', 'stone') and abs(s['max'][1] - y) < 0.01 and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
+    if not any(s['mat'] in ('ground', 'stone', 'paper') and abs(s['max'][1] - y) < 0.01 and s['min'][0] <= x0 and s['max'][0] >= x1 and s['min'][2] <= z0 and s['max'][2] >= z1 for s in d['solids']):
         errors.append('%s esce dal pavimento' % who)
 
     def dist(px, pz):
         return (max(x0 - px, 0, px - x1) ** 2 + max(z0 - pz, 0, pz - z1) ** 2) ** 0.5
     pts = [('forziere ' + c['id'], c['pos'], 0.75) for c in P['chests']] + [('santuario ' + c['id'], c['pos'], 1.05) for c in P['shrines']]
     pts += [('arrivo ' + c['id'], c['spawn'], 0.8) for c in P['shrines']] + [('leva ' + c['id'], c['pos'], 0.75) for c in P['levers']]
-    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double', 'dam', 'beacon', 'ringer', 'zero') else 0.6) for e in P['enemies']]
+    pts += [('pagina ' + c['id'], c['pos'], 0.55) for c in P['notes']] + [('nemico %s' % e['kind'], e['pos'], 0.85 if e['kind'] in ('brute', 'double', 'dam', 'beacon', 'ringer', 'zero', 'eraser') else 0.6) for e in P['enemies']]
     all_beams = [P['beam']] + P['beams']
+    for t in P['strokes']:
+        pts += [('disegno ' + t['id'], [t['origin'][0] + cx * 1.5, 0, t['origin'][1] + cy * 1.5], 0.7) for cy, r_ in enumerate(t['rows']) for cx, ch in enumerate(r_) if ch != '.']
     pts += [('oggetto ' + q['id'], q['pos'], 0.6) for q in P['items']]
     pts += [('stele', P['stone']['pos'], 1.4)] + [('segno ' + q['id'], q['pos'], 1.3) for q in P['glyphs']['plates']]
     for w in d['wedges']:   # rampe, con un metro libero sotto e sopra

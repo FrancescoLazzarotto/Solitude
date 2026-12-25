@@ -81,6 +81,20 @@ func _dodge(foes: Array) -> bool:
 				_drop_charge()
 				steer(d.normalized() if d.length() > 0.1 else Vector3(1, 0, 0))
 				return true
+	for e: Dictionary in main._erasable:   # il pavimento che sbiadisce: via, verso le lastre intere
+		if e["t"] <= 0.0:
+			continue
+		var off := _flat(at - e["center"])
+		if maxf(absf(off.x), absf(off.z)) < 1.9 and _notices("t%d_%d" % [e["body"].get_instance_id(), _frame / 300]):
+			_drop_charge()
+			var away := Vector3.ZERO
+			for q: Dictionary in main._erasable:
+				if q["t"] <= 0.0:
+					var to := _flat(q["center"] - at)
+					if away == Vector3.ZERO or to.length() < away.length():
+						away = to
+			steer(away.normalized())
+			return true
 	for s: Node3D in tree.get_nodes_in_group("projectiles"):
 		var d := _flat(at - s.global_position)
 		if not s.reflected and d.length() < 1.9 and d.normalized().dot(_flat(s.direction).normalized()) > 0.6 and _notices("s%d" % s.get_instance_id()) and can_roll():
@@ -137,6 +151,10 @@ func act(foes: Array) -> void:
 	var guard := bool(target._cfg.get("guard", false)) and not open
 	var threatening: bool = st == target.State.WINDUP and not (str(target._pattern) in RANGED)
 	var armored := bool(target._cfg.get("armor", false))
+	if target.submerged():   # macchia sotto il foglio: si aspetta che esca
+		_holding = false
+		steer(dir if dist > 3.0 else Vector3.ZERO)
+		return
 	if _holding:
 		# Carica: resta premuto finche' il colpo e' pronto e il bersaglio a tiro.
 		if p.state != p.State.CHARGE and p.state != p.State.ATTACK:

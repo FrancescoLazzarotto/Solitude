@@ -22,7 +22,7 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 		if keys.has("double"):
 			return "La porta in fondo alla torre è aperta. Dentro c'è l'Atlante."
 		if keys.has("tower"):
-			return "I quattro sigilli sono al loro posto: la torre a nord della piazza è aperta."
+			return "I quattro sigilli sono al loro posto: la torre a nord della piazza è aperta." + ("" if keys.has("quill") else "\n(Oltre i Calchi, il Margine: non è obbligatorio.)")
 		var left: Array[String] = []
 		for s: Array in SEALS:
 			if not keys.has(s[0]):

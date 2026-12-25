@@ -55,6 +55,11 @@ func _draw() -> void:
 	for c: Array in _cells:
 		if c[2] > reach or (_choice == "leave" and _blank.has_point(c[0] + Vector2(0.5, 0.5))):
 			continue
+		if _choice == "share":   # ognuno disegna col suo colore: la mappa si riempie di mani diverse
+			var hue := fposmod(floorf((c[0] as Vector2).x / 15.0) * 0.23 + floorf((c[0] as Vector2).y / 12.0) * 0.37, 1.0)
+			var mine: Color = (c[1] as Color).lerp(Color.from_hsv(hue, 0.45, 0.85), 0.55 * clampf((_t - SECONDS * 0.5) / 5.0, 0.0, 1.0))
+			draw_rect(Rect2(o + (c[0] as Vector2) * px, Vector2(px + 0.5, px + 0.5)), INK.lerp(mine, clampf((reach - c[2]) / 5.0, 0.0, 1.0)), true)
+			continue
 		var fresh := clampf((reach - c[2]) / 5.0, 0.0, 1.0)   # l'inchiostro appena steso e' ancora scuro
 		draw_rect(Rect2(o + (c[0] as Vector2) * px, Vector2(px + 0.5, px + 0.5)), INK.lerp(c[1], fresh), true)
 	for w: Array in _walls:

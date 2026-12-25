@@ -115,7 +115,7 @@ func _initialize() -> void:
 	m.close()
 	await phys(2)
 	check("azione toggle_map mappata (tasto M e Back del pad)", InputMap.has_action(&"toggle_map"))
-	check("segnaposto: santuari, forzieri e personaggi", main._map_markers().size() == 11 + 26 + main._npcs.size())
+	check("segnaposto: santuari, forzieri e personaggi", main._map_markers().size() == 13 + 29 + main._npcs.size())
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)

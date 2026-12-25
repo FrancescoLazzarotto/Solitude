@@ -19,6 +19,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 13. **Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.
 14. **Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaio (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.
 15. **Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'Atlante, con la scelta finale.
+16. **Il Margine** (facoltativo; porta a sud dei Calchi, a (7, 74), dopo la seconda arena): tre disegni a un tratto disegnano i ponti; a est l'arena delle macchie; poi la Gomma (3, 102), che cancella il pavimento. La **penna del Primo** (3, 116.6) aggiunge una terza risposta davanti all'Atlante.
 
 ## Santuari (checkpoint)
 
@@ -35,6 +36,8 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | city_lights | Lanternai | (26, 47) |
 | city_bells | Campane | (-2.4, 68) |
 | city_works | Calchi | (3, 71) |
+| city_margin | Margine | (2.6, 78) |
+| city_margin2 | Margine | (-4.8, 87.4) |
 
 ## Forzieri e ricompense
 
@@ -66,6 +69,9 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | city_powder | Campane | (-7, 72.8) | bombe +2 |
 | city_seal_works | Calchi | (25.2, 72.2) | chiave: sigillo della mano |
 | city_atlas | Torre | (7, 27.4) | chiave: Atlante, finale |
+| city_inkwell | Margine | (-26.6, 79.4) | stamina +20, bombe +1 |
+| city_folio | Margine | (25.6, 86.6) | cuori +1 |
+| city_quill | Margine | (3, 116.6) | chiave: penna del Primo |
 
 ## Porte e cancelli
 
@@ -91,6 +97,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | city_works | seconda arena vinta | (24, 68.25) |
 | city_works_short | seconda arena vinta | (18.5, 61.75) |
 | city_throne | l'altro Cartografo sconfitto | (5.5, 29.25) |
+| city_margin | seconda arena vinta | (5.5, 74) |
 
 ## Pagine di lore
 
@@ -126,6 +133,10 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | city_works1 | Ordine di lavoro | (1.6, 52) |
 | city_works2 | Scarti | (12.4, 72.6) |
 | city_tower | L'ultima riga del primo | (12.2, 27.6) |
+| city_margin1 | Appunto a margine | (11.8, 77.4) |
+| city_margin2 | Sul disegnare | (-12.6, 79) |
+| city_margin3 | Sulla Gomma | (26, 77.4) |
+| city_margin4 | Per chi arriva qui | (-0.6, 113.6) |
 
 ## Nemici per zona
 
@@ -143,8 +154,9 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 - **Lanternai**: 1 fuochisti, 2 sentinelle, 1 scattanti, 1 rammendatori, 1 Il Faro
 - **Calchi**: 1 guardiani, 1 scudieri, 3 scattanti, 1 Calco Zero, 1 fuochisti, 1 rammendatori, 1 sentinelle
 - **Torre**: 1 altro Cartografo
+- **Margine**: 6 macchie, 1 scudieri, 1 rammendatori, 1 fuochisti, 1 La Gomma
 
-Totali: 11 santuari, 26 forzieri, 30 pagine, 20 porte, 75 nemici.
+Totali: 13 santuari, 29 forzieri, 34 pagine, 21 porte, 85 nemici.
 
 ## Opzioni utili per provare
 

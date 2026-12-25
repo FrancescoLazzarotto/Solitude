@@ -46,13 +46,15 @@ const SPACES := {
 	"bells": {"room": 0.9, "damp": 0.25, "wet": 0.24, "cutoff": 20500.0},
 	"works": {"room": 0.5, "damp": 0.65, "wet": 0.12, "cutoff": 16000.0},
 	"tower": {"room": 0.95, "damp": 0.3, "wet": 0.3, "cutoff": 16000.0},
+	"margin": {"room": 0.25, "damp": 0.8, "wet": 0.04, "cutoff": 20500.0},
 	"mine": {"room": 0.88, "damp": 0.35, "wet": 0.26, "cutoff": 14000.0},
 	"serra": {"room": 0.3, "damp": 0.75, "wet": 0.06, "cutoff": 20500.0},
 	"obs": {"room": 0.85, "damp": 0.35, "wet": 0.25, "cutoff": 20500.0},
 }
 ## Tema di ogni zona. Cortile, altopiano e corridoi (zona "") tengono la musica d'ambiente: e' casa.
-const ZONE_THEME := {"hall": "hall", "forge": "forge", "cistern": "cistern", "serra": "serra", "obs": "obs", "mine": "mine", "vault": "vault",
+const ZONE_THEME := {"hall": "hall", "forge": "forge", "cistern": "cistern", "serra": "serra", "obs": "obs", "mine": "mine", "vault": "vault", "margin": "margin",
 	"city": "plaza", "plaza": "plaza", "locks": "locks", "lights": "lights", "bells": "bells", "works": "works", "tower": "tower"}
+const BOSS_THEMES := ["warden", "double", "eraser"]
 const AMBIENT := "ambient"
 const THEME_SETTLE := 1.2      # secondi da passare in una zona prima che cambi la musica (sulle porte non salta avanti e indietro)
 const FADE_SECONDS := 2.8
@@ -147,7 +149,7 @@ func set_music(zone: String, boss := "") -> void:
 	var want: String = boss if boss != "" else str(ZONE_THEME.get(zone, AMBIENT))
 	if want != theme_wanted:
 		theme_wanted = want
-		_theme_t = 0.0 if (boss != "" or theme in ["warden", "double"]) else THEME_SETTLE
+		_theme_t = 0.0 if (boss != "" or theme in BOSS_THEMES) else THEME_SETTLE
 	prepare_theme(want)
 
 
@@ -219,7 +221,7 @@ func _store_theme(id: String, stream: AudioStream) -> void:
 
 
 func _switch_to(id: String) -> void:
-	var boss: bool = id in ["warden", "double"]
+	var boss: bool = id in BOSS_THEMES
 	var secs := BOSS_FADE_SECONDS if boss else FADE_SECONDS
 	_theme_pos[theme] = _music.get_playback_position()
 	var old := _music

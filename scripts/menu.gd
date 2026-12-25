@@ -11,7 +11,7 @@ const TitleBackdrop := preload("res://scripts/title_backdrop.gd")
 const MenuWorld := preload("res://scripts/menu_world.gd")
 ## Dove si era rimasti, dal santuario salvato.
 const SHRINE_NAMES := {"shrine": "Il cortile", "hall": "L'Archivio", "cistern": "La Cisterna", "obs": "L'Osservatorio", "forge": "La Fucina", "mine": "Le Gallerie",
-	"city_plaza": "La Piazza", "city_locks": "Le Chiuse", "city_lights": "I Lanternai", "city_bells": "Le Campane", "city_works": "I Calchi"}
+	"city_plaza": "La Piazza", "city_locks": "Le Chiuse", "city_lights": "I Lanternai", "city_bells": "Le Campane", "city_works": "I Calchi", "city_margin": "Il Margine", "city_margin2": "Il Margine"}
 const GAME_PATH := "res://scenes/main.tscn"
 
 var _continue: Button

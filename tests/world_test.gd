@@ -49,10 +49,10 @@ func _initialize() -> void:
 
 	print("=== STRUTTURA ===")
 	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
-	check("undici santuari (cinque in citta'; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 11 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
-	check("trenta pagine di lore", main._notes.size() == 30)
-	check("ventisei forzieri (nove in citta'; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 26)
-	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce, nove in citta' (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 20)
+	check("tredici santuari (cinque in citta', due sul Margine; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 13 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
+	check("trentaquattro pagine di lore", main._notes.size() == 34)
+	check("ventinove forzieri (nove in citta', tre sul Margine; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 29)
+	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce, dieci in citta' (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 21)
 	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
 
 	print("=== PORTA DELL'ARCHIVIO ===")

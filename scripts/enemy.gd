@@ -65,6 +65,18 @@ const KINDS := {
 		"lunge_speed": 0.0, "lunge_time": 0.0, "recover": 0.5, "stagger": 0.6, "knockback": 7.0,
 		"hit_range": 1.0, "damage": 0, "scale": 0.85, "color": Color(0.3, 0.5, 0.44), "pitch": 1.6,
 	},
+	"blot": {
+		# Macchia d'inchiostro: striscia sotto il foglio (intoccabile) e ne esce solo per colpire.
+		"hp": 2, "aggro": 9.0, "deaggro": 14.0, "speed": 4.2, "trigger": 1.9, "windup": 0.6,
+		"lunge_speed": 7.5, "lunge_time": 0.22, "recover": 1.3, "stagger": 0.5, "knockback": 4.0,
+		"hit_range": 1.4, "damage": 1, "scale": 0.95, "color": Color(0.16, 0.15, 0.24), "pitch": 1.2,
+	},
+	"eraser": {
+		# La Gomma: si libra sul foglio e cancella il pavimento a lastre. Dopo aver cancellato riprende fiato.
+		"hp": 15, "aggro": 11.0, "deaggro": 26.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
+		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.3, "stagger": 0.15, "knockback": 0.6,
+		"hit_range": 2.1, "damage": 1, "scale": 1.6, "color": Color(0.95, 0.86, 0.84), "pitch": 0.55, "armor": true,
+	},
 	"dam": {
 		# La Diga: lentissima, onde d'urto e una carrozza di ferro. Si attraversano le onde rotolando.
 		"hp": 13, "aggro": 9.0, "deaggro": 20.0, "speed": 2.0, "trigger": 3.2, "windup": 0.95,
@@ -99,6 +111,7 @@ const KINDS := {
 }
 ## Nemici con piu' mosse: le alternano in quest'ordine. `lunge` e' lo scatto normale.
 const PLANS := {
+	"eraser": ["lunge", "erase", "lunge", "erase", "rings"],
 	"dam": ["lunge", "ring", "lunge", "rings"],
 	"beacon": ["volley", "spiral"],
 	"ringer": ["ring", "lunge", "rings"],
@@ -106,6 +119,7 @@ const PLANS := {
 	"bomber": ["bomb"],
 }
 const PATTERN_CFG := {
+	"erase": {"windup": 1.25, "recover": 1.2},
 	"ring": {"windup": 0.95, "recover": 1.3},
 	"rings": {"windup": 1.15, "recover": 1.9},
 	"volley": {"windup": 0.75, "recover": 1.1},
@@ -114,8 +128,8 @@ const PATTERN_CFG := {
 	"bomb": {"windup": 0.8, "recover": 2.0},
 }
 const RANGED_TRIGGER := 6.5
-const BOSSES := ["warden", "double", "dam", "beacon", "ringer", "zero"]
-const HEAVY_KINDS := ["brute", "sentinel", "warden", "double", "dam", "beacon", "ringer", "zero"]   # il rampino non li smuove
+const BOSSES := ["warden", "double", "dam", "beacon", "ringer", "zero", "eraser"]
+const HEAVY_KINDS := ["brute", "sentinel", "warden", "double", "dam", "beacon", "ringer", "zero", "eraser", "blot"]   # il rampino non li smuove
 const DODGE_TIME := 0.26
 const DODGE_COOLDOWN := 3.4
 const LOOK_EVERY := 0.15    ## ogni quanto controlla se vede il robot
@@ -328,6 +342,21 @@ static func _walker_body(k_kind: String) -> Mesh:
 			for i in range(4):
 				var b := Basis(Vector3.UP, TAU * (i + 0.5) / 4.0)
 				k.frustum(0.035, 0.02, 0.5, 5, b * Vector3(0.24, 0.44, 0), dark, b * Basis(Vector3.BACK, -2.5))
+		"blot":   # una goccia densa con creste d'onda
+			k.frustum(0.52, 0.46, 0.14, 11, Vector3.ZERO)
+			k.frustum(0.46, 0.3, 0.42, 11, Vector3(0, 0.14, 0), light)
+			k.frustum(0.3, 0.06, 0.34, 11, Vector3(0, 0.56, 0), light)
+			for i in range(5):
+				var b := Basis(Vector3.UP, TAU * i / 5.0 + 0.3)
+				k.frustum(0.12, 0.0, 0.3, 6, b * Vector3(0.46, 0.04, 0), Color.WHITE, b * Basis(Vector3.BACK, -0.9))
+		"eraser":   # una gomma da disegno consumata su un angolo, con la fascia di carta
+			k.box(Vector3(1.05, 1.1, 0.62), 0.14, Vector3(0, 0.8, 0))
+			k.box(Vector3(1.12, 0.5, 0.7), 0.04, Vector3(0, 0.72, 0), Color(0.42, 0.5, 0.75))
+			k.box(Vector3(1.14, 0.06, 0.72), 0.01, Vector3(0, 0.95, 0), Color(0.95, 0.85, 0.5))
+			k.box(Vector3(1.14, 0.06, 0.72), 0.01, Vector3(0, 0.49, 0), Color(0.95, 0.85, 0.5))
+			k.box(Vector3(0.5, 0.3, 0.56), 0.12, Vector3(0.24, 0.2, 0), Color(0.8, 0.72, 0.72), Basis(Vector3.BACK, 0.4))
+			for i in range(6):   # briciole
+				k.box(Vector3.ONE * (0.08 + 0.02 * (i % 3)), 0.02, Vector3(sin(i * 1.9) * 0.62, 0.12 + 0.07 * (i % 4), cos(i * 2.3) * 0.5), Color(0.85, 0.75, 0.75))
 		"dam":   # una paratoia che cammina, con due ruote da mulino ai fianchi
 			k.box(Vector3(1.0, 0.72, 0.9), 0.08, Vector3(0, 0.6, 0.06))
 			k.box(Vector3(1.2, 0.95, 0.14), 0.04, Vector3(0, 0.68, -0.5), light)
@@ -405,6 +434,12 @@ static func _walker_eye(k_kind: String) -> Mesh:
 			k.box(Vector3(0.34, 0.12, 0.08), 0.03, Vector3(0, 0.5, -0.42))
 		"mender":
 			k.frustum(0.1, 0.1, 0.05, 8, Vector3(0, 0.66, -0.2), Color.WHITE, Basis(Vector3.RIGHT, -PI * 0.5))
+		"blot":
+			for sx: float in [-0.13, 0.13]:
+				k.frustum(0.07, 0.06, 0.05, 8, Vector3(sx, 0.52, -0.27), Color.WHITE, Basis(Vector3.RIGHT, -PI * 0.5))
+		"eraser":
+			for sx: float in [-0.22, 0.22]:
+				k.box(Vector3(0.16, 0.2, 0.06), 0.03, Vector3(sx, 1.14, -0.31))
 		"dam":
 			for sx: float in [-0.13, 0.13]:
 				k.box(Vector3(0.13, 0.1, 0.08), 0.03, Vector3(sx, 1.14, -0.16))
@@ -501,6 +536,12 @@ func _animate(delta: float) -> void:
 	elif _core != null:
 		_core.rotation.y = fmod(_anim_t * (3.5 if enraged else 1.2), TAU)
 		_core.position.y = 1.22 + sin(_anim_t * 2.0) * 0.05
+	if kind == "blot":   # pozzanghera quando striscia, gobba quando esce
+		var down := submerged()
+		var kk := 1.0 - exp(-16.0 * delta)
+		_model.scale = _model.scale.lerp(Vector3(1.35, 0.12, 1.35) * sc if down else Vector3(0.95, 1.1, 0.95) * sc, kk)
+	elif kind == "eraser":
+		_visual.position.y = 0.25 + sin(_anim_t * 2.2) * 0.12
 	var pitch := 0.0
 	var yaw := 0.0
 	var shiver := 0.0
@@ -528,10 +569,10 @@ func _animate(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
-	if global_position.y < FALL_Y:
+	if global_position.y < FALL_Y and kind != "eraser":
 		_die()   # spinto o caduto nel vuoto: il santuario lo ripristina come tutti gli altri
 		return
-	if state == State.IDLE and target != null and is_on_floor() and global_position.distance_squared_to(target.global_position) > SLEEP_DIST * SLEEP_DIST:
+	if state == State.IDLE and target != null and (is_on_floor() or kind == "eraser") and global_position.distance_squared_to(target.global_position) > SLEEP_DIST * SLEEP_DIST:
 		_model.visible = false
 		return
 	_t += delta
@@ -540,7 +581,9 @@ func _physics_process(delta: float) -> void:
 		# Lontano dal robot (e quindi fuori dall'inquadratura) il modello non si disegna: niente draw call ne' ombre.
 		_cull_t = 0.25
 		_model.visible = global_position.distance_squared_to(target.global_position) < CULL_DIST * CULL_DIST
-	if is_on_floor():
+	if kind == "eraser":
+		velocity.y = (spawn_position.y - global_position.y) * 4.0   # si libra: i buchi che fa non sono un problema suo
+	elif is_on_floor():
 		velocity.y = maxf(velocity.y, -1.0)
 	else:
 		velocity.y -= GRAVITY * delta
@@ -676,6 +719,9 @@ func _release_pattern() -> void:
 	match _pattern:
 		"ring":
 			_wave()
+		"erase":
+			if get_parent().has_method("erase_floor"):
+				get_parent().erase_floor(target.global_position, 4 if enraged else 3)
 		"rings":
 			for i in range(3):
 				_queue.append({"t": 0.55 * i, "do": _wave})
@@ -788,6 +834,11 @@ func mend(amount: int) -> void:
 		return
 	hp = mini(max_hp, hp + amount)
 	Fx.burst(global_position + Vector3(0, 1.0, 0), Color(0.5, 1.0, 0.65), 12, 0.6)
+
+
+## La macchia e' sotto il foglio: non si colpisce (e non colpisce) finche' non esce.
+func submerged() -> bool:
+	return kind == "blot" and state in [State.IDLE, State.CHASE]
 
 
 ## Lo scudo regge? Solo davanti, e non mentre recupera o e' stordito.
@@ -981,7 +1032,7 @@ func pull_to(pos: Vector3) -> bool:
 
 ## `heavy`: colpo caricato o bomba, rompe la corazza.
 func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
-	if not alive or _dodge_t > 0.0:
+	if not alive or _dodge_t > 0.0 or (submerged() and not heavy):
 		return
 	if not heavy and _guards(from_pos):
 		Fx.burst(global_position + (from_pos - global_position).normalized() * 0.7 + Vector3(0, 0.8, 0), Color(0.9, 0.88, 0.75), 10, 0.8)
