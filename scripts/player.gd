@@ -11,6 +11,7 @@ enum State { MOVE, ATTACK, ROLL, HURT, DEAD, DRINK, CHARGE, PARRY, GRAPPLE }
 
 const Settings := preload("res://scripts/settings.gd")
 const SlashShader := preload("res://shaders/slash.gdshader")
+const MeshKit := preload("res://scripts/mesh_kit.gd")
 
 # ---------------------------------------------------------------------------
 # VALORI DI "FEELING": cambiali per modificare la sensazione di gioco.
@@ -114,6 +115,7 @@ var daylight := 0.0:              ## all'aperto, di giorno, la lucina del robot 
 				_light.light_energy = (2.4 if _lantern_on else 1.2) * (1.0 - 0.75 * daylight)
 var _lantern_on := false
 var _feet: Array[MeshInstance3D] = []
+var _tails: Array[MeshInstance3D] = []   ## code della sciarpa: [prima, punta, prima, punta]
 var _hand: MeshInstance3D          ## mano libera (l'altra regge la spada)
 var _slash: MeshInstance3D
 var _slash_mat: ShaderMaterial
@@ -156,21 +158,33 @@ func _ready() -> void:
 	_rig.position.y = RIG_Y
 	_visual.add_child(_rig)
 
-	_body_mat = _material(Color(0.78, 0.8, 0.84), 0.0)
+	_body_mat = _material(Color(0.74, 0.77, 0.82), 0.0)
+	_body_mat.vertex_color_use_as_albedo = true
 	var dark_mat := _material(Color(0.18, 0.2, 0.25), 0.0)
 	var glow_mat := _material(Color(0.3, 0.9, 1.0), 2.0)
 
-	_add_mesh(_rig, _capsule(0.3, 0.7), _body_mat, Vector3(0.0, -0.15, 0.0))
-	_add_mesh(_rig, _sphere(0.26), _body_mat, Vector3(0.0, 0.37, 0.0))
-	var visor := BoxMesh.new()
-	visor.size = Vector3(0.32, 0.1, 0.1)
-	_add_mesh(_rig, visor, glow_mat, Vector3(0.0, 0.39, -0.2))
-	var antenna := CylinderMesh.new()
-	antenna.top_radius = 0.02
-	antenna.bottom_radius = 0.02
-	antenna.height = 0.25
-	_add_mesh(_rig, antenna, dark_mat, Vector3(0.0, 0.73, 0.0))
-	_add_mesh(_rig, _sphere(0.06), glow_mat, Vector3(0.0, 0.88, 0.0))
+	# Proporzioni da giocattolo: testone, corpo a pera, due occhi tondi in una maschera scura.
+	# Le mesh sono disegnate con i piedi a y=0 e poi abbassate di RIG_Y.
+	var down := Vector3(0.0, -RIG_Y, 0.0)
+	_add_mesh(_rig, Fx.cached_mesh("robot_body", func() -> Mesh:
+		var k := MeshKit.new(true)
+		k.lathe(PackedVector2Array([Vector2(0, 0.1), Vector2(0.17, 0.11), Vector2(0.27, 0.19), Vector2(0.31, 0.32), Vector2(0.27, 0.48), Vector2(0.19, 0.6), Vector2(0, 0.64)]), 18)
+		k.lathe(PackedVector2Array([Vector2(0, 0.62), Vector2(0.2, 0.635), Vector2(0.31, 0.71), Vector2(0.35, 0.84), Vector2(0.33, 0.98), Vector2(0.24, 1.1), Vector2(0.11, 1.155), Vector2(0, 1.165)]), 20)
+		return k.mesh()), _body_mat, down)
+	_add_mesh(_rig, Fx.cached_mesh("robot_dark", func() -> Mesh:
+		var k := MeshKit.new(true)
+		k.box(Vector3(0.46, 0.25, 0.16), 0.11, Vector3(0, 0.9, -0.265), Color.WHITE, Basis(Vector3.RIGHT, 0.22))   # maschera, appena rivolta in su: la camera guarda dall'alto
+		k.frustum(0.022, 0.018, 0.2, 6, Vector3(0.0, 1.15, 0.0), Color.WHITE, Basis(Vector3.RIGHT, 0.18))
+		for sx: float in [-1.0, 1.0]:
+			k.frustum(0.1, 0.08, 0.07, 10, Vector3(0.33 * sx, 0.86, 0.0), Color(1.3, 1.3, 1.3), Basis(Vector3.BACK, -PI * 0.5 * sx))
+			k.blob(0.1, Vector3(0.29 * sx, 0.52, 0.0))
+		return k.mesh()), dark_mat, down)
+	_add_mesh(_rig, Fx.cached_mesh("robot_glow", func() -> Mesh:
+		var k := MeshKit.new()
+		for sx: float in [-0.1, 0.1]:
+			k.lathe(PackedVector2Array([Vector2(0, -0.075), Vector2(0.036, -0.055), Vector2(0.048, 0), Vector2(0.036, 0.055), Vector2(0, 0.075)]), 16, Vector3(sx, 0.915, -0.335))
+		k.blob(0.06, Vector3(0.0, 1.37, 0.04))
+		return k.mesh()), glow_mat, down)
 
 	_build_details(dark_mat, glow_mat)
 
@@ -179,12 +193,18 @@ func _ready() -> void:
 	_sword_pivot.position = Vector3(0.38, -0.05, -0.1)
 	_sword_pivot.rotation_degrees = SWORD_REST
 	_rig.add_child(_sword_pivot)
-	var blade := BoxMesh.new()
-	blade.size = Vector3(0.07, 0.07, 0.85)
+	var blade: Mesh = Fx.cached_mesh("robot_blade", func() -> Mesh:
+		var k := MeshKit.new()
+		var lay := Basis(Vector3.RIGHT, -PI * 0.5)
+		k.lathe(PackedVector2Array([Vector2(0, -0.42), Vector2(0.05, -0.41), Vector2(0.062, -0.2), Vector2(0.066, 0.16), Vector2(0.045, 0.34), Vector2(0, 0.46)]), 10, Vector3.ZERO, Color.WHITE, Color.WHITE, lay, 0.0, 0, 0.55)
+		return k.mesh())
 	_blade_mat = _material(Color(0.8, 0.95, 1.0), 1.2)
 	_add_mesh(_sword_pivot, blade, _blade_mat, Vector3(0.0, 0.0, -0.5))
-	var hilt := BoxMesh.new()
-	hilt.size = Vector3(0.22, 0.08, 0.08)
+	var hilt: Mesh = Fx.cached_mesh("robot_hilt", func() -> Mesh:
+		var k := MeshKit.new(true)
+		k.box(Vector3(0.24, 0.08, 0.08), 0.04)
+		k.blob(0.085, Vector3(0, 0, 0.06))   # la mano che la regge
+		return k.mesh())
 	_add_mesh(_sword_pivot, hilt, dark_mat, Vector3(0.0, 0.0, -0.08))
 
 	_build_slash()
@@ -198,15 +218,15 @@ func _ready() -> void:
 	add_child(_light)
 
 
-## Dettagli che raccontano il mestiere: un rotolo di carta sulla schiena (e' il Cartografo), spalline, una cintura
-## luminosa, due piccoli piedi e due "orecchie" laterali. Tutto primitivo e senza ombre proprie: pochi poligoni.
+## Dettagli che raccontano il mestiere: un rotolo di carta sulla schiena (e' il Cartografo), una cintura luminosa,
+## due piedoni e una sciarpa rossa che vola quando corre (e lo fa trovare subito con gli occhi).
 func _build_details(dark_mat: StandardMaterial3D, glow_mat: StandardMaterial3D) -> void:
 	var paper := _material(Color(0.93, 0.86, 0.68), 0.0)
 	var scroll := CylinderMesh.new()
 	scroll.top_radius = 0.075
 	scroll.bottom_radius = 0.075
 	scroll.height = 0.5
-	var tube := _add_mesh(_rig, scroll, paper, Vector3(0.0, 0.02, 0.27))
+	var tube := _add_mesh(_rig, scroll, paper, Vector3(0.0, -0.08, 0.33))
 	tube.rotation_degrees = Vector3(0.0, 0.0, 62.0)   # in diagonale, come uno zaino da viaggio
 	var cap := CylinderMesh.new()
 	cap.top_radius = 0.085
@@ -217,21 +237,30 @@ func _build_details(dark_mat: StandardMaterial3D, glow_mat: StandardMaterial3D) 
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Cintura luminosa (anello sottile attorno al busto).
 	var belt := TorusMesh.new()
-	belt.inner_radius = 0.285
-	belt.outer_radius = 0.325
+	belt.inner_radius = 0.278
+	belt.outer_radius = 0.318
 	var b := _add_mesh(_rig, belt, glow_mat, Vector3(0.0, -0.2, 0.0))
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Spalline e orecchie.
+	var scarf_mat := _material(Color(0.86, 0.26, 0.2), 0.0)
+	scarf_mat.vertex_color_use_as_albedo = true
+	scarf_mat.roughness = 0.9
+	_add_mesh(_rig, Fx.cached_mesh("robot_scarf", func() -> Mesh:
+		var k := MeshKit.new()
+		k.lathe(PackedVector2Array([Vector2(0.1, -0.03), Vector2(0.27, -0.015), Vector2(0.33, 0.04), Vector2(0.3, 0.11), Vector2(0.1, 0.13)]), 16, Vector3.ZERO, Color(0.8, 0.8, 0.8), Color(1.1, 1.1, 1.1), Basis.IDENTITY, 0.05, 3)
+		k.blob(0.085, Vector3(-0.13, 0.05, 0.28))
+		return k.mesh()), scarf_mat, Vector3(0.0, 0.0, 0.0))
+	for i in range(2):   # due code, ognuna di due pezzi: il secondo segue il primo in ritardo
+		var up: Node3D = _rig
+		for j in range(2):
+			var tail := _add_mesh(up, Fx.cached_mesh("robot_tail_%d" % j, func() -> Mesh:
+				var k := MeshKit.new(true)
+				k.round_kit = true
+				k.box(Vector3(0.13 + 0.03 * j, 0.03, 0.25), 0.014, Vector3(0, 0, 0.12), Color(1.25, 1.25, 1.25) if j == 0 else Color(1.1, 1.1, 1.1))
+				return k.mesh()), scarf_mat, Vector3(-0.17 + 0.1 * i, 0.06, 0.29) if j == 0 else Vector3(0, 0, 0.22))
+			_tails.append(tail)
+			up = tail
 	for sgn in [-1.0, 1.0]:
-		var shoulder := _sphere(0.1)
-		_add_mesh(_rig, shoulder, dark_mat, Vector3(0.3 * sgn, 0.08, 0.0))
-		var ear := CylinderMesh.new()
-		ear.top_radius = 0.07
-		ear.bottom_radius = 0.07
-		ear.height = 0.05
-		var e := _add_mesh(_rig, ear, dark_mat, Vector3(0.26 * sgn, 0.38, 0.0))
-		e.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-		var foot := _sphere(0.11)
+		var foot := _sphere(0.125)
 		var fm := _add_mesh(_rig, foot, dark_mat, Vector3(0.14 * sgn, -0.52, -0.04))
 		fm.scale = Vector3(1.0, 0.55, 1.4)
 		_feet.append(fm)
@@ -905,6 +934,11 @@ func _animate(delta: float) -> void:
 		var s := swing if i == 0 else -swing
 		var lift := maxf(0.0, cos(_walk_phase) * (1.0 if i == 0 else -1.0))
 		_feet[i].position = Vector3(-0.14 if i == 0 else 0.14, -0.52 + lift * 0.13 * _walk_blend, -0.04 - s * 0.2 * _walk_blend)
+	for i in range(_tails.size()):
+		var lag := 0.0 if i % 2 == 0 else 0.9
+		var wave := sin(Time.get_ticks_msec() * 0.001 * lerpf(1.6, 11.0, _walk_blend) - lag + i * 0.6)
+		var hang := lerpf(1.15 if i % 2 == 0 else 0.2, 0.25 if i % 2 == 0 else -0.12, _walk_blend)
+		_tails[i].rotation = Vector3(hang + wave * lerpf(0.05, 0.2, _walk_blend), wave * 0.12 - (0.14 if i < 2 else -0.1), 0.0)
 	_hand.position = Vector3(-0.4, -0.12 + absf(swing) * 0.04 * _walk_blend, -0.04 + swing * 0.18 * _walk_blend)
 
 	var breath := sin(_idle_t * 2.4) * 0.012 * (1.0 - _walk_blend)
@@ -974,13 +1008,6 @@ func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshI
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
-
-
-func _capsule(radius: float, height: float) -> CapsuleMesh:
-	var m := CapsuleMesh.new()
-	m.radius = radius
-	m.height = height
-	return m
 
 
 func _sphere(radius: float) -> SphereMesh:

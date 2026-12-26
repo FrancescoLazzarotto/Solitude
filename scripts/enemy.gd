@@ -291,7 +291,7 @@ func _ready() -> void:
 	_model.scale = Vector3.ONE * sc
 	_visual.add_child(_model)
 	_body_mat = StandardMaterial3D.new()
-	_body_mat.albedo_color = _body_color
+	_body_mat.albedo_color = _body_color   # gia' schiarito in _ready
 	_body_mat.roughness = 0.6
 	_body_mat.vertex_color_use_as_albedo = true   # sfumature dei pezzi nei vertici, tinta del tipo nel materiale
 	_body_mat.rim_enabled = true   # bordo di luce dello stesso colore del corpo, piu' chiaro: i nemici si leggono nel buio
@@ -347,7 +347,7 @@ func _build_walker_model() -> void:
 		_wheels = _add_mesh(Fx.cached_mesh("enemy_wheels", _wheel_pair), _body_mat, Vector3(0, 0.25, 0))
 	if kind == "vane":
 		_spinner = _add_mesh(Fx.cached_mesh("enemy_vane_arrow", func() -> Mesh:
-			var k := MeshKit.new()
+			var k := MeshKit.new(true)
 			k.box(Vector3(0.05, 0.05, 1.5), 0.01)
 			k.frustum(0.2, 0.0, 0.34, 4, Vector3(0, 0, -0.72), Color(1.8, 1.5, 0.8), Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(1, 1, 0.3)))
 			k.box(Vector3(0.03, 0.5, 0.44), 0.01, Vector3(0, 0.08, 0.6), Color(1.8, 1.5, 0.8))
@@ -361,7 +361,7 @@ func _build_walker_model() -> void:
 		blade_mat.emission = Color(0.65, 0.45, 1.0)
 		blade_mat.emission_energy_multiplier = 1.6
 		_core = _add_mesh(Fx.cached_mesh("enemy_blade", func() -> Mesh:
-			var k := MeshKit.new()
+			var k := MeshKit.new(true)
 			k.box(Vector3(0.08, 0.08, 0.95), 0.02, Vector3(0, 0, -0.55))
 			k.box(Vector3(0.24, 0.08, 0.08), 0.02, Vector3(0, 0, -0.06), Color(0.4, 0.4, 0.4))
 			return k.mesh()), blade_mat, Vector3(0.42, 0.5, -0.1))
@@ -373,7 +373,7 @@ func _build_walker_model() -> void:
 		core_mat.emission = Color(0.4, 1.0, 0.9)
 		core_mat.emission_energy_multiplier = 1.8
 		_core = _add_mesh(Fx.cached_mesh("enemy_core", func() -> Mesh:
-			var k := MeshKit.new()
+			var k := MeshKit.new(true)
 			k.frustum(0.0, 0.17, 0.18, 6)
 			k.frustum(0.17, 0.0, 0.18, 6, Vector3(0, 0.18, 0))
 			return k.mesh()), core_mat, Vector3(0.0, 1.22, 0.3))
@@ -381,7 +381,7 @@ func _build_walker_model() -> void:
 
 ## Il corpo in una mesh sola (davanti = -Z). Ogni tipo ha una sagoma che si riconosce dall'alto.
 static func _walker_body(k_kind: String) -> Mesh:
-	var k := MeshKit.new()
+	var k := MeshKit.new(true)
 	var dark := Color(0.45, 0.45, 0.5)
 	var light := Color(1.45, 1.4, 1.35)
 	match k_kind:
@@ -393,12 +393,11 @@ static func _walker_body(k_kind: String) -> Mesh:
 				k.frustum(0.03, 0.01, 0.4, 4, Vector3(sx, 0.64, -0.2), dark, Basis(Vector3.RIGHT, -0.7) * Basis(Vector3.BACK, -sx * 2.0))
 			return k.mesh()
 		"double":   # la sagoma del robot, un po' piu' spigolosa: rotolo sulla schiena compreso
-			k.frustum(0.2, 0.33, 0.24, 10, Vector3(0, 0.12, 0))
-			k.frustum(0.33, 0.24, 0.34, 10, Vector3(0, 0.36, 0))
-			k.frustum(0.35, 0.35, 0.05, 10, Vector3(0, 0.36, 0), dark)
-			k.frustum(0.16, 0.27, 0.14, 10, Vector3(0, 0.7, 0), light)
-			k.frustum(0.27, 0.12, 0.2, 10, Vector3(0, 0.84, 0), light)
-			k.frustum(0.02, 0.02, 0.22, 4, Vector3(0, 1.03, 0), dark, Basis(Vector3.BACK, 0.35))   # antenna piegata
+			k.lathe(PackedVector2Array([Vector2(0, 0.1), Vector2(0.17, 0.11), Vector2(0.27, 0.19), Vector2(0.31, 0.32), Vector2(0.27, 0.48), Vector2(0.19, 0.6), Vector2(0, 0.64)]), 14)
+			k.lathe(PackedVector2Array([Vector2(0, 0.6), Vector2(0.2, 0.615), Vector2(0.31, 0.69), Vector2(0.35, 0.82), Vector2(0.33, 0.96), Vector2(0.24, 1.08), Vector2(0, 1.14)]), 16, Vector3.ZERO, light, light)
+			k.box(Vector3(0.46, 0.25, 0.16), 0.11, Vector3(0, 0.84, -0.275), dark)
+			k.frustum(0.02, 0.02, 0.22, 4, Vector3(0, 1.1, 0), dark, Basis(Vector3.BACK, 0.5))   # antenna piegata
+			k.lathe(PackedVector2Array([Vector2(0.1, 0.54), Vector2(0.25, 0.555), Vector2(0.28, 0.6), Vector2(0.24, 0.65), Vector2(0.1, 0.66)]), 14, Vector3.ZERO, dark, dark)
 			k.frustum(0.08, 0.08, 0.52, 6, Vector3(0.2, 0.35, 0.28), Color(2.0, 1.9, 1.3), Basis(Vector3.BACK, 0.9))
 			for sx: float in [-1.0, 1.0]:
 				k.frustum(0.11, 0.08, 0.14, 6, Vector3(0.34 * sx, 0.56, 0), dark)
@@ -600,7 +599,7 @@ static func _walker_body(k_kind: String) -> Mesh:
 
 
 static func _walker_eye(k_kind: String) -> Mesh:
-	var k := MeshKit.new()
+	var k := MeshKit.new(true)
 	match k_kind:
 		"skitter":
 			for sx: float in [-0.15, 0.15]:
@@ -651,7 +650,8 @@ static func _walker_eye(k_kind: String) -> Mesh:
 		"zero":
 			k.box(Vector3(0.36, 0.08, 0.08), 0.03, Vector3(0, 1.0, -0.22))
 		"double":
-			k.box(Vector3(0.36, 0.09, 0.1), 0.03, Vector3(0, 0.84, -0.22))
+			for sx: float in [-0.1, 0.1]:
+				k.box(Vector3(0.09, 0.12, 0.05), 0.02, Vector3(sx, 0.84, -0.35))
 		"brute":
 			for sx: float in [-0.18, 0.18]:
 				k.box(Vector3(0.2, 0.1, 0.1), 0.03, Vector3(sx, 0.72, -0.55), Color.WHITE, Basis(Vector3.BACK, sx * 1.6))
@@ -665,7 +665,7 @@ static func _walker_eye(k_kind: String) -> Mesh:
 
 ## Due ruote dentate sullo stesso asse (l'origine e' l'asse: per farle girare basta ruotare il nodo).
 static func _wheel_pair() -> Mesh:
-	var k := MeshKit.new()
+	var k := MeshKit.new(true)
 	var axle := Basis(Vector3.BACK, PI * 0.5)
 	for sx: float in [-0.5, 0.5]:
 		k.frustum(0.22, 0.22, 0.17, 10, Vector3(sx + 0.085, 0, 0), Color(0.5, 0.5, 0.55), axle)
@@ -678,7 +678,7 @@ static func _wheel_pair() -> Mesh:
 
 ## Coppia di zampe in diagonale (0: davanti a sinistra + dietro a destra; 1: l'altra).
 static func _leg_pair(which: int) -> Mesh:
-	var k := MeshKit.new()
+	var k := MeshKit.new(true)
 	for e: Vector2 in ([Vector2(-1, -1), Vector2(1, 1)] if which == 0 else [Vector2(1, -1), Vector2(-1, 1)]):
 		var hip := Vector3(0.26 * e.x, 0.06, 0.24 * e.y)
 		var knee := Vector3(0.52 * e.x, 0.24, 0.42 * e.y)
@@ -691,7 +691,7 @@ static func _leg_pair(which: int) -> Mesh:
 
 func _build_sentinel_model() -> void:
 	_add_mesh(Fx.cached_mesh("enemy_sentinel", func() -> Mesh:
-		var k := MeshKit.new()
+		var k := MeshKit.new(true)
 		k.frustum(0.52, 0.46, 0.16, 8, Vector3.ZERO, Color(0.6, 0.6, 0.65))
 		k.frustum(0.36, 0.26, 0.38, 8, Vector3(0, 0.16, 0))
 		k.frustum(0.3, 0.44, 0.16, 8, Vector3(0, 0.54, 0), Color(1.35, 1.35, 1.35))
@@ -703,7 +703,7 @@ func _build_sentinel_model() -> void:
 			k.box(Vector3(0.08, 0.42, 0.34), 0.03, Vector3(0.44 * sx, 0.84, 0.08), Color(0.7, 0.7, 0.75), Basis(Vector3.BACK, -0.25 * sx))
 		return k.mesh()), _body_mat, Vector3.ZERO)
 	_add_mesh(Fx.cached_mesh("enemy_sentinel_eye", func() -> Mesh:
-		var k := MeshKit.new()
+		var k := MeshKit.new(true)
 		k.frustum(0.085, 0.07, 0.05, 8, Vector3(0, 0.82, -0.51), Color.WHITE, Basis(Vector3.RIGHT, -PI * 0.5))
 		k.frustum(0.42, 0.42, 0.03, 8, Vector3(0, 0.885, 0))   # filo luminoso sotto la calotta: si vede da ogni lato
 		return k.mesh()), _eye_mat, Vector3.ZERO)

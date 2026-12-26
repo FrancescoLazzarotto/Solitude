@@ -20,7 +20,7 @@ const COAST := ["grass", "moor", "sand", "salt", "pale"]
 const PETALS := [Color(0.98, 0.94, 0.86), Color(1.0, 0.78, 0.32), Color(0.78, 0.62, 0.98), Color(1.0, 0.55, 0.5)]
 
 const BAKED := "res://levels/dress.bin"
-const VERSION := 1   ## da alzare quando cambia questo file: invalida dress.bin
+const VERSION := 2   ## da alzare quando cambia questo file: invalida dress.bin
 
 var data := {"coasts": [], "groups": []}      ## cio' che si salva: coste (vertici, normali) e gruppi di istanze
 var ground: ImageTexture
@@ -82,7 +82,7 @@ func raise(parent: Node3D, mats: Dictionary, noise: Texture2D, paint: Material) 
 		mi.mesh = m
 		mi.material_override = mats[c["mat"]]
 		parent.add_child(mi)
-	var meshes := {"tuft": _tuft_mesh(), "bush": _bush_mesh(), "flower": _flower_mesh(), "ivy": _ivy_mesh()}
+	var meshes := {"tuft": _tuft_mesh(), "bush": _bush_mesh(), "flower": _flower_mesh(), "ivy": _ivy_mesh(), "card": _card_mesh()}
 	for g: Dictionary in data["groups"]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -116,13 +116,12 @@ func _init() -> void:
 ## `level` = dati del livello; `things` = [posizione, raggio] delle cose posate a terra che non hanno un solido (santuari, forzieri).
 func bake(level: Dictionary, things: Array) -> void:
 	for sd: Dictionary in level["solids"]:
-		if str(sd["mat"]) not in ["prop", "rock", "wall", "stone"] or float(sd["max"][1]) < 0.15 or (float(sd["min"][2]) > PAPER_Z and float(sd["min"][2]) < SEA_Z):
+		if str(sd["mat"]) not in ["prop", "rock", "wall", "stone"] and not str(sd["id"]).begins_with("city_vterr") or float(sd["max"][1]) < 0.15:
 			continue
-		_stamp(0, Vector2(sd["min"][0], sd["min"][2]), Vector2(sd["max"][0], sd["max"][2]), 0.0, 0.75, 0.85)
+		_stamp(0, Vector2(sd["min"][0], sd["min"][2]), Vector2(sd["max"][0], sd["max"][2]), 0.0, 0.75, 0.85, not str(sd["id"]).begins_with("city_vterr"))
 	for t: Array in things:
 		var p := Vector2(t[0].x, t[0].z)
-		if p.y < PAPER_Z or p.y > SEA_Z:
-			_stamp(0, p, p, float(t[1]), 0.6, 0.8)
+		_stamp(0, p, p, float(t[1]), 0.6, 0.8)
 	_overgrow(level)
 	for way: Array in level.get("paths", []):
 		for i in range(way.size() - 1):
@@ -157,12 +156,14 @@ func _overgrow(level: Dictionary) -> void:
 
 
 ## Sfuma nel canale `ch` attorno al rettangolo lo-hi (raggio `r` di pieno, `soft` metri di sfumatura).
-func _stamp(ch: int, lo: Vector2, hi: Vector2, r: float, soft: float, top: float) -> void:
+func _stamp(ch: int, lo: Vector2, hi: Vector2, r: float, soft: float, top: float, foot := true) -> void:
 	var m := r + soft
 	for iz in range(maxi(0, int((lo.y - m - RECT.position.y) * PPM)), mini(_h, int((hi.y + m - RECT.position.y) * PPM) + 1)):
 		for ix in range(maxi(0, int((lo.x - m - RECT.position.x) * PPM)), mini(_w, int((hi.x + m - RECT.position.x) * PPM) + 1)):
 			var p := RECT.position + Vector2(ix + 0.5, iz + 0.5) / PPM
 			var d := Vector2(maxf(maxf(lo.x - p.x, p.x - hi.x), 0.0), maxf(maxf(lo.y - p.y, p.y - hi.y), 0.0)).length()
+			if d <= 0.0 and not foot:
+				continue
 			if d <= 0.0 and minf(minf(p.x - lo.x, hi.x - p.x), minf(p.y - lo.y, hi.y - p.y)) > 0.4:
 				continue   # il piano di sopra non e' in ombra: solo il piede
 			var k := 1.0 - clampf((d - r) / soft, 0.0, 1.0)
@@ -200,16 +201,30 @@ func setup(mat: ShaderMaterial) -> void:
 
 ## `clear` = rettangoli da lasciare puliti (enigmi); `calm` = centri dei guardiani: li' i segni a terra devono vedersi.
 func dress(level: Dictionary, clear: Array[Rect2], calm: Array[Vector2]) -> void:
+	var steps: Array[Rect2] = []   # sotto terrazze e rampe non cresce niente
 	for sd: Dictionary in level["solids"]:
-		if not str(sd["id"]).begins_with("city_visle") or str(sd["mat"]) not in COAST:
+		if str(sd["id"]).begins_with("city_vterr"):
+			steps.append(Rect2(sd["min"][0], sd["min"][2], float(sd["max"][0]) - float(sd["min"][0]), float(sd["max"][2]) - float(sd["min"][2])))
+	for wd: Dictionary in level["wedges"]:
+		if str(wd["id"]).begins_with("city_vramp"):
+			var a := Vector2(wd["start"][0], wd["start"][2])
+			var b := Vector2(wd["end"][0], wd["end"][2])
+			var side := Vector2.ONE * float(wd["width"]) * 0.5 * (Vector2(0, 1) if a.y == b.y else Vector2(1, 0))
+			steps.append(Rect2(a - side, Vector2.ZERO).expand(a + side).expand(b - side).expand(b + side))
+	for sd: Dictionary in level["solids"]:
+		var raised := str(sd["id"]).begins_with("city_vterr")
+		if str(sd["id"]).begins_with("city_paper"):
+			_sketch(sd, level, clear)
+			continue
+		if not (raised or str(sd["id"]).begins_with("city_visle")) or str(sd["mat"]) not in COAST:
 			continue
 		var lo := Vector2(sd["min"][0], sd["min"][2])
 		var hi := Vector2(sd["max"][0], sd["max"][2])
 		var key := str(sd["mat"])
-		var arrays := _coast(lo, hi).surface_get_arrays(0)
+		var arrays := _coast(lo, hi, _bank(float(sd["max"][1])) if raised else CLIFF, float(sd["max"][1])).surface_get_arrays(0)
 		(data["coasts"] as Array).append({"name": "Coast_" + str(sd["id"]), "mat": key, "v": arrays[Mesh.ARRAY_VERTEX], "n": arrays[Mesh.ARRAY_NORMAL]})
 		if key in GREEN:
-			_plant(lo, hi, key, level, clear, calm)
+			_plant(lo, hi, key, level, clear if raised else clear + steps, calm, float(sd["max"][1]))
 
 
 ## Prato fra le lastre, cespugli negli angoli ed edera sui muri delle zone vecchie.
@@ -311,8 +326,61 @@ static func _ivy_mesh() -> ArrayMesh:
 	return k.mesh()
 
 
+## Il profilo del fianco: (sporgenza, quota sotto il bordo).
+const CLIFF := [Vector2(0.0, 0.0), Vector2(0.16, -0.025), Vector2(0.34, -0.12), Vector2(0.44, -0.34), Vector2(0.38, -0.7), Vector2(0.52, -1.15), Vector2(0.72, -2.2)]
+const SHEETS := [Vector2(0.0, 0.0), Vector2(0.1, -0.02), Vector2(0.12, -0.12), Vector2(0.3, -0.15), Vector2(0.3, -0.34), Vector2(0.12, -0.4), Vector2(0.2, -1.6)]
+
+
+## Il fianco di una terrazza alta `h`: zolla d'erba in cima, roccia, piede che si allarga nel prato.
+static func _bank(h: float) -> Array:
+	return [Vector2(0.0, 0.0), Vector2(0.09, -0.02), Vector2(0.19, -0.1), Vector2(0.2, -0.26), Vector2(0.13, -h * 0.5), Vector2(0.22, -h + 0.12), Vector2(0.34, -h - 0.06)]
+
+
+## Le isole di carta: fogli strappati uno sull'altro e un prato disegnato e ritagliato.
+func _sketch(sd: Dictionary, level: Dictionary, clear: Array[Rect2]) -> void:
+	var lo := Vector2(sd["min"][0], sd["min"][2])
+	var hi := Vector2(sd["max"][0], sd["max"][2])
+	var arrays := _coast(lo, hi, SHEETS).surface_get_arrays(0)
+	(data["coasts"] as Array).append({"name": "Coast_" + str(sd["id"]), "mat": "paper", "v": arrays[Mesh.ARRAY_VERTEX], "n": arrays[Mesh.ARRAY_NORMAL]})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(lo))
+	var draw: Array[Rect2] = []
+	for s: Dictionary in level["props"]["strokes"]:
+		var pitch := float(s["pitch"])
+		draw.append(Rect2(float(s["origin"][0]) - pitch * 0.6, float(s["origin"][1]) - pitch * 0.6, pitch * (str(s["rows"][0]).length() + 0.2), pitch * ((s["rows"] as Array).size() + 0.2)))
+	var card: Array[Transform3D] = []
+	var flower: Array[Transform3D] = []
+	for i in range(int((hi.x - lo.x) * (hi.y - lo.y) * 5.0)):
+		var p := Vector2(rng.randf_range(lo.x + 0.2, hi.x - 0.2), rng.randf_range(lo.y + 0.2, hi.y - 0.2))
+		var lush := _noise.get_noise_2d(p.x * 1.4, p.y * 1.4)
+		if _read(0, p.x, p.y) > 0.4 or draw.any(func(r: Rect2) -> bool: return r.has_point(p)) or clear.any(func(r: Rect2) -> bool: return r.has_point(p)):
+			continue
+		var turn := Basis(Vector3.UP, rng.randf() * TAU)
+		if lush > 0.06 and rng.randf() < 0.75:
+			card.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.75, 1.25)), Vector3(p.x, 0.0, p.y)))
+		elif lush < -0.22 and rng.randf() < 0.12:
+			flower.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.9, 1.4)), Vector3(p.x, 0.0, p.y)))
+	if not card.is_empty():
+		_multi("card", card, [Color(1, 1, 1), Color(0.9, 0.95, 0.88)], true)
+	if not flower.is_empty():
+		_multi("flower", flower, [Color(1, 1, 1)], true)
+
+
+## Erba ritagliata: un foglietto dentellato, piegato a V.
+static func _card_mesh() -> ArrayMesh:
+	var k := MeshKit.new()
+	for s: float in [-1.0, 1.0]:
+		var n := Vector3(0.2 * s, 0.9, 0.4)
+		for i in range(3):
+			var a := Vector3(0.09 * i * s, 0, 0.03 * i)
+			var b := Vector3(0.09 * (i + 1) * s, 0, 0.03 * (i + 1))
+			k.smooth_tri(a, b, (a + b) * 0.5 + Vector3(0.03 * s, 0.32 - 0.07 * i, 0.0), n, n, n, Color(0.97, 0.96, 0.92))
+			k.smooth_tri(b, a, (a + b) * 0.5 + Vector3(0.03 * s, 0.32 - 0.07 * i, 0.0), -n, -n, n, Color(0.97, 0.96, 0.92))
+	return k.mesh()
+
+
 ## Il giro dell'isola: angoli tondi, bordo che scende morbido, roccia che sporge e rientra.
-func _coast(lo: Vector2, hi: Vector2) -> ArrayMesh:
+func _coast(lo: Vector2, hi: Vector2, prof: Array, y := 0.0) -> ArrayMesh:
 	var ring: Array = []   # [punto, normale, sporgenza]
 	var sides := [[Vector2(lo.x, lo.y), Vector2(hi.x, lo.y), Vector2(0, -1)], [Vector2(hi.x, lo.y), Vector2(hi.x, hi.y), Vector2(1, 0)],
 		[Vector2(hi.x, hi.y), Vector2(lo.x, hi.y), Vector2(0, 1)], [Vector2(lo.x, hi.y), Vector2(lo.x, lo.y), Vector2(-1, 0)]]
@@ -326,7 +394,6 @@ func _coast(lo: Vector2, hi: Vector2) -> ArrayMesh:
 		var next: Vector2 = sides[(si + 1) % 4][2]
 		for i in range(1, 4):
 			ring.append([b, (s[2] as Vector2).slerp(next, i / 4.0)])
-	var prof := [Vector2(0.0, 0.0), Vector2(0.16, -0.025), Vector2(0.34, -0.12), Vector2(0.44, -0.34), Vector2(0.38, -0.7), Vector2(0.52, -1.15), Vector2(0.72, -2.2)]
 	var pts: Array[Vector3] = []
 	var n := ring.size()
 	for r in range(prof.size()):
@@ -336,7 +403,7 @@ func _coast(lo: Vector2, hi: Vector2) -> ArrayMesh:
 			var k := 1.0 + 0.75 * _noise.get_noise_2d(c.x * 3.2 + out.x * 2.0, c.y * 3.2 + out.y * 2.0)
 			if r >= 4:
 				k += 0.6 * _noise.get_noise_3d(c.x * 7.0, r * 9.0, c.y * 7.0)
-			pts.append(Vector3(c.x + out.x * prof[r].x * k, prof[r].y, c.y + out.y * prof[r].x * k))
+			pts.append(Vector3(c.x + out.x * prof[r].x * k, y + prof[r].y, c.y + out.y * prof[r].x * k))
 	var nrm: Array[Vector3] = []
 	nrm.resize(pts.size())
 	nrm.fill(Vector3.ZERO)
@@ -365,7 +432,7 @@ func _coast(lo: Vector2, hi: Vector2) -> ArrayMesh:
 	return st.commit()
 
 
-func _plant(lo: Vector2, hi: Vector2, key: String, level: Dictionary, clear: Array[Rect2], calm: Array[Vector2]) -> void:
+func _plant(lo: Vector2, hi: Vector2, key: String, level: Dictionary, clear: Array[Rect2], calm: Array[Vector2], y := 0.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(lo))
 	var grass: Array[Transform3D] = []
@@ -393,13 +460,13 @@ func _plant(lo: Vector2, hi: Vector2, key: String, level: Dictionary, clear: Arr
 				continue
 			var turn := Basis(Vector3.UP, rng.randf() * TAU)
 			var tall := rng.randf_range(0.7, 1.05) * (0.8 + 0.6 * clampf(lush, -0.4, 0.7))
-			grass.append(Transform3D(turn * Basis.from_scale(Vector3(1.0, tall, 1.0)), Vector3(p.x, -0.01, p.y)))
+			grass.append(Transform3D(turn * Basis.from_scale(Vector3(1.0, tall, 1.0)), Vector3(p.x, y - 0.01, p.y)))
 			if quiet or way > 0.02:
 				continue
 			if lush > 0.42 and near < 0.35 and edge > 0.25 and edge < 1.4 and rng.randf() < 0.13:
-				bush.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.65, 1.15)), Vector3(p.x, 0.0, p.y)))
+				bush.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.65, 1.15)), Vector3(p.x, y, p.y)))
 			elif _noise.get_noise_2d(p.x * 2.4 + 90.0, p.y * 2.4) > 0.22 and rng.randf() < 0.3:
-				flower.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.8, 1.2)), Vector3(p.x, 0.0, p.y)))
+				flower.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.8, 1.2)), Vector3(p.x, y, p.y)))
 		x += step
 	var c: Array = level["materials"][key]
 	_multi("tuft", grass, [], false, Color(float(c[0]), float(c[1]), float(c[2])), 1.0)

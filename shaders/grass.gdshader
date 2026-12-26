@@ -11,10 +11,12 @@ uniform float paths = 1.0;   // 1 = il canale G e' un sentiero (isole), 0 = e' l
 uniform vec3 walker = vec3(1000.0);
 
 varying vec3 col;
+varying float over;   // quota sopra i piedi del robot: l'erba di una terrazza che lo copre si apre con lei
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 root = MODEL_MATRIX[3].xz;
+	over = w.y - walker.y;
 	float k = COLOR.r * COLOR.r;
 	float gust = textureLod(noise_tex, root * 0.03 - vec2(TIME * 0.05, TIME * 0.02), 0.0).r;
 	vec3 push = vec3(gust - 0.35, 0.0, (gust - 0.4) * 0.5) * 0.32 * k;
@@ -32,6 +34,12 @@ void vertex() {
 }
 
 void fragment() {
+	if (!IN_SHADOW_PASS && over > 0.6 && over < 5.0) {
+		vec3 hv = (VIEW_MATRIX * vec4(walker + vec3(0.0, 0.6, 0.0), 1.0)).xyz;
+		if (VERTEX.z > hv.z + 0.5 && length(VERTEX.xy / VERTEX.z - hv.xy / hv.z) * -hv.z < 1.7) {
+			discard;
+		}
+	}
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

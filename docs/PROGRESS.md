@@ -175,10 +175,16 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
   - [x] **Nuovo aspetto delle isole** (riferimento: Tunic). `scripts/isle_art.gd` calcola al caricamento una mappa del suolo (ombre di contatto, sentieri dai `paths` del livello), coste irregolari, prato fitto, cespugli e fiori; `meadow.gdshaderinc` da' lo stesso colore a terreno ed erba. Forme morbide in `mesh_kit.gd` (`lathe`, `blob`): alberi, abeti, abitanti con viso, braccia e oggetti; tetti a tegole. Fisica e validatore vedono ancora le scatole.
     - Attorno ai guardiani l'erba resta rada e gli enigmi restano puliti: i segni a terra devono leggersi.
     - Costo misurato: da 1 a 3 ms di GPU in piu' sulle isole (tutte sotto gli 8 ms a 1280x720; le misure oscillano di circa 1 ms).
-    - La riga dei comandi svanisce dopo 40 s. Da fare: dislivelli veri sulle isole (toccano fisica e validatore).
+    - La riga dei comandi svanisce dopo 40 s.
   - [x] **Stesso trattamento per cortile, archivio, zone laterali e Citta' Copiata**: pietra piu' liscia con i mattoni a tratti, erba che si riprende il pavimento (`WILD` per zona in isle_art.gd), edera sui muri rivolti alla camera, ombre di contatto, tinte di zona meno monocrome (`_soften`).
     - **Dopo ogni modifica a `levels/*.json` o a `isle_art.gd` (alzare `VERSION`)**: `godot --headless --path . --script tools/bake_dress.gd -- --carto-test`. Il calcolo dura oltre 4 s e non va fatto all'avvio; `art_test` fallisce se `levels/dress.bin` e' vecchio.
     - Costo: circa 1 ms di GPU in piu' nelle zone vecchie. Attenzione alle misure in fila: dal terzo giro il portatile rallenta anche le scene non toccate.
+  - [x] **Robot, nemici, Margine e dislivelli**
+    - `MeshKit.new(true)` = pezzi arrotondati e lisci: le stesse chiamate `box`/`frustum`, senza spigoli. Lo usano robot e tutti i nemici. Robot nuovo: testone, maschera con due occhi, sciarpa rossa che si muove (`_tails`).
+    - Margine: acquerello e ombre di contatto in paper.gdshader, bordi a fogli strappati ed erba ritagliata (`_sketch` in isle_art.gd).
+    - Terrazze: tabella `TERRACES` in tools/make_isles.py (otto, da 1 a 1,6 m, nove rampe). Cio' che ci sta sopra sale da solo; campane e specchi vanno alzati con `high()`, e la generazione si ferma se qualcosa resta sepolto.
+    - Il forziere della perla e' nascosto dietro la terrazza delle Saline. Le terrazze che coprono il robot si aprono a retino.
+    - Prove: il validatore controlla che ogni terrazza si salga solo dalla sua rampa, isles_test la fa salire al robot vero.
   - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 

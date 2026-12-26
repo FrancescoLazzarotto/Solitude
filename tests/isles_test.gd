@@ -298,5 +298,44 @@ func _initialize() -> void:
 		check("%s: non resta sospeso sul vuoto" % kind, b.arena.grow(0.3).has_point(Vector2(b.global_position.x, b.global_position.z)), str(b.global_position))
 		b.set_physics_process(false)
 
+	print("=== TERRAZZE ===")
+	p = main.player   # i salvataggi hanno ricreato la partita
+	main.scenes_auto = false
+	main._scene_queue.clear()
+	main.dialogue.close()
+	var cam: Camera3D = main.camera
+	var right := Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized()
+	var down := Vector3(cam.global_basis.z.x, 0, cam.global_basis.z.z).normalized()
+	for e in main.enemies:
+		e.set_physics_process(false)
+		e.global_position.y -= 60.0
+	for wd: Dictionary in main._level["wedges"]:
+		if not str(wd["id"]).begins_with("city_vramp"):
+			continue
+		var a := Vector3(wd["start"][0], 0, wd["start"][2])
+		var b := Vector3(wd["end"][0], wd["end"][1], wd["end"][2])
+		var way := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+		p.teleport_to(a - way * 0.45 + Vector3(0, 0.05, 0))
+		await ticks(3)
+		var goal := b + way * 0.7
+		var best := 99.0
+		for i in range(240):
+			var to := goal - p.global_position
+			to.y = 0.0
+			best = minf(best, p.global_position.distance_to(goal))
+			if best < 0.35:
+				break
+			to = to.normalized()
+			for act: Array in [["move_right", right], ["move_left", -right], ["move_down", down], ["move_up", -down]]:
+				var f := to.dot(act[1])
+				if f > 0.05:
+					Input.action_press(act[0], f)
+				else:
+					Input.action_release(act[0])
+			await physics_frame
+		for act: String in ["move_right", "move_left", "move_down", "move_up"]:
+			Input.action_release(act)
+		check("%s: il robot sale a piedi fino in cima (%.1f m)" % [wd["id"], b.y], best < 0.4, "manca %.2f, e' a %s" % [best, p.global_position])
+
 	print("=== FALLITI: %d ===" % fails)
 	quit(fails)

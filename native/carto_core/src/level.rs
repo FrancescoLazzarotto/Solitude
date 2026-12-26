@@ -931,7 +931,7 @@ mod tests {
     fn slice_json_parses_and_is_well_formed() {
         let l = slice();
         assert_eq!(l.name, "slice");
-        assert!(l.solids.len() > 15 && l.wedges.len() == 7);
+        assert!(l.solids.len() > 15 && l.wedges.len() >= 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas", "city_inkwell", "city_folio", "city_quill",
             "isle_port", "isle_wood", "isle_acorn", "isle_wind", "isle_feather", "isle_salt", "isle_pearl", "isle_wreck", "isle_rum", "isle_page"]);
@@ -1419,6 +1419,31 @@ mod tests {
         assert!(!r[g.idx(ix, iz)]);
         // Fuori dalla mappa non e' raggiungibile nulla.
         assert!(g.cell_of(-100.0, 0.0).is_none());
+    }
+
+    #[test]
+    fn island_terraces_are_climbed_only_by_their_ramps() {
+        let l = slice();
+        let mut flat = slice();
+        flat.wedges.retain(|w| !w.id.starts_with("city_vramp"));
+        let keys = BTreeSet::new();
+        let (g, h) = (build_grid(&l, &keys), build_grid(&flat, &keys));
+        let mut seen = 0;
+        for w in l.wedges.iter().filter(|w| w.id.starts_with("city_vramp")) {
+            let d = [w.end[0] - w.start[0], w.end[2] - w.start[2]];
+            let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
+            let foot = [w.start[0] - d[0] / len * 0.4, w.start[2] - d[1] / len * 0.4];
+            let top = [w.end[0] + d[0] / len * 0.6, w.end[2] + d[1] / len * 0.6];
+            let up = |g: &Grid| {
+                let r = reach_from(g, foot[0], foot[1]);
+                let (x, z) = g.cell_of(top[0], top[1]).unwrap();
+                r[g.idx(x, z)]
+            };
+            assert!(up(&g), "{}: la rampa non si sale", w.id);
+            assert!(!up(&h), "{}: si sale anche senza rampa", w.id);
+            seen += 1;
+        }
+        assert!(seen >= 8);
     }
 
     #[test]

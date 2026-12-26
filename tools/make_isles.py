@@ -32,14 +32,50 @@ def build(g):
     def bridge(i, x0, z0, x1, z1, key, span):
         P['bridges'].append({'id': 'isle_' + i, 'city': True, 'min': [x0, -0.3, z0 + OZ], 'max': [x1, 0, z1 + OZ], 'requires': key, 'span': span, 'style': 'ink'})
 
+    # Terrazze: (x0, z0, x1, z1, altezza, materiale, rampe). Rampa: (piede x, z, cima x, z, larghezza), pendenza al massimo 0.5.
+    # Tutto cio' che viene messo dentro una terrazza sale da solo alla sua quota.
+    TERRACES = [
+        (-9, 150, -3, 153.5, 1.4, 'grass', [(-4.25, 156.5, -4.25, 153.5, 2.0)]),
+        (-28, 162, -22, 165, 1.5, 'grass', [(-18.75, 163.5, -22, 163.5, 2.4)]),
+        (-28, 147, -21.5, 149, 1.2, 'grass', [(-19, 148, -21.5, 148, 1.75)]),
+        (22, 161.5, 28, 165, 1.6, 'moor', [(18.5, 163.25, 22, 163.25, 2.5)]),
+        (17.5, 143, 21, 149, 1.2, 'moor', [(23.5, 146, 21, 146, 3.0), (15, 145.5, 17.5, 145.5, 2.5)]),
+        (-28, 170.75, -22, 173, 1.6, 'salt', [(-18.5, 171.875, -22, 171.875, 2.25)]),
+        (22.5, 185, 28, 188.5, 1.3, 'dock', [(25.5, 191.25, 25.5, 188.5, 2.5)]),
+        (-5, 208, 5, 213, 1.0, 'grass', [(0, 205.75, 0, 208, 3.0)]),
+    ]
+
+    def high(x, z):
+        for x0, z0, x1, z1, h, _m, _r in TERRACES:
+            if x0 <= x <= x1 and z0 <= z <= z1:
+                return h
+        return 0.0
+
+    def on_ramp(x, z):
+        for t in TERRACES:
+            for ax, az, bx, bz, w in t[6]:
+                along_x = az == bz
+                lo, hi = (min(ax, bx), az - w / 2), (max(ax, bx), az + w / 2)
+                if not along_x:
+                    lo, hi = (ax - w / 2, min(az, bz)), (ax + w / 2, max(az, bz))
+                if lo[0] - .4 <= x <= hi[0] + .4 and lo[1] - .4 <= z <= hi[1] + .4:
+                    return True
+        return False
+
+    def lift(e, x, z):
+        e['pos'][1] = round(e['pos'][1] + high(x, z), 2)
+
     def enemy(x, z, kind, **e):
         g['enemy'](x, z + OZ, kind, **e)
+        lift(P['enemies'][-1], x, z)
 
     def note(i, x, z, t, s):
         g['note']('isle_' + i, x, z + OZ, t, s)
+        lift(P['notes'][-1], x, z)
 
     def chest(i, x, z, *a, **k):
         g['chest']('isle_' + i, x, z + OZ, *a, **k)
+        lift(next(c for c in P['chests'] if c['id'] == 'isle_' + i), x, z)
 
     def shrine(i, x, z, sx, sz):
         g['shrine']('isle_' + i, x, z + OZ, sx, sz + OZ)
@@ -48,10 +84,12 @@ def build(g):
         g['zone'](i, x0, z0 + OZ, x1, z1 + OZ, amb, sun, fog)
 
     def put(kind, x, z, *a, **k):
+        if 'y' not in k:
+            k['y'] = high(x, z)
         g['put'](kind, x, z + OZ, *a, **k)
 
     def item(i, x, z, *a):
-        g['item'](i, x, z + OZ, *a)
+        g['item'](i, x, z + OZ, *a, y=high(x, z))
 
     def grid(i, kind, x, z, rows, pitch, toast, **extra):
         """Enigma a griglia. `pos` e' il punto da raggiungere per il validatore."""
@@ -91,6 +129,18 @@ def build(g):
         [[5.6, 173.6], [8.5, 176.4], [8.6, 180.0], [8, 182.2]],
     ]
 
+    for x0, z0, x1, z1, h, mat, ramps in TERRACES:
+        n[0] += 1
+        d['solids'].append({'id': 'city_vterr_%d' % n[0], 'min': [x0, 0, z0 + OZ], 'max': [x1, h, z1 + OZ], 'mat': mat})
+        for ax, az, bx, bz, w in ramps:
+            n[0] += 1
+            length = abs(ax - bx) + abs(az - bz)
+            assert h / length <= 0.53, ('rampa ripida', ax, az, h / length)
+            d['wedges'].append({'id': 'city_vramp_%d' % n[0], 'start': [ax, 0, az + OZ], 'end': [bx, h, bz + OZ], 'width': w, 'mat': mat})
+            if mat != 'dock':   # il passaggio consumato che invita a salire
+                ux, uz = (bx - ax) / length, (bz - az) / length
+                d['paths'].append([[ax - ux * 1.2, az - uz * 1.2 + OZ], [bx + ux * 1.0, bz + uz * 1.0 + OZ]])
+
     # --- Il molo e il Porto --------------------------------------------------------------------------------------
     zone('isles', -12.5, 131, 12.5, 168.5, [0.58, 0.66, 0.84], [1.0, 0.9, 0.72], [0.3, 0.44, 0.54])
     isle(-3, 132, 3, 139, 'sand')
@@ -124,7 +174,7 @@ def build(g):
     bridge('wd2', -19, 135, -16, 138, 'wdx', 'z')
     bridge('wood_back', -12, 132.6, -3, 134.8, 'mb_stag', 'x')
     shrine('wood', -15.0, 163.4, -16.4, 162.4)
-    for x, z, k in ((-15.6, 146.6, 'thorn'), (-17.6, 140.0, 'thorn'), (-19.0, 147.2, 'skitter'), (-15.4, 141.4, 'mender')):
+    for x, z, k in ((-15.6, 146.6, 'thorn'), (-17.6, 140.0, 'thorn'), (-17.6, 146.4, 'skitter'), (-15.4, 141.4, 'mender')):
         enemy(x, z, k, group='wd_a')
     enemy(-17.4, 154.4, 'thorn')
     enemy(-24.0, 163.4, 'skitter')
@@ -156,7 +206,7 @@ def build(g):
         {'min': [22.6, 136.0 + OZ], 'max': [28.0, 143.6 + OZ], 'push': [-4.6, 0.0], 'period': 3.6, 'on': 1.3, 'phase': 1.2},
     ]
     shrine('wind', 15.0, 163.2, 16.6, 162.4)
-    shrine('wind2', 14.6, 147.4, 16.0, 146.6)
+    shrine('wind2', 14.6, 147.4, 16.2, 148.2)
     enemy(26.0, 154.0, 'gull')
     enemy(16.0, 154.2, 'gull')
     enemy(20.0, 145.4, 'gull')
@@ -165,9 +215,9 @@ def build(g):
     enemy(20.5, 123.4, 'vane', grants='mb_vane', toast="La Banderuola fa un ultimo giro e indica una direzione sola.\nIl vento, per educazione, la segue.")
     chest('wind', 26.2, 121.0, 270, [0.6, 0.85, 1.0], "Il NOME DEL VENTO.\nCambia ogni volta che lo pronunci. È sempre giusto.", grants='n_wind', requires='mb_vane')
     chest('feather', 26.8, 134.6, 270, [0.8, 0.9, 1.0], "Una penna di gabbiano, leggerissima: fiaschette massime +1.", bonus={'max_flasks': 1})
-    note('wind1', 26.6, 163.4, "Regola dei fanalisti",
+    note('wind1', 23.4, 164.4, "Regola dei fanalisti",
          "Chi tocca una lanterna scuote anche quelle che le stanno accanto.\nTocca due volte la stessa e non hai fatto niente: l'ordine non conta, conta quali.")
-    note('wind2', 18.6, 147.8, "Appeso a un palo",
+    note('wind2', 18.4, 148.2, "Appeso a un palo",
          "Il vento respira. Soffia, si ferma, soffia. Passa mentre prende fiato,\ne se ti coglie a metà cammina contro, non via.")
 
     # --- Le Saline (sud-ovest): la crosta che regge e quella che no -----------------------------------------------------
@@ -188,10 +238,10 @@ def build(g):
     for x, z, k in ((-24.4, 193.0, 'crab'), (-18.6, 196.4, 'crab'), (-25.6, 197.0, 'bomber')):
         enemy(x, z, k, group='sl_a')
     enemy(-16.0, 173.0, 'crab')
-    enemy(-24.0, 172.0, 'sentinel')
+    enemy(-24.6, 171.9, 'sentinel')
     enemy(-20.0, 214.0, 'queen', grants='mb_queen', toast="La Regina del Sale si ritira nel guscio, e il guscio resta lì.\nIl suo sigillo si scioglie.")
     chest('salt', -26.2, 217.0, 90, [1.0, 0.75, 0.85], "Il NOME DEL SALE.\nPizzica sulla lingua, come tutte le cose vere.", grants='n_salt', requires='mb_queen')
-    chest('pearl', -26.4, 179.4, 90, [1.0, 0.9, 0.95], "Una perla storta, bellissima: salute massima +1.", bonus={'max_hp': 1})
+    chest('pearl', -27.0, 169.75, 90, [1.0, 0.9, 0.95], "Una perla storta, bellissima: salute massima +1.", bonus={'max_hp': 1})
     note('salt1', -20.4, 178.6, "Per chi attraversa",
          "Fermati sul bordo e guarda: il sale buono brilla per un momento, passo dopo passo.\nPoi si spegne. Quello che ricordi è il ponte.")
     note('salt2', -26.6, 191.6, "Lettera non spedita",
@@ -213,7 +263,7 @@ def build(g):
         d['solids'].append({'id': 'city_vhull_%d' % n[0], 'min': [round(hx - w / 2, 2), -0.4, hz - dep / 2 + OZ], 'max': [round(hx + w / 2, 2), 1.35, hz + dep / 2 + OZ], 'mat': 'dock'})
     bridge('wr1', 18, 181, 21, 185, 'wr1', 'z')
     P['bells'].append({'grants': 'wr2', 'bells': [
-        {'id': 'bow', 'name': 'la campana della Fortuna', 'pos': [25.6, 0, 187.2 + OZ], 'radius': 1.8, 'pitch': 0.8, 'color': [0.4, 0.8, 0.95]},
+        {'id': 'bow', 'name': 'la campana della Fortuna', 'pos': [25.6, high(25.6, 187.2), 187.2 + OZ], 'radius': 1.8, 'pitch': 0.8, 'color': [0.4, 0.8, 0.95]},
         {'id': 'mast', 'name': 'la campana della Pazienza', 'pos': [14.2, 0, 194.6 + OZ], 'radius': 1.8, 'pitch': 1.0, 'color': [0.9, 0.8, 0.5]},
         {'id': 'stern', 'name': 'la campana della Nonna Ada', 'pos': [14.4, 0, 187.2 + OZ], 'radius': 1.8, 'pitch': 1.26, 'color': [0.95, 0.55, 0.5]},
         {'id': 'keel', 'name': 'la campana senza nome', 'pos': [25.4, 0, 194.8 + OZ], 'radius': 1.8, 'pitch': 1.5, 'color': [0.7, 0.7, 0.8]}]})
@@ -257,7 +307,7 @@ def build(g):
 
     # --- Oggetti degli incarichi -----------------------------------------------------------------------------------------
     SHELL = [1.0, 0.75, 0.6]
-    item('shell1', -27.0, 145.6, 'qj_start', "una conchiglia verde", "Una conchiglia col muschio dentro. All'orecchio fa rumore di foglie.", SHELL)
+    item('shell1', -26.8, 146.3, 'qj_start', "una conchiglia verde", "Una conchiglia col muschio dentro. All'orecchio fa rumore di foglie.", SHELL)
     item('shell2', 14.4, 134.8, 'qj_start', "una conchiglia bianca", "Una conchiglia così leggera che il vento la suona.", SHELL)
     item('shell3', -14.0, 198.0, 'qj_start', "una conchiglia rosa", "Una conchiglia incrostata di sale. Se la lecchi, la lingua pizzica.", SHELL)
     item('shell4', 26.6, 202.6, 'qj_start', "una conchiglia blu", "Una conchiglia con dentro un'altra conchiglia, più piccola, uguale.", SHELL)
@@ -275,11 +325,12 @@ def build(g):
         area = (x1 - x0) * (z1 - z0)
         for _ in range(int(area / (7 if mat == 'g' else 13))):
             x, z = rnd.uniform(x0 + .5, x1 - .5), rnd.uniform(z0 + .5, z1 - .5) + OZ
-            if any(a - .2 < x < c + .2 and b - .2 < z < e + .2 for a, b, c, e, _i in g['KEEP']):
+            if on_ramp(x, z - OZ) or any(a - .2 < x < c + .2 and b - .2 < z < e + .2 for a, b, c, e, _i in g['KEEP']):
                 continue
             kind = {'g': 'plant', 'm': rnd.choice(['plant', 'rubble']), 'w': 'rubble', 's': 'crystal'}[mat]
             col = {'plant': [0.2, 0.46, 0.2] if mat == 'g' else [0.42, 0.5, 0.3], 'rubble': [0.46, 0.46, 0.48], 'crystal': [0.95, 0.8, 0.86]}[kind]
             g['deco'](kind, x, z, rnd.uniform(.6, 1.2) * (0.6 if kind == 'crystal' else 1), col)
+            lift(d['decor'][-1], x, z - OZ)
     # Scogli nel mare: solo aspetto.
     for x, z in ((-11.2, 147), (11.0, 146.5), (-6, 143), (6.4, 141), (10.6, 163.6), (-11, 167.4), (-10, 185), (10, 184), (-10.4, 203), (9.6, 205), (-20, 136.6), (20.4, 140.2), (-26, 186), (-13.6, 185), (25, 183), (14, 199.2), (-8, 214), (8, 212)):
         put('reef', x, z, rnd.randrange(360), y=-2.2)
@@ -306,16 +357,15 @@ def build(g):
     put('barrel', 2.4, 138.2)
     put('crate', 2.4, 136.6)
     # Bosco.
-    for x, z in ((-27.0, 153.2), (-23.0, 153.2), (-19.2, 163.8), (-14.0, 156.0), (-27.2, 139.2), (-22.8, 139.0), (-14.8, 143.8), (-23.2, 148.2), (-27.0, 134.0), (-23.0, 127.0), (-13.2, 127.2), (-17.0, 127.0), (-24.8, 134.2), (-16.2, 158.4)):
+    for x, z in ((-27.0, 153.2), (-23.0, 153.2), (-16.8, 164.2), (-14.0, 156.0), (-27.2, 139.2), (-22.8, 139.0), (-14.8, 143.8), (-23.2, 148.2), (-27.0, 134.0), (-23.0, 127.0), (-13.2, 127.2), (-17.0, 127.0), (-24.8, 134.2), (-16.2, 158.4)):
         put('pine' if (x * 3 + z) % 2 < 1.2 else 'tree', x, z)
-    put('rock', -21.6, 163.8)
     put('column', -27.0, 131.2)
     put('column', -13.0, 130.0)
     # Crinale: mulini e massi battuti dal vento.
-    put('windmill', 27.0, 159.0, 200)
+    put('windmill', 26.4, 162.9, 200)
     put('windmill', 14.6, 157.6, 160)
-    put('rock', 24.8, 163.8)
-    put('rock', 18.6, 144.2)
+    put('rock', 27.0, 157.0)
+    put('rock', 19.25, 143.8)
     put('rock', 13.9, 121.4 + 1.8)
     put('lamp', 13.8, 160.8)
     put('sign', 13.8, 144.0)
@@ -338,7 +388,7 @@ def build(g):
     put('mast', 17.0, 189.6)
     put('mast', 24.8, 204.0)
     put('boat', 10.4, 170.6 + 4.6, 120)
-    put('boat', 23.4, 189.6, 60)
+    put('boat', 15.8, 191.8, 60)
     put('boat', 14.4, 209.6, 200)
     put('crates', 27.0, 175.0, 90)
     put('barrel', 27.2, 180.2)
@@ -351,3 +401,10 @@ def build(g):
     put('pine', 4.2, 211.6)
     put('bench', 3.8, 205.4, 270)
     put('lamp', -4.4, 208.0)
+
+    # Niente deve restare sepolto dentro una terrazza.
+    for group in ('enemies', 'notes', 'chests', 'shrines', 'items'):
+        for e in P[group]:
+            assert e['pos'][2] < 135 or e['pos'][1] >= high(e['pos'][0], e['pos'][2] - OZ) - 0.01, (group, e)
+    for e in [b for q in P['bells'] for b in q['bells']] + [m for q in P['beams'] for m in q['mirrors']]:
+        assert e['pos'][2] < 135 or e['pos'][1] >= high(e['pos'][0], e['pos'][2] - OZ) - 0.01, e

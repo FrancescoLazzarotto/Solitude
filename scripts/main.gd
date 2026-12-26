@@ -302,7 +302,9 @@ func _build_level() -> void:
 		match key:
 			"inlay": mats[key] = _mat(tint.darkened(0.25).lerp(Color(0.5, 0.55, 0.55), 0.35), 0.05)   # intarsi: una vena di luce nel pavimento
 			"prop": continue
-			"paper": mats[key] = LevelArt.paper_material(tint, noise)
+			"paper":
+				mats[key] = LevelArt.paper_material(tint, noise)
+				_earth_mats[key] = mats[key]
 			"grass", "sand", "moor", "salt", "dock", "wreck", "rock", "pale": 
 				mats[key] = LevelArt.earth_material(key, tint, noise)
 				_earth_mats[key] = mats[key]
@@ -318,7 +320,7 @@ func _build_level() -> void:
 		var hi := LevelData.v3(sd["max"])
 		if str(sd["id"]).begins_with("city_crust"):   # la crosta di sale la costruisce il suo enigma
 			continue
-		if lo.z > ISLES_Z and sd["mat"] in LevelArt.EARTH and sd["mat"] != "rock":
+		if lo.z > ISLES_Z and sd["mat"] in LevelArt.EARTH and sd["mat"] != "rock" and not str(sd["id"]).begins_with("city_vterr"):
 			_isles.append(Vector4(lo.x, lo.z, hi.x, hi.z))
 		if bool(sd.get("collide", true)) and not str(sd["id"]).begins_with("city_erasable"):
 			_box_body(lo, hi)
@@ -1983,7 +1985,7 @@ func _process(delta: float) -> void:
 	DecorScript.set_walker(decor_nodes, player.global_position)
 	if _isle_art != null:
 		DecorScript.set_walker(_isle_art.nodes, player.global_position)
-	for m in _stone_mats:
+	for m: ShaderMaterial in _stone_mats + _earth_mats.values():
 		m.set_shader_parameter("hero", target_pos - Vector3(0, 0.8, 0))
 	_update_interaction()
 	_update_boss_bar()

@@ -6,9 +6,11 @@ extends RefCounted
 var _st := SurfaceTool.new()
 var base := Transform3D.IDENTITY   ## posa applicata a tutto cio' che si aggiunge (per comporre piu' oggetti in una mesh)
 var faces := 0
+var round_kit := false   ## pezzi arrotondati e lisci (robot e nemici): le stesse chiamate, ma niente spigoli vivi
 
 
-func _init() -> void:
+func _init(p_round := false) -> void:
+	round_kit = p_round
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
@@ -38,6 +40,9 @@ func poly(pts: PackedVector3Array, center: Vector3, xf: Transform3D, col: Color)
 
 ## Scatola con gli spigoli smussati di `c` metri (gli spigoli prendono luce: e' cio' che toglie l'aspetto "cubo").
 func box(size: Vector3, c: float, pos := Vector3.ZERO, col := Color.WHITE, basis := Basis.IDENTITY) -> void:
+	if round_kit:
+		_round_box(size, c, pos, col, basis)
+		return
 	var xf := Transform3D(basis, pos)
 	var h := size * 0.5
 	c = clampf(c, 0.0, minf(h.x, minf(h.y, h.z)) * 0.95)
@@ -77,6 +82,9 @@ func box(size: Vector3, c: float, pos := Vector3.ZERO, col := Color.WHITE, basis
 
 ## Tronco di cono (o cono, con r1 = 0) con `sides` lati, asse Y locale, da y=0 a y=height.
 func frustum(r0: float, r1: float, height: float, sides: int, pos := Vector3.ZERO, col := Color.WHITE, basis := Basis.IDENTITY) -> void:
+	if round_kit:
+		_round_frustum(r0, r1, height, sides, pos, col, basis)
+		return
 	var xf := Transform3D(basis, pos)
 	var mid := Vector3(0, height * 0.5, 0)
 	var bottom := PackedVector3Array()
@@ -98,6 +106,73 @@ func frustum(r0: float, r1: float, height: float, sides: int, pos := Vector3.ZER
 		poly(bottom, mid, xf, col)
 	if r1 > 0.0001:
 		poly(top, mid, xf, col)
+
+
+## Piu' scuro verso terra: un'ombra di contatto finta, dipinta nei vertici.
+static func _grounded(col: Color, y: float) -> Color:
+	var k := lerpf(0.66, 1.06, smoothstep(0.0, 0.95, y))
+	return Color(col.r * k, col.g * k, col.b * k, col.a)
+
+
+## Scatola con spigoli e angoli tondi: un cubo "gonfiato" in cui ogni ottavo di sfera sta in un angolo.
+func _round_box(size: Vector3, c: float, pos: Vector3, col: Color, basis: Basis) -> void:
+	var h := size * 0.5
+	var least := minf(h.x, minf(h.y, h.z))
+	c = clampf(maxf(c * 1.7, least * 0.5), 0.0, least * 0.98)
+	var inner := h - Vector3(c, c, c)
+	var xf := base * Transform3D(basis, pos)
+	faces += 1
+	var ts: Array = [[-1.0, -1.0], [0.0, -1.0], [0.0, 1.0], [1.0, 1.0]]
+	if c > 0.08:
+		ts = [[-1.0, -1.0], [-0.42, -1.0], [0.0, -1.0], [0.0, 1.0], [0.42, 1.0], [1.0, 1.0]]
+	var m := ts.size()
+	for a in range(3):
+		var b := (a + 1) % 3
+		var d := (a + 2) % 3
+		for sa: float in [-1.0, 1.0]:
+			var ps := PackedVector3Array()
+			var ns := PackedVector3Array()
+			for u: Array in ts:
+				for v: Array in ts:
+					var dir := Vector3.ZERO
+					dir[a] = sa
+					dir[b] = u[0]
+					dir[d] = v[0]
+					dir = dir.normalized()
+					var at := dir * c
+					at[a] += sa * inner[a]
+					at[b] += float(u[1]) * inner[b]
+					at[d] += float(v[1]) * inner[d]
+					ps.append(xf * at)
+					ns.append((xf.basis * dir).normalized())
+			for i in range(m - 1):
+				for j in range(m - 1):
+					var q := [i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1]
+					for t: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+						if (ps[t[1]] - ps[t[0]]).cross(ps[t[2]] - ps[t[0]]).dot(ns[t[0]]) > 0.0:
+							t = [t[0], t[2], t[1]]
+						for k: int in t:
+							_st.set_normal(ns[k])
+							_st.set_color(_grounded(col, ps[k].y))
+							_st.add_vertex(ps[k])
+
+
+## Tronco di cono tornito: bordi stondati, punte smussate.
+func _round_frustum(r0: float, r1: float, height: float, sides: int, pos: Vector3, col: Color, basis: Basis) -> void:
+	var big := maxf(r0, r1)
+	var lip := minf(minf(0.07, height * 0.32), big * 0.35)
+	var prof := PackedVector2Array()
+	var a0 := maxf(r0, big * 0.12)
+	var a1 := maxf(r1, big * 0.12)
+	prof.append(Vector2(0, 0))
+	prof.append(Vector2(maxf(0.0, a0 - lip), 0))
+	prof.append(Vector2(a0 - lip * 0.25, lip * 0.3))
+	prof.append(Vector2(lerpf(a0, a1, lip / height), lip))
+	prof.append(Vector2(lerpf(a0, a1, 1.0 - lip / height), height - lip))
+	prof.append(Vector2(a1 - minf(lip, a1) * 0.25, height - lip * 0.3))
+	prof.append(Vector2(maxf(0.0, a1 - lip), height))
+	prof.append(Vector2(0, height))
+	lathe(prof, 16 if big > 0.25 else (10 if big > 0.08 else 6), pos, col, col, basis)
 
 
 ## Scheggia di cristallo: prisma esagonale che si allarga appena e finisce a punta.
@@ -172,7 +247,8 @@ func lathe(profile: PackedVector2Array, sides: int, pos := Vector3.ZERO, lo := C
 		var p := pts[i]
 		var n := nrm[i].normalized() if nrm[i].length_squared() > 1e-12 else Vector3.UP
 		_st.set_normal((xf.basis * n).normalized())
-		_st.set_color(lo.lerp(hi, clampf((p.y - y0) / span, 0.0, 1.0)))
+		var tone := lo.lerp(hi, clampf((p.y - y0) / span, 0.0, 1.0))
+		_st.set_color(_grounded(tone, (xf * p).y) if round_kit else tone)
 		_st.add_vertex(xf * p)
 
 

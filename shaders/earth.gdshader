@@ -6,6 +6,7 @@ shader_type spatial;
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.5);
+uniform vec3 hero = vec3(0.0, -1000.0, 0.0);   // i piedi del robot: le terrazze che lo coprono si aprono (vedi stone.gdshader)
 uniform int kind = 0;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 
@@ -23,7 +24,22 @@ void vertex() {
 	wnrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
+float bayer(vec2 px) {
+	ivec2 q = ivec2(px) & ivec2(3);
+	int m = ((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1);
+	return (float(m) + 0.5) / 16.0;
+}
+
 void fragment() {
+	if (!IN_SHADOW_PASS && hero.y > -100.0 && wpos.y > hero.y + 0.6) {
+		vec3 hv = (VIEW_MATRIX * vec4(hero + vec3(0.0, 0.6, 0.0), 1.0)).xyz;
+		if (VERTEX.z > hv.z + 0.5) {
+			float apart = length(VERTEX.xy / VERTEX.z - hv.xy / hv.z) * -hv.z;
+			if (smoothstep(1.0, 2.3, apart) < bayer(FRAGCOORD.xy) - 0.1) {
+				discard;
+			}
+		}
+	}
 	vec3 wn = normalize(wnrm);
 	vec2 p = wpos.xz;
 	bool top = wn.y > (kind == 0 ? 0.42 + 0.3 * (texture(noise_tex, p * 0.4).r - 0.5) : 0.6);
