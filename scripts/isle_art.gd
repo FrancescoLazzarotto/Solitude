@@ -20,7 +20,7 @@ const COAST := ["grass", "moor", "sand", "salt", "pale"]
 const PETALS := [Color(0.98, 0.94, 0.86), Color(1.0, 0.78, 0.32), Color(0.78, 0.62, 0.98), Color(1.0, 0.55, 0.5)]
 
 const BAKED := "res://levels/dress.bin"
-const VERSION := 2   ## da alzare quando cambia questo file: invalida dress.bin
+const VERSION := 3   ## da alzare quando cambia questo file: invalida dress.bin
 
 var data := {"coasts": [], "groups": []}      ## cio' che si salva: coste (vertici, normali) e gruppi di istanze
 var ground: ImageTexture
@@ -280,7 +280,7 @@ func dress_ruins(level: Dictionary, clear: Array[Rect2], patina: Callable) -> vo
 func _climb(level: Dictionary, patina: Callable, rng: RandomNumberGenerator) -> void:
 	var by_zone := {}
 	for sd: Dictionary in level["solids"]:
-		if str(sd["mat"]) != "wall" or float(sd["max"][2]) > PAPER_Z:
+		if (str(sd["mat"]) != "wall" and not str(sd["id"]).begins_with("city_vterr")) or float(sd["max"][2]) > PAPER_Z:
 			continue
 		var lo := LevelData.v3(sd["min"])
 		var hi := LevelData.v3(sd["max"])

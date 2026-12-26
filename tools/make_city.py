@@ -47,6 +47,37 @@ def floor(x0, z0, x1, z1):
     solid([x0, -4, z0], [x1, 0, z1], 'ground', 'floor')
 
 
+# Le rampe stanno contro un muro: un vicolo cieco fra rampa e muro intrappola i nemici.
+# Terrazze della citta': (x0, z0, x1, z1, altezza, rampe), rampa = (piede x, z, cima x, z, larghezza), pendenza al massimo 0.5.
+# Cio' che ci si mette sopra sale da solo. Mai accanto a una finestra (davanzale 0.6) ne' a un muro esterno basso (0.9) senza parapetto.
+TERRACES = [
+    (-3.75, 34.0, -0.25, 37.75, 1.25, [(-6.25, 36.75, -3.75, 36.75, 2.0)]),      # ingresso: il forziere del cuore
+    (9.5, 46.5, 13.75, 49.75, 1.25, [(10.875, 44.0, 10.875, 46.5, 1.75)]),       # piazza: il belvedere
+    (-17.0, 26.0, -14.25, 29.5, 1.0, [(-15.0, 31.5, -15.0, 29.5, 1.5)]),         # Chiuse: la prima leva
+    (-17.5, 59.25, -14.25, 61.75, 1.25, [(-15.25, 56.75, -15.25, 59.25, 2.0)]),  # Chiuse: la fiaschetta
+    (-3.5, 58.25, -0.25, 61.75, 1.25, [(-6.0, 60.75, -3.5, 60.75, 2.0)]),          # Campane: il forno (dietro c'e' un nascondiglio)
+    (-28.0, 62.25, -24.75, 65.5, 1.0, [(-22.75, 63.125, -24.75, 63.125, 1.75)]), # Campane: lo scriba
+    (25.0, 50.25, 28.0, 53.25, 1.0, [(26.875, 55.25, 26.875, 53.25, 2.25)]),       # Lanternai: la finestra di Lume
+]
+
+
+def high(x, z):
+    for x0, z0, x1, z1, h, _r in TERRACES:
+        if x0 <= x <= x1 and z0 <= z <= z1:
+            return h
+    return 0.0
+
+
+def build_terraces():
+    for x0, z0, x1, z1, h, ramps in TERRACES:
+        solid([x0, 0, z0], [x1, h, z1], 'stone', 'vterr')
+        for ax, az, bx, bz, w in ramps:
+            assert h / (abs(ax - bx) + abs(az - bz)) <= 0.51, (ax, az)
+            n_solid[0] += 1
+            d['wedges'].append({'id': 'city_vramp_c%d' % n_solid[0], 'start': [ax, 0, az], 'end': [bx, h, bz], 'width': w, 'mat': 'stone'})
+    solid([28, 0.9, 50.0], [28.5, 2.0, 55.5], 'wall', 'parapet')
+
+
 DOORS = []
 
 
@@ -75,15 +106,15 @@ def gate(i, lo, hi, key, hint, text, **extra):
 
 
 def enemy(x, z, kind, **extra):
-    P['enemies'].append(dict({'city': True, 'pos': [x, 0.05, z], 'kind': kind}, **extra))
+    P['enemies'].append(dict({'city': True, 'pos': [x, 0.05 + high(x, z), z], 'kind': kind}, **extra))
 
 
 def note(i, x, z, title, text):
-    P['notes'].append({'id': i, 'city': True, 'pos': [x, 0, z], 'radius': 1.8, 'title': title, 'text': text})
+    P['notes'].append({'id': i, 'city': True, 'pos': [x, high(x, z), z], 'radius': 1.8, 'title': title, 'text': text})
 
 
 def chest(i, x, z, yaw, glow, toast, grants=None, bonus=None, **extra):
-    c = {'id': i, 'city': True, 'pos': [x, 0.0, z], 'yaw': yaw, 'radius': 2.0, 'grants': grants, 'glow': glow, 'style': 'relic', 'sfx': 'item_get', 'toast': toast}
+    c = {'id': i, 'city': True, 'pos': [x, high(x, z), z], 'yaw': yaw, 'radius': 2.0, 'grants': grants, 'glow': glow, 'style': 'relic', 'sfx': 'item_get', 'toast': toast}
     if bonus:
         c['bonus'] = bonus
     c.update(extra)
@@ -96,7 +127,7 @@ def shrine(i, x, z, sx, sz):
 
 
 def lever(i, x, z, key, toast):
-    P['levers'].append({'id': i, 'city': True, 'pos': [x, 0.0, z], 'radius': 1.8, 'grants': key, 'toast': toast})
+    P['levers'].append({'id': i, 'city': True, 'pos': [x, high(x, z), z], 'radius': 1.8, 'grants': key, 'toast': toast})
 
 
 def zone(i, x0, z0, x1, z1, amb, sun, fog):
@@ -125,6 +156,8 @@ floor(-14, 62, 0, 74)
 floor(0, 62, 14, 65.5)
 floor(0, 69, 14, 74)
 floor(14, 62, 28, 74)
+
+build_terraces()
 
 # --- Muri esterni --------------------------------------------------------------------------------------------
 solid([-28.5, -5, 25.5], [-9.75, 5, 26])
@@ -168,7 +201,7 @@ note('city_gate', -12.4, 36.2, "Censimento",
      "Abitanti: quattrocentododici. Abitanti copiati: quattrocentododici.\nAbitanti che se ne sono accorti: uno. Lo abbiamo messo a disegnare.")
 for x, z in ((-12, 28.2), (-2, 28.2), (-12, 34)):
     solid([x - 0.5, 0, z - 0.5], [x + 0.5, 2.6, z + 0.5], 'stone', 'pillar')
-enemy(-4.0, 35.0, 'shield')
+enemy(-9.0, 33.6, 'shield')
 enemy(-11.0, 31.0, 'skitter')
 enemy(-10.2, 59.4, 'guardian')
 chest('city_vault', -1.8, 36.3, 270, [1.0, 0.4, 0.5], "Un cuore di rame, ancora nella carta da imballo: salute massima +1.", bonus={'max_hp': 1})
@@ -208,7 +241,7 @@ note('city_locks1', -15.4, 36.4, "Regola delle chiuse",
 note('city_locks2', -26.6, 40.0, "Appunto bagnato",
      "Goccia dice che l'acqua è l'unica cosa che non siamo riusciti a copiare.\nOgni volta viene uguale, e ogni volta è un'altra.")
 enemy(-16.5, 33.5, 'skitter')
-enemy(-15.5, 31.0, 'skitter')
+enemy(-17.8, 31.6, 'skitter')
 enemy(-25.5, 44.5, 'brute')
 enemy(-24.4, 41.4, 'sentinel')
 enemy(-16.5, 55.0, 'bomber')
@@ -252,15 +285,15 @@ zone('bells', -14, 50, 0, 74, [0.5, 0.46, 0.62], [0.95, 0.84, 1.0], [0.07, 0.05,
 zone('bells', -28.5, 62, -14, 74.5, [0.5, 0.46, 0.62], [0.95, 0.84, 1.0], [0.07, 0.05, 0.1])
 P['bells'].append({'grants': 'bells', 'bells': [
     {'id': 'night', 'name': 'la campana del guardiano', 'pos': [-11.8, 0, 72.0], 'radius': 1.8, 'pitch': 0.75, 'color': [0.45, 0.5, 0.95]},
-    {'id': 'baker', 'name': 'la campana del fornaio', 'pos': [-1.8, 0, 59.6], 'radius': 1.8, 'pitch': 1.0, 'color': [1.0, 0.7, 0.35]},
-    {'id': 'scribe', 'name': 'la campana dello scriba', 'pos': [-26.2, 0, 64.0], 'radius': 1.8, 'pitch': 1.19, 'color': [0.75, 0.5, 0.95]},
+    {'id': 'baker', 'name': 'la campana del fornaio', 'pos': [-1.8, high(-1.8, 59.6), 59.6], 'radius': 1.8, 'pitch': 1.0, 'color': [1.0, 0.7, 0.35]},
+    {'id': 'scribe', 'name': 'la campana dello scriba', 'pos': [-26.2, high(-26.2, 64.0), 64.0], 'radius': 1.8, 'pitch': 1.19, 'color': [0.75, 0.5, 0.95]},
     {'id': 'fountain', 'name': 'la campana della fontana', 'pos': [-9.0, 0, 48.0], 'radius': 1.8, 'pitch': 1.5, 'color': [0.4, 0.85, 0.95]},
 ]})
 wall('x', 68.5, -28, -22, [(-26.5, -24, 'door')])
 wall('z', -22, 68.25, 74)
 gate('city_bells', [-26.5, 0, 68.25], [-24, 2.0, 68.75], 'bells', [-25.2, 0, 67.0], "Sulla porta è scolpita una giornata intera, dall'alba al silenzio.\nSi apre solo a chi la suona nell'ordine giusto.")
 chest('city_seal_bells', -25.2, 72.2, 180, [0.8, 0.6, 1.0], "Il SIGILLO DELLA CAMPANA.\nSe lo avvicini all'orecchio, è mattina.", grants='s_bells', requires='mb_bells')
-chest('city_powder', -7.0, 72.8, 180, [1.0, 0.55, 0.25], "Polvere da festa, mai usata: bombe massime +2.", bonus={'max_bombs': 2})
+chest('city_powder', -1.0, 57.45, 270, [1.0, 0.55, 0.25], "Polvere da festa, mai usata: bombe massime +2.", bonus={'max_bombs': 2})
 shrine('city_bells', -2.4, 68.0, -4.0, 68.8)
 note('city_bell1', -12.4, 52.0, "La giornata, prima parte",
      "Il fornaio non suonava mai per primo: a quell'ora qualcuno era già sveglio da un pezzo,\ncon una lanterna in mano e nessuno a cui dare il cambio.")
@@ -273,7 +306,7 @@ enemy(-4.0, 57.0, 'skitter')
 enemy(-9.0, 68.0, 'sentinel')
 enemy(-5.0, 71.0, 'mender')
 enemy(-18.8, 71.2, 'ringer', grants='mb_bells', toast="L'ultimo rintocco del Campanaro resta nell'aria.\nPoi, finalmente, no.")
-enemy(-24.0, 65.8, 'skitter')
+enemy(-22.6, 67.0, 'skitter')
 
 # --- C3 C4 D4: i Calchi. Due arene, una colata da passare col rampino ------------------------------------------------
 zone('works', 0, 50, 14, 74.5, [0.62, 0.46, 0.4], [1.0, 0.78, 0.62], [0.11, 0.05, 0.04])
@@ -406,7 +439,7 @@ random.seed(31)
 
 
 def deco(kind, x, z, scale, color=None):
-    it = {'kind': kind, 'city': True, 'pos': [round(x, 2), 0.0, round(z, 2)], 'yaw': random.randrange(360), 'scale': round(scale, 2)}
+    it = {'kind': kind, 'city': True, 'pos': [round(x, 2), high(x, z), round(z, 2)], 'yaw': random.randrange(360), 'scale': round(scale, 2)}
     if color:
         it['color'] = color
     d['decor'].append(it)
@@ -450,8 +483,10 @@ def region(x, z):
     return 'city' if z > 10 else ''
 
 
-def put(kind, x, z, yaw=0, size=None, color=None, y=0.0):
+def put(kind, x, z, yaw=0, size=None, color=None, y=None):
     """Mette un arredo. Il centro si aggiusta di pochi centimetri perche' i bordi cadano sulla griglia da 25 cm."""
+    if y is None:
+        y = high(x, z)
     foot = size if kind == 'house' else FOOT[kind]
     if foot:
         w, h, dep = foot
@@ -482,8 +517,8 @@ put('lamp', -6.6, 27.4)
 put('table', -0.75, 31.6, 270)
 put('easel', -1.2, 33.4, 270)
 put('crates', -13.1, 35.0, 90)
-put('barrel', -3.0, 36.9)
-put('barrel', -3.7, 37.2)
+put('barrel', -2.8, 34.4)
+put('barrel', -3.3, 34.4)
 put('cart', -4.9, 33.0)
 put('sign', -10.75, 36.9)
 put('banner', -12.0, 26.0, 0, None, [0.55, 0.3, 0.26])
@@ -510,11 +545,11 @@ put('sign', -10.5, 42.4)
 put('rug', 0.0, 41.9, 0, (2.2, 0.0, 1.4), [0.5, 0.24, 0.22])
 
 # Chiuse: tubi, macchine, la casa del guardiano.
-put('machine', -18.0, 27.2)
+put('machine', -18.0, 26.75)
 put('pipe', -16.5, 37.45, 0, (1.5, 0, 0))
 put('pipe', -14.55, 34.5, 90, (5.5, 0, 0))
-put('barrel', -14.6, 30.4)
-put('barrel', -14.6, 31.1)
+put('barrel', -14.6, 26.4)
+put('barrel', -14.6, 26.9)
 put('house', -26.9, 31.5, 90, (3.0, 2.5, 2.0), SKY)
 put('barrel', -27.4, 37.0)
 put('crate', -24.4, 37.2)
@@ -525,7 +560,7 @@ put('pipe', -27.6, 42.0, 90, (3.5, 0, 0))
 put('crate', -24.0, 38.8)
 put('barrel', -24.0, 49.3)
 put('crates', -14.7, 52.0, 90)
-put('table', -14.7, 57.5, 270)
+put('table', -14.7, 54.6, 270)
 put('pipe', -14.55, 54.7, 90, (3.0, 0, 0))
 put('house', -26.9, 55.25, 90, (2.5, 2.4, 2.0), SAGE)
 put('lamp', -23.6, 60.9)
@@ -549,31 +584,31 @@ put('barrel', 27.4, 49.3)
 put('crate', 27.4, 44.7)
 put('house', 15.25, 57.0, 90, (3.0, 2.5, 2.0), ROSE)
 put('lamp', 14.6, 53.7)
-put('bench', 27.5, 55.6, 270)
+put('bench', 27.1, 50.6)
 put('stall', 20.6, 51.0, 0, None, [0.85, 0.6, 0.2])
 put('barrel', 22.6, 51.0)
 put('crate', 14.7, 60.9)
 
 # Campane: il forno, le case, lo scrittoio.
 put('house', -12.75, 57.5, 90, (3.5, 2.7, 2.0), LILAC)
-put('kiln', -1.1, 55.9, 270)
+put('kiln', -1.1, 55.65, 270)
 put('table', -0.7, 53.8, 270)
 put('sacks', -0.8, 61.2)
 put('lamp', -9.6, 51.2)
 put('bench', -10.6, 61.3, 180)
-put('planter', -3.6, 61.35, 0, None, [0.75, 0.5, 0.95])
+put('planter', -11.2, 50.55, 0, None, [0.75, 0.5, 0.95])
 put('house', -3.0, 63.25, 0, (3.5, 2.6, 2.0), SAGE)
 put('house', -10.6, 63.0, 0, (2.0, 2.4, 1.5), ROSE)
 put('lamp', -9.0, 65.4)
 put('cart', -9.6, 73.0)
 put('bench', -4.6, 73.3, 180)
 put('barrel', -13.4, 70.4)
-put('shelf', -21.5, 62.5)
-put('shelf', -19.25, 62.5)
-put('desk', -21.4, 64.6)
+put('shelf', -20.75, 62.5)
+put('shelf', -18.7, 62.5)
+put('desk', -20.9, 64.6)
 put('desk', -18.6, 64.6)
 put('easel', -16.6, 63.0)
-put('bookpile', -23.4, 62.8, 20)
+put('bookpile', -23.6, 66.6, 20)
 put('bookpile', -17.4, 65.6, 50)
 put('rug', -20.0, 64.7, 0, (5.0, 0.0, 2.6), [0.36, 0.28, 0.5])
 put('statue', -15.0, 70.6, 270)
@@ -809,6 +844,16 @@ for i, (k, x0, z0, x1, z1, h, y) in enumerate(props):
                     errors.append('%s sul raggio' % who)
 # Le macerie sparse lasciano il posto agli arredi.
 d['decor'] = [x for x in d['decor'] if not x.get('city') or not any(x0 - 0.35 < x['pos'][0] < x1 + 0.35 and z0 - 0.35 < x['pos'][2] < z1 + 0.35 for (_, x0, z0, x1, z1, _h, _y) in props)]
+# Niente sepolto dentro una terrazza, compresi i personaggi di story.json.
+for name, q, r in pts:
+    if q[2] < 74 and q[1] < high(q[0], q[2]) - 0.01 and not name.startswith('arrivo'):
+        errors.append('%s sepolto in una terrazza' % name)
+    for w in d['wedges']:
+        if w['id'].startswith('city_vramp_c'):
+            (ax_, _, az_), (bx_, _, bz_), hw = w['start'], w['end'], w['width'] / 2
+            r_ = (ax_ - hw, min(az_, bz_), ax_ + hw, max(az_, bz_)) if ax_ == bx_ else (min(ax_, bx_), az_ - hw, max(ax_, bx_), az_ + hw)
+            if r_[0] - .2 < q[0] < r_[2] + .2 and r_[1] - .2 < q[2] < r_[3] + .2:
+                errors.append('%s dentro la rampa %s' % (name, w['id']))
 if errors:
     raise SystemExit('ARREDI DA SPOSTARE:\n  ' + '\n  '.join(sorted(set(errors))))
 

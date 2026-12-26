@@ -185,6 +185,9 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
     - Terrazze: tabella `TERRACES` in tools/make_isles.py (otto, da 1 a 1,6 m, nove rampe). Cio' che ci sta sopra sale da solo; campane e specchi vanno alzati con `high()`, e la generazione si ferma se qualcosa resta sepolto.
     - Il forziere della perla e' nascosto dietro la terrazza delle Saline. Le terrazze che coprono il robot si aprono a retino.
     - Prove: il validatore controlla che ogni terrazza si salga solo dalla sua rampa, isles_test la fa salire al robot vero.
+  - [x] **Dislivelli nella Citta' Copiata**: tabella `TERRACES` in tools/make_city.py (sette, da 1 a 1,25 m, una rampa ciascuna). Il forziere della polvere da festa e' nascosto fra il forno e la terrazza della campana.
+    - Regole imparate: rampa contro un muro (un vicolo cieco fra rampa e muro intrappola i nemici: l'ha trovato il bot); mai accanto a una finestra; accanto a un muro esterno basso (0,9 m) serve il parapetto anche lungo la rampa, se no si cammina sul muro e si aggirano le porte (l'ha trovato il validatore).
+    - Partita intera del bot: semi 1 e 2 finiti in 28 e 27 minuti, 4 e 3 morti.
   - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 
