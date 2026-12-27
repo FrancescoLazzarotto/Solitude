@@ -17,7 +17,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 11. **Gallerie** (a est del corridoio): le **bombe** stanno nella Fonderia a (24.5, -27.2) e abbattono il muro crepato a (10, -11.5). Dentro, il **rampino** a (13.6, -7.6) fa passare la voragine; oltre, i quattro specchi (soluzione nei dati: `beam`) aprono la porta di luce. Un altro muro crepato sta a sud del cortile, a (8.5, 10).
 12. **Citta' Copiata** (porta a sud del cortile, a (-8.4, 10), col nucleo): quattro quartieri attorno alla piazza, in qualunque ordine. Servono bombe o rampino per i Calchi.
 13. **Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.
-14. **Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaio (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.
+14. **Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaia (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.
 15. **Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'**Atlante**, che non e' la fine: a (10, 27.5) si apre la pagina bianca verso il Porto.
 16. **Il Margine** (facoltativo; porta a sud dei Calchi, a (7, 74), dopo la seconda arena): tre disegni a un tratto disegnano i ponti; a est l'arena delle macchie; poi la Gomma (3, 102), che cancella il pavimento. La **penna del Primo** (3, 116.6) aggiunge una terza risposta davanti al tavolo del Primo.
 17. **Il Porto** (0, 152..182): terzo atto. Otto abitanti, quattro incarichi, i massi facoltativi a (4, 178) che aprono il forziere (-7.8, 167.4). Le quattro terre si fanno in qualunque ordine; ognuna da' un NOME.
@@ -79,7 +79,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | city_seal_light | Lanternai | (25.4, 60.3) | chiave: sigillo della fiamma |
 | city_spring | Lanternai | (26.6, 36.4) | stamina +30 |
 | city_seal_bells | Campane | (-25.2, 72.2) | chiave: sigillo della campana |
-| city_powder | Campane | (-7, 72.8) | bombe +2 |
+| city_powder | Campane | (-1, 57.45) | bombe +2 |
 | city_seal_works | Calchi | (25.2, 72.2) | chiave: sigillo della mano |
 | city_atlas | Torre | (7, 27.4) | chiave: Atlante |
 | city_inkwell | Margine | (-26.6, 79.4) | stamina +20, bombe +1 |
@@ -91,7 +91,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | isle_wind | Crinale del Vento | (26.2, 137) | chiave: nome del Vento |
 | isle_feather | Crinale del Vento | (26.8, 150.6) | fiaschette +1 |
 | isle_salt | Saline | (-26.2, 233) | chiave: nome del Sale |
-| isle_pearl | Saline | (-26.4, 195.4) | cuori +1 |
+| isle_pearl | Saline | (-27, 185.75) | cuori +1 |
 | isle_wreck | Relitti | (26.2, 226) | chiave: nome dei Relitti |
 | isle_rum | Relitti | (21.8, 186.4) | bombe +2 |
 | isle_page | Il Bianco | (0, 225.4) | chiave: il tavolo del Primo, finale |
@@ -165,8 +165,8 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | isle_port | Sul Bianco | (7.4, 180.4) |
 | isle_wood1 | Inciso su una corteccia | (-14.4, 169.4) |
 | isle_wood2 | Diario della guardaboschi | (-26.8, 164) |
-| isle_wind1 | Regola dei fanalisti | (26.6, 179.4) |
-| isle_wind2 | Appeso a un palo | (18.6, 163.8) |
+| isle_wind1 | Regola dei fanalisti | (23.4, 180.4) |
+| isle_wind2 | Appeso a un palo | (18.4, 164.2) |
 | isle_salt1 | Per chi attraversa | (-20.4, 194.6) |
 | isle_salt2 | Lettera non spedita | (-26.6, 207.6) |
 | isle_wreck1 | Registro di bordo, prima parte | (23, 211.6) |

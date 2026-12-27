@@ -52,7 +52,7 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 	if not keys.has("sigil"):
 		return Lang.t("Un sigillo è rimasto da qualche parte nell'Archivio: un cancello del cortile ne porta il segno.")
 	if not keys.has("glyphs"):
-		return Lang.t("La stele del cortile mostra tre segni. Da qualche parte stanno le placche.")
+		return Lang.t("La stele del cortile mostra tre segni. Le stesse forme sono incise su tre placche, in tre stanze diverse.")
 	if not keys.has("lens"):
 		return Lang.t("A est del cortile, oltre una porta di brace, cresce un giardino.")
 	if not keys.has("bombs"):

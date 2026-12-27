@@ -285,7 +285,7 @@ zone('bells', -14, 50, 0, 74, [0.5, 0.46, 0.62], [0.95, 0.84, 1.0], [0.07, 0.05,
 zone('bells', -28.5, 62, -14, 74.5, [0.5, 0.46, 0.62], [0.95, 0.84, 1.0], [0.07, 0.05, 0.1])
 P['bells'].append({'grants': 'bells', 'bells': [
     {'id': 'night', 'name': 'la campana del guardiano', 'pos': [-11.8, 0, 72.0], 'radius': 1.8, 'pitch': 0.75, 'color': [0.45, 0.5, 0.95]},
-    {'id': 'baker', 'name': 'la campana del fornaio', 'pos': [-1.8, high(-1.8, 59.6), 59.6], 'radius': 1.8, 'pitch': 1.0, 'color': [1.0, 0.7, 0.35]},
+    {'id': 'baker', 'name': 'la campana della fornaia', 'pos': [-1.8, high(-1.8, 59.6), 59.6], 'radius': 1.8, 'pitch': 1.0, 'color': [1.0, 0.7, 0.35]},
     {'id': 'scribe', 'name': 'la campana dello scriba', 'pos': [-26.2, high(-26.2, 64.0), 64.0], 'radius': 1.8, 'pitch': 1.19, 'color': [0.75, 0.5, 0.95]},
     {'id': 'fountain', 'name': 'la campana della fontana', 'pos': [-9.0, 0, 48.0], 'radius': 1.8, 'pitch': 1.5, 'color': [0.4, 0.85, 0.95]},
 ]})
@@ -296,7 +296,7 @@ chest('city_seal_bells', -25.2, 72.2, 180, [0.8, 0.6, 1.0], "Il SIGILLO DELLA CA
 chest('city_powder', -1.0, 57.45, 270, [1.0, 0.55, 0.25], "Polvere da festa, mai usata: bombe massime +2.", bonus={'max_bombs': 2})
 shrine('city_bells', -2.4, 68.0, -4.0, 68.8)
 note('city_bell1', -12.4, 52.0, "La giornata, prima parte",
-     "Il fornaio non suonava mai per primo: a quell'ora qualcuno era già sveglio da un pezzo,\ncon una lanterna in mano e nessuno a cui dare il cambio.")
+     "La fornaia non suonava mai per prima: a quell'ora qualcuno era già sveglio da un pezzo,\ncon una lanterna in mano e nessuno a cui dare il cambio.")
 note('city_bell2', -15.6, 72.4, "La giornata, seconda parte",
      "Lo scriba si alzava con il profumo del pane. Appena taceva la campana del forno, la sua rispondeva.\nTra le due non è mai passato niente.")
 note('city_bell3', -12.6, 64.0, "La giornata, ultima parte",
@@ -311,7 +311,7 @@ enemy(-22.6, 67.0, 'skitter')
 # --- C3 C4 D4: i Calchi. Due arene, una colata da passare col rampino ------------------------------------------------
 zone('works', 0, 50, 14, 74.5, [0.62, 0.46, 0.4], [1.0, 0.78, 0.62], [0.11, 0.05, 0.04])
 zone('works', 14, 62, 28.5, 74.5, [0.62, 0.46, 0.4], [1.0, 0.78, 0.62], [0.11, 0.05, 0.04])
-gate('city_arena1', [5.5, 0, 61.75], [8.5, 2.0, 62.25], 'arena1', [7, 0, 60.4], "La grata sente i passi dei custodi.\nFinché qualcuno di loro si muove in questa stanza, resta chiusa.")
+gate('city_arena1', [5.5, 0, 61.75], [8.5, 2.0, 62.25], 'arena1', [7, 0, 60.4], "La grata sente i passi delle guardie.\nFinché una di loro si muove in questa stanza, resta chiusa.")
 for x, z, k in ((3.0, 57.0, 'guardian'), (11.0, 57.0, 'shield'), (4.5, 59.5, 'skitter'), (9.5, 59.5, 'skitter')):
     enemy(x, z, k, group='arena1')
 P['hooks'].append({'id': 'city_south', 'pos': [7.0, 0, 69.6], 'land': [7.0, 0.05, 70.6], 'range': 7.0, 'requires': 'hook'})

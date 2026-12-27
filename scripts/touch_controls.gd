@@ -16,7 +16,7 @@ const BUTTONS := [
 	{"action": &"interact", "label": "Usa", "dx": 230.0, "dy": 215.0, "r": 42.0},
 	{"action": &"heal", "label": "Cura", "dx": 90.0, "dy": 275.0, "r": 38.0},
 	{"action": &"parry", "label": "Para", "dx": 365.0, "dy": 90.0, "r": 40.0},
-	{"action": &"tool", "label": "Usa arnese", "dx": 205.0, "dy": 330.0, "r": 42.0},
+	{"action": &"tool", "label": "Strumento", "dx": 205.0, "dy": 330.0, "r": 42.0},
 	{"action": &"tool_next", "label": "Cambia", "dx": 100.0, "dy": 375.0, "r": 32.0},
 	{"action": &"toggle_notebook", "label": "Taccuino", "dx": 80.0, "dy": -1.0, "r": 34.0},   # dy < 0: in alto
 	{"action": &"pause", "label": "Pausa", "dx": 170.0, "dy": -1.0, "r": 30.0},

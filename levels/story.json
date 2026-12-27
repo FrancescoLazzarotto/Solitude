@@ -243,7 +243,7 @@
       ],
       "voice": 0.7,
       "lines": [
-        "Oltre questo scoglio non c'è più niente. Letteralmente.",
+        "Oltre questo scoglio il foglio è finito. E anche il mare.",
         "Prima però bisogna firmare. Un tratto solo, coi piedi, come facevamo da ragazzi sulla sabbia. Così sa con chi parla."
       ]
     },
@@ -550,7 +550,7 @@
           ],
           "lines": [
             "Ho sentito le campane. Tutte e quattro, nell'ordine giusto. Erano secoli che quella giornata non finiva.",
-            "Lo scriba della città ero io. La campana era la mia. Suonavo sempre un attimo dopo il fornaio, perché mi vergognavo di svegliarmi per primo.",
+            "Lo scriba della città ero io. La campana era la mia. Suonavo sempre un attimo dopo la fornaia, perché mi vergognavo di svegliarmi per primo.",
             "Sono uscito dall'Archivio, hai visto? Fuori le cose non stanno ferme mentre le guardi. È terribile. Resto."
           ]
         },
@@ -885,7 +885,7 @@
           "once": true,
           "lines": [
             "Benvenuto, straniero, nel quartiere sincero, dove il tempo era intero e adesso... è uno zero.",
-            "Scusa, è un'abitudine. Rima. Suonavo le campane: guardiano, fornaio, scriba, fontana. Non te le dico in ordine, o la porta si offende.",
+            "Scusa, è un'abitudine. Rima. Suonavo le campane: guardiano, fornaia, scriba, fontana. Non te le dico in ordine, o la porta si offende.",
             "Una sta qui, una a sud, una a ovest del sud, e una l'hanno messa in piazza. L'ordine di una giornata è scritto nelle pagine, per chi le legge tutte e tre."
           ]
         },
@@ -1698,7 +1698,7 @@
           "lines": [
             "Posso chiederti una cosa? Tu ce l'hai, un nome? Uno vero, non un numero.",
             "Io sono il nono. Ma se domani buttano l'ottavo, chi sono?",
-            "Quello della torre dei libri, Eco: lui scrive i nomi delle cose. Se gliene chiedessi uno anche per me?"
+            "Quello della casa dei libri, Eco: lui scrive i nomi delle cose. Se gliene chiedessi uno anche per me?"
           ]
         },
         {
@@ -2009,7 +2009,7 @@
                 "boat_nina"
               ],
               "lines": [
-                "Come la piccola? Adesso chi glielo dice, che non può guidarla fino ai dodici anni. (Salute massima +1)"
+                "Come la piccola? E adesso chi glielo dice, che non può portarla fino ai dodici anni? (Salute massima +1)"
               ]
             }
           ],
@@ -2342,7 +2342,7 @@
         {
           "id": "is_sala_0",
           "lines": [
-            "Il sale buono brilla, ma solo a chi si ferma. Mettiti sul bordo e guarda, poi vai: sei passi, e non cambiare idea a metà.",
+            "Il sale buono brilla, ma solo a chi si ferma. Mettiti sul bordo e guarda, poi vai: un passo dopo l'altro, e non cambiare idea a metà.",
             "I granchi davanti sono tutti corazza. Fai come con i creditori: giragli intorno."
           ]
         }

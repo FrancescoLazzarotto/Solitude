@@ -97,14 +97,14 @@ func _initialize() -> void:
 	for i in range(4):
 		bells[i]["it"].interact()
 	await phys(8)
-	check("guardiano, fornaio, scriba, fontana: la porta si apre", main.keys.has("bells") and open_gate("city_bells"))
+	check("guardiano, fornaia, scriba, fontana: la porta si apre", main.keys.has("bells") and open_gate("city_bells"))
 	# L'ordine deve potersi dedurre dalle tre pagine: tra le 24 permutazioni una sola rispetta tutti gli indizi.
 	var fits := []
 	for a in range(4):
 		for b in range(4):
 			for c in range(4):
 				for d in range(4):
-					var o := [a, b, c, d]   # o[i] = quale campana suona per i-esima (0 guardiano, 1 fornaio, 2 scriba, 3 fontana)
+					var o := [a, b, c, d]   # o[i] = quale campana suona per i-esima (0 guardiano, 1 fornaia, 2 scriba, 3 fontana)
 					if a == b or a == c or a == d or b == c or b == d or c == d:
 						continue
 					if o[0] != 1 and o.find(2) == o.find(1) + 1 and o[3] == 3 and o.find(0) < o.find(1):

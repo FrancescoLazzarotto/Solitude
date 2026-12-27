@@ -925,7 +925,7 @@ func ring_bell(puzzle: int, idx: int) -> void:
 		rec["progress"] = idx + 1
 		if idx + 1 >= (rec["bells"] as Array).size():
 			grant_key(rec["grants"])
-			hud.toast("Una giornata intera, dalla prima lanterna al silenzio.\nLontano, una porta si apre.", 5.0)
+			hud.toast("Una giornata intera, dalla prima lanterna al silenzio.\nTra le Campane, una porta si apre.", 5.0)
 			_autosave()
 		else:
 			hud.toast("Il rintocco resta sospeso. Un altro sembra aspettare.", 2.2)
