@@ -118,7 +118,7 @@ func _initialize() -> void:
 	check("segnaposto: santuari, forzieri e personaggi", main._map_markers().size() == 22 + 39 + main._npcs.size())
 
 	print("=== NOVITA' E PROMEMORIA ===")
-	main.player.teleport_to(Vector3(0, 0.05, 4))
+	main.player.teleport_to(Vector3(-6, 0.05, 4))
 	main.grant_key("sigil")
 	check("un cancello aperto sotto gli occhi non si segna", not main._news.has("porta:cistern"))
 	main.grant_key("wr1")

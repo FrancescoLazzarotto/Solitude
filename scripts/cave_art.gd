@@ -1,16 +1,18 @@
 extends RefCounted
-## L'aspetto delle tre stanze sotto la mappa: Gallerie, Fucina, Cisterna (solo visivo, mai collisione).
+## L'aspetto delle stanze attorno al cortile: Gallerie, Fucina, Cisterna, Archivio, Osservatorio, Serra, Camera dei segni
+## (solo visivo, mai collisione).
 ## Qui i materiali (cave.gdshader) e le poche cose scolpite: roccia viva sulle pareti e nella voragine, binari, la lava nel fossato,
 ## catene e bocca del forno, i rivoli che ancora gocciolano. Tutto cio' che sporge resta entro una spanna dal muro.
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 const CaveShader := preload("res://shaders/cave.gdshader")
 const LavaShader := preload("res://shaders/lava.gdshader")
-const KIND := {"mine": 0, "forge": 1, "cistern": 2}
+const KIND := {"mine": 0, "forge": 1, "cistern": 2, "hall": 3, "obs": 4, "serra": 5, "vault": 6}
 const MATS := ["ground", "stone", "wall"]
 const MOAT := Rect2(16.0, -40.0, 14.0, 2.0)          ## il fossato della Fucina
 const LAVA_Y := -1.15
-const MEDALLION := Vector3(-18.0, 0.0, 3.6)           ## x, z e raggio del mosaico della Cisterna
+## x, z e raggio del disegno a terra: mosaico, passatoia (x e mezza larghezza), carta del cielo, labirinto.
+const MEDALLION := {"cistern": Vector3(-18.0, 0.0, 3.6), "hall": Vector3(2.0, 0.0, 0.95), "obs": Vector3(-18.0, -24.0, 8.2), "vault": Vector3(0.0, 18.5, 5.6)}
 const DRIPS := [Vector2(-27.45, 5.4), Vector2(-15.7, -7.45)]
 ## Pareti di roccia delle Gallerie: da, a, quota bassa, quota alta (la normale e' a destra di chi va da `da` a `a`).
 const ROCKS := [
@@ -29,7 +31,7 @@ static func material(zone: String, tint: Color, noise: Texture2D) -> ShaderMater
 	m.set_shader_parameter("kind", KIND[zone])
 	m.set_shader_parameter("noise_tex", noise)
 	m.set_shader_parameter("lava", Vector4(MOAT.position.x, MOAT.position.y, MOAT.end.x, MOAT.end.y))
-	m.set_shader_parameter("medallion", MEDALLION)
+	m.set_shader_parameter("medallion", MEDALLION.get(zone, Vector3.ZERO))
 	m.set_shader_parameter("drip_a", DRIPS[0])
 	m.set_shader_parameter("drip_b", DRIPS[1])
 	return m
@@ -50,6 +52,7 @@ static func build(parent: Node3D, mats: Dictionary, noise: Texture2D, paint: Mat
 	var water := _flow(2, noise)
 	_add(root, "Drip1", _quad(Vector3(-27.62, 0.02, 5.55), Vector3(0, 0, -0.3), Vector3(0, 2.2, 0)), water, far)
 	_add(root, "Drip2", _quad(Vector3(-15.85, 0.02, -7.62), Vector3(0.3, 0, 0), Vector3(0, 2.2, 0)), water, far)
+	_add(root, "Library", _library(), paint, far)
 	_add(root, "Gems", _gems(), glow.call(Color(1.0, 0.42, 0.78), 0.75), far)
 
 
@@ -192,6 +195,29 @@ static func _forge_iron() -> ArrayMesh:
 		for i in range(int(c[1])):
 			k.box(Vector3(0.1, 0.17, 0.035) if i % 2 == 0 else Vector3(0.035, 0.17, 0.1), 0.015, at + Vector3(0, -0.14 * i, 0), Color(0.42, 0.38, 0.38))
 		k.box(Vector3(0.2, 0.06, 0.06), 0.02, at + Vector3(0.04, -0.14 * int(c[1]), 0), Color(0.5, 0.45, 0.44))
+	return k.mesh()
+
+
+## Archivio: vecchie mappe incorniciate sopra la boiserie e la scala appoggiata allo scaffale lungo.
+static func _library() -> ArrayMesh:
+	var k := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var frame := Color(0.72, 0.52, 0.26)
+	for z: float in [-23.4, -28.0, -32.4, -36.6]:
+		var w := rng.randf_range(1.3, 1.9)
+		var h := rng.randf_range(0.9, 1.2)
+		var at := Vector3(-5.95, 3.25, z)
+		k.box(Vector3(0.08, h + 0.18, w + 0.18), 0.03, at, frame)
+		k.box(Vector3(0.06, h, w), 0.01, at + Vector3(0.03, 0, 0), Color(0.86, 0.79, 0.62))
+		for i in range(7):   # terre, mai finite
+			var q := Vector3(0.065, rng.randf_range(-h, h) * 0.34, rng.randf_range(-w, w) * 0.36)
+			k.box(Vector3(0.012, rng.randf_range(0.1, 0.32), rng.randf_range(0.14, 0.45)), 0.004, at + q, [Color(0.45, 0.6, 0.45), Color(0.42, 0.55, 0.66), Color(0.7, 0.5, 0.36)][i % 3], Basis(Vector3.RIGHT, rng.randf_range(-0.6, 0.6)))
+	var lean := Basis(Vector3.BACK, 0.2)
+	for s: float in [-0.24, 0.24]:
+		k.box(Vector3(0.07, 2.5, 0.07), 0.02, Vector3(-5.02, 1.2, -41.0 + s) , WOOD.lightened(0.12), lean)
+	for i in range(7):
+		k.box(Vector3(0.06, 0.05, 0.5), 0.015, Vector3(-4.83 - 0.068 * i, 0.25 + 0.33 * i, -41.0), WOOD.lightened(0.2))
 	return k.mesh()
 
 
