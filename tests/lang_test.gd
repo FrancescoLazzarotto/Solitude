@@ -7,7 +7,7 @@ const Settings := preload("res://scripts/settings.gd")
 const Tips := preload("res://scripts/tips.gd")
 const FIELDS := ["toast", "hint_text", "title", "text", "name", "back", "sealed", "speaker", "lines"]
 ## Parole degli script che non arrivano al giocatore, o uguali in ogni lingua.
-const NOT_TEXT := ["Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "The ", "A ", "Lingua / Language: ", "IN PROVA"]
+const NOT_TEXT := ["Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "The ", "A ", "Lingua / Language: ", "godot-rust (gdext)", "Mozilla Public License 2.0", "serde, serde_json", "MIT / Apache 2.0"]
 
 var fails := 0
 
@@ -50,7 +50,7 @@ func script_texts() -> Dictionary:
 			code = tail.sub(code, "")
 			for m in str_re.search_all(code):
 				var s := m.get_string(1).c_unescape()
-				if s in NOT_TEXT or s.begins_with("res://") or s.contains("[color") or s.ends_with("_") or word.search(s) == null:
+				if s in NOT_TEXT or s.begins_with("res://") or s.contains("[color") or s.contains("[/b]") or s.contains("[/font") or s.ends_with("_") or word.search(s) == null:
 					continue
 				if first.search(s) != null or s.contains(" "):
 					out[s] = f

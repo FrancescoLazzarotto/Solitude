@@ -5,7 +5,7 @@ signal opened
 signal closed
 
 const Lang := preload("res://scripts/lang.gd")
-const Paths := preload("res://scripts/paths.gd")
+const SaveGame := preload("res://scripts/save_game.gd")
 const SketchCanvas := preload("res://scripts/sketch_canvas.gd")
 
 var _notes: TextEdit
@@ -185,7 +185,7 @@ func _notification(what: int) -> void:
 
 func _save() -> void:
 	var data := {"notes": _notes.text, "strokes": _sketch.to_data()}
-	var f := FileAccess.open(Paths.user_file("notebook.json"), FileAccess.WRITE)
+	var f := FileAccess.open(SaveGame.notebook_path(), FileAccess.WRITE)
 	if f == null:
 		push_warning("Impossibile salvare il taccuino: %s" % error_string(FileAccess.get_open_error()))
 		return
@@ -193,7 +193,7 @@ func _save() -> void:
 
 
 func _load() -> void:
-	var path := Paths.user_file("notebook.json")
+	var path := SaveGame.notebook_path()
 	if not FileAccess.file_exists(path):
 		return
 	var f := FileAccess.open(path, FileAccess.READ)
