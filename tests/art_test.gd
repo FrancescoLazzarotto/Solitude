@@ -86,6 +86,10 @@ func _initialize() -> void:
 	print("=== PRATI E COSTE ===")
 	var isle: RefCounted = load("res://scripts/isle_art.gd").new()
 	check("levels/dress.bin corrisponde al livello (altrimenti: godot --headless --path . --script tools/bake_dress.gd -- --carto-test)", isle.load_baked())
+	var caves: Node = main.get_node_or_null("CaveArt")
+	check("Gallerie, Fucina e Cisterna hanno la loro materia", caves != null and ["mine", "forge", "cistern"].all(func(z: String) -> bool: return main.get_children().any(func(n: Node) -> bool: return str(n.name).begins_with("Batch_ground_" + z))))
+	check("cio' che le decora non ha collisioni", caves != null and caves.find_children("*", "CollisionObject3D", true, false).is_empty())
+	check("la roccia sporge dal muro meno di mezzo metro", caves != null and (caves.get_node("Rocks") as MeshInstance3D).get_aabb().end.x < 30.05 and (caves.get_node("Rocks") as MeshInstance3D).get_aabb().position.z > -24.1)
 	check("e contiene coste, erba, edera, cespugli e fiori", (isle.data["coasts"] as Array).size() > 10 and ["tuft", "bush", "flower", "ivy"].all(func(k: String) -> bool: return (isle.data["groups"] as Array).any(func(g: Dictionary) -> bool: return g["mesh"] == k and g["count"] > 0)))
 
 	print("=== RIEPILOGO ===")

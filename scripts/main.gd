@@ -176,6 +176,7 @@ var _noise: ImageTexture
 var _earth_mats := {}
 var _isle_art: RefCounted
 const IsleArt := preload("res://scripts/isle_art.gd")
+const CaveArt := preload("res://scripts/cave_art.gd")
 var _lamps: Dictionary = {}            ## quartiere -> materiale di finestre e lampioni
 var _dial_gems: Dictionary = {}        ## sigillo -> materiale del cristallo
 var _bosses: Array[CharacterBody3D] = []
@@ -334,6 +335,12 @@ func _build_level() -> void:
 			_:
 				mats[key] = LevelArt.stone_material(tint, noise)
 				_stone_mats.append(mats[key])
+	var caves := {}   # "materiale@zona": le tre stanze sotto la mappa hanno la loro materia (cave_art.gd)
+	for z: String in CaveArt.KIND:
+		caves[z] = CaveArt.material(z, LevelData.color(_level["materials"]["stone"]), noise)
+		_stone_mats.append(caves[z])
+		for key: String in CaveArt.MATS:
+			mats[key + "@" + z] = caves[z]
 	# I solidi statici condividono pochi materiali: una mesh unica per (materiale, zona di 16 m) invece di una per scatola.
 	# Meno draw call (anche nel passaggio delle ombre); la collisione resta una scatola per solido.
 	var batches := {}
@@ -352,25 +359,29 @@ func _build_level() -> void:
 		if sd["mat"] == "prop":   # l'ingombro di un arredo: l'aspetto lo disegna furniture.gd
 			continue
 		var cell := Vector2i(floori((lo.x + hi.x) * 0.5 / BATCH_CELL), floori((lo.z + hi.z) * 0.5 / BATCH_CELL))
-		var key := "%s|%d|%d" % [sd["mat"], cell.x, cell.y]
+		var zone := zone_at((lo + hi) * 0.5)
+		var kind := str(sd["mat"]) + "@" + zone if zone in CaveArt.KIND and sd["mat"] in CaveArt.MATS else str(sd["mat"])
+		var key := "%s|%d|%d" % [kind, cell.x, cell.y]
 		if not batches.has(key):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			batches[key] = {"st": st, "mat": mats[sd["mat"]]}
-		var patina := LevelArt.patina(zone_at((lo + hi) * 0.5))
+			batches[key] = {"st": st, "mat": mats[kind]}
+		var patina := LevelArt.patina(zone)
 		_add_box_faces(batches[key]["st"], lo, hi, patina, sd["mat"] != "ground")
 		if str(sd["id"]).contains("pillar"):
 			for t: Array in LevelArt.pillar_trim(lo, hi):
 				_add_box_faces(batches[key]["st"], t[0], t[1], patina, true)
 	for key: String in batches:
 		var mi := MeshInstance3D.new()
-		mi.name = "Batch_" + key.replace("|", "_").replace("-", "m")
+		mi.name = "Batch_" + key.replace("|", "_").replace("@", "_").replace("-", "m")
 		mi.mesh = (batches[key]["st"] as SurfaceTool).commit()
 		mi.material_override = batches[key]["mat"]
 		add_child(mi)
 	# Rampe (cuneo solido: niente spazi sotto)
 	for wd: Dictionary in _level["wedges"]:
-		_add_wedge(LevelData.v3(wd["start"]), LevelData.v3(wd["end"]), float(wd["width"]), mats[wd["mat"]])
+		var zone := zone_at(LevelData.v3(wd["start"]))
+		_add_wedge(LevelData.v3(wd["start"]), LevelData.v3(wd["end"]), float(wd["width"]), mats[str(wd["mat"]) + "@" + zone] if zone in CaveArt.KIND else mats[wd["mat"]])
+	CaveArt.build(self, caves, noise, LevelArt.painted(Color.WHITE), _mat, VIS_RANGE + 8.0)
 
 
 ## Coste, prati, cespugli e ombre di contatto dell'Arcipelago (solo aspetto, vedi isle_art.gd).

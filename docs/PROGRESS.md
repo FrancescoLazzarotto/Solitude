@@ -188,6 +188,14 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
   - [x] **Dislivelli nella Citta' Copiata**: tabella `TERRACES` in tools/make_city.py (sette, da 1 a 1,25 m, una rampa ciascuna). Il forziere della polvere da festa e' nascosto fra il forno e la terrazza della campana.
     - Regole imparate: rampa contro un muro (un vicolo cieco fra rampa e muro intrappola i nemici: l'ha trovato il bot); mai accanto a una finestra; accanto a un muro esterno basso (0,9 m) serve il parapetto anche lungo la rampa, se no si cammina sul muro e si aggirano le porte (l'ha trovato il validatore).
     - Partita intera del bot: semi 1 e 2 finiti in 28 e 27 minuti, 4 e 3 morti.
+  - [x] **Verso la pubblicazione (versione 0.9.0)**
+    - **Inglese**: il testo italiano e' la chiave, la traduzione sta in `levels/en.json`. Ogni testo nuovo va aggiunto li': `lang_test` fallisce se manca o se avanza. `python tools/texts.py` li elenca. Testi composti: `Lang.t()`.
+    - **Icona, versione, crediti** (`tools/make_icon.py`, `credits_panel.gd`): l'autore non e' indicato da nessuna parte, va deciso da chi pubblica.
+    - **Tre salvataggi** con copia `.bak`, e Partita+ (`SaveGame.begin_plus`): potenziamenti dimezzati e con un tetto, nemici +35% di vita per livello fino al quarto (`Settings.run_plus`).
+    - **Accessibilita'**: scritte 100/115/130%, segnali evidenti, freccia negli enigmi (`guide.gd`), velocita' del gioco, stamina infinita, invulnerabilita'.
+    - **Obiettivi** (`profile.gd`, 25, in `user://profile.json`): si ricavano dallo stato della partita, quindi valgono anche per le partite gia' cominciate. `platform.gd` li passa a Steam se c'e' GodotSteam: usare gli stessi id nel pannello di Steamworks. Non provato con Steam vero.
+    - **Sfida dei guardiani** (`rush.gd`, `challenge_panel.gd`): appare nel menu dopo il primo guardiano battuto; uno solo, o tutti e dodici quando si sono battuti tutti. Il bot li batte in fila in meno di 5 minuti.
+    - **Gallerie, Fucina e Cisterna** (`cave_art.gd`, `cave.gdshader`, `lava.gdshader`): roccia scolpita, binari e vene di cristallo; basalto, lava e forno; piastrelle, mosaico, pozze e archi. Nessuna collisione nuova, nessun costo misurabile (confronto alternato con la versione di prima).
   - [ ] **Ancora da fare**: contenuti ulteriori, bilanciamento del boss a mano, rilettura dei testi, prova su telefono e con pad veri.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 

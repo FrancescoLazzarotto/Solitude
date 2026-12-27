@@ -4,12 +4,15 @@ extends SceneTree
 
 func _initialize() -> void:
 	var out := "."
+	var only: PackedStringArray = []   # --only=09,16
 	var from := ""   # --from=35 : solo gli scatti da quel numero in poi
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.substr(6)
 		elif a.begins_with("--from="):
 			from = a.substr(7)
+		elif a.begins_with("--only="):
+			only = a.substr(7).split(",")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in range(10):
@@ -120,7 +123,7 @@ func _initialize() -> void:
 		main._snap_camera()
 		for e in main.enemies:   # con la fisica spenta il culling per distanza non si aggiorna da solo
 			e._model.visible = e.global_position.distance_to(s[1]) < e.CULL_DIST
-		if s[0] < from:
+		if s[0] < from or (not only.is_empty() and s[0].substr(0, 2) not in only):
 			continue
 		for i in range(25):
 			await process_frame
