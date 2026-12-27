@@ -29,8 +29,18 @@ const STEPS := [
 	["prima arena", ["guardian", "shield", "skitter", "skitter"], 7, 150, 4],
 	["seconda arena", ["zero", "bomber", "skitter", "mender"], 7, 150, 4],
 	["L'ALTRO CARTOGRAFO", ["double"], 8, 160, 5],
+	["margine, macchie", ["blot", "blot", "blot", "shield", "mender"], 7, 150, 4],
+	["bosco, rovi", ["thorn", "thorn", "skitter", "mender"], 8, 160, 5],
+	["IL CERVO DI ROVI", ["stag"], 8, 160, 5],
+	["LA BANDERUOLA", ["vane"], 8, 160, 5],
+	["saline, granchi", ["crab", "crab", "bomber"], 8, 160, 5],
+	["LA REGINA DEL SALE", ["queen"], 8, 160, 5],
+	["IL CAPITANO", ["captain"], 8, 160, 5],
+	["IL BIANCO", ["blank"], 8, 160, 5],
 ]
-const TRIES := 3
+var tries := 3        # --tries=N
+var only := ""
+var skill := "medio"  # --skill=principiante|medio|bravo (per misurare: i limiti controllati valgono per "medio")
 
 var fails := 0
 var main: Node
@@ -44,6 +54,13 @@ func check(name: String, cond: bool, extra := "") -> void:
 
 
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tries="):
+			tries = int(a.substr(8))
+		elif a.begins_with("--skill="):
+			skill = a.substr(8)
+		elif a.begins_with("--only="):
+			only = a.substr(7)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	for i in range(3):
@@ -56,9 +73,11 @@ func _initialize() -> void:
 	var easy_start := true
 	print("   [dati] %-24s %-8s %s" % ["scontro", "vinti", "cuori persi (su disponibili) e secondi"])
 	for step: Array in STEPS:
+		if only != "" and not str(step[0]).contains(only):   # --only=arena
+			continue
 		var wins := 0
 		var cells := []
-		for t in range(TRIES):
+		for t in range(tries):
 			var foes: Array = []
 			for i in range((step[1] as Array).size()):
 				var a := deg_to_rad(-60.0 + 120.0 * (float(i) + 0.5) / (step[1] as Array).size())
@@ -75,6 +94,7 @@ func _initialize() -> void:
 			for i in range(3):
 				await physics_frame
 			var bot := Bot.new(self, main, 1000 + t)
+			bot.set_skill(skill)
 			var r: Dictionary = await bot.fight(foes, 120.0)
 			wins += 1 if r["won"] else 0
 			cells.append("%s %d/%d %.0fs" % ["V" if r["won"] else ("M" if r["died"] else "tempo(%d)" % r["left"]), r["lost"], step[2] + 2 * step[4], r["secs"]])
@@ -90,12 +110,12 @@ func _initialize() -> void:
 		total_wins += wins
 		if wins == 0:
 			hopeless.append(step[0])
-		if step[0] in ["cortile"] and wins < TRIES:
+		if step[0] in ["cortile"] and wins < tries:
 			easy_start = false
-		print("   [dati] %-24s %d/%d      %s" % [step[0], wins, TRIES, "   ".join(cells)])
+		print("   [dati] %-24s %d/%d      %s" % [step[0], wins, tries, "   ".join(cells)])
 	check("il primo scontro lo vince sempre", easy_start)
 	check("nessuno scontro e' impossibile per un giocatore medio", hopeless.is_empty(), str(hopeless))
-	var rate := 100.0 * total_wins / (STEPS.size() * TRIES)
+	var rate := 100.0 * total_wins / (STEPS.size() * tries)
 	check("nel complesso vince almeno tre volte su quattro", rate >= 75.0, "%.0f%%" % rate)
 
 	print("=== RIEPILOGO ===")

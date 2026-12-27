@@ -44,8 +44,8 @@ const KINDS := {
 		"hit_range": 0.0, "damage": 1, "scale": 1.0, "color": Color(0.25, 0.3, 0.4), "pitch": 1.4,
 	},
 	"warden": {
-		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.8, "trigger": 3.2, "windup": 0.85,
-		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.15, "stagger": 0.1, "knockback": 1.0,
+		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.8, "trigger": 3.2, "windup": 0.92,
+		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.18, "stagger": 0.1, "knockback": 1.0,
 		"hit_range": 2.3, "damage": 2, "scale": 1.9, "color": Color(0.16, 0.3, 0.36), "pitch": 0.5, "armor": true,
 	},
 	"shield": {
@@ -75,7 +75,7 @@ const KINDS := {
 	"eraser": {
 		# La Gomma: si libra sul foglio e cancella il pavimento a lastre. Dopo aver cancellato riprende fiato.
 		"hp": 15, "aggro": 11.0, "deaggro": 26.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
-		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.3, "stagger": 0.15, "knockback": 0.6,
+		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.18, "stagger": 0.15, "knockback": 0.6,
 		"hit_range": 2.1, "damage": 1, "scale": 1.6, "color": Color(0.95, 0.86, 0.84), "pitch": 0.55, "armor": true,
 	},
 	"dam": {
@@ -98,8 +98,8 @@ const KINDS := {
 	},
 	"zero": {
 		# Calco Zero: scudo di gesso davanti e bombe da lontano. Tutto cio' che si e' imparato, insieme.
-		"hp": 12, "aggro": 9.0, "deaggro": 18.0, "speed": 2.6, "trigger": 2.8, "windup": 0.8,
-		"lunge_speed": 11.0, "lunge_time": 0.25, "recover": 1.35, "stagger": 0.2, "knockback": 1.5,
+		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.6, "trigger": 2.8, "windup": 0.85,
+		"lunge_speed": 11.0, "lunge_time": 0.25, "recover": 1.5, "stagger": 0.2, "knockback": 1.5,
 		"hit_range": 2.0, "damage": 1, "scale": 1.4, "color": Color(0.74, 0.7, 0.64), "pitch": 0.6, "guard": true,
 	},
 	"double": {
@@ -827,7 +827,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			_damp(delta, 30.0)
-			if dist < float(_cfg["aggro"]) and _aware(delta):
+			if dist < float(_cfg["aggro"]) and _aware(delta) and not _waits_turn(dist):
 				_enter(State.CHASE)
 		State.CHASE:
 			if dist > float(_cfg["deaggro"]) or (not _aware(delta) and _unseen > FORGET_AFTER):
@@ -900,7 +900,7 @@ func _physics_process(delta: float) -> void:
 				if target.has_method("try_parry") and bool(target.call("try_parry", global_position)):
 					parried()
 				else:
-					target.call("take_damage", int(_cfg["damage"]), global_position)
+					target.call("take_damage", _blow(), global_position)
 			if state == State.ATTACK and (kind == "thorn" or _pattern == "charge") and _t > 0.12 and is_on_wall() and dist > 1.6:
 				stun(1.6)   # a testa bassa contro un tronco
 				_exposed = true
@@ -1093,7 +1093,7 @@ func _tick_mender(delta: float, dir: Vector3, dist: float) -> void:
 		var best := 9.0
 		for n: Node in get_tree().get_nodes_in_group("enemies"):
 			var d := (n as Node3D).global_position.distance_to(global_position)
-			if n != self and bool(n.get("alive")) and int(n.get("hp")) < int(n.get("max_hp")) and d < best:
+			if n != self and str(n.get("kind")) not in BOSSES and bool(n.get("alive")) and int(n.get("hp")) < int(n.get("max_hp")) and d < best:
 				best = d
 				_ally = n
 		if _ally != null and best < 4.5:
@@ -1114,8 +1114,30 @@ func _tick_mender(delta: float, dir: Vector3, dist: float) -> void:
 		_animate(delta)
 
 
+## Un guardiano non si butta nella mischia: finche' il robot combatte con altri resta a guardare, se non gli si va addosso.
+## (Nell'Archivio arrivava insieme a sentinelle e guardiani, e chi inizia non ne usciva piu'.)
+func _waits_turn(dist: float) -> bool:
+	if kind not in BOSSES or dist < 4.5 or hp < max_hp:
+		return false
+	for n: Node in get_tree().get_nodes_in_group("enemies"):
+		if n != self and bool(n.get("alive")) and int(n.get("state")) != State.IDLE and str(n.get("kind")) not in BOSSES and str(n.get("kind")) != "mender" and (n as Node3D).global_position.distance_to(target.global_position) < 12.0:
+			return true
+	return false
+
+
+## Quanto toglie il colpo in mischia. Il colpo pesante di un nemico comune non finisce chi ha ancora due cuori (tranne a Difficile):
+## resta il tempo di allontanarsi e bere. I guardiani non fanno sconti.
+func _blow() -> int:
+	var d := int(_cfg["damage"])
+	if d == 2 and kind not in BOSSES and int(target.get("hp")) == 2 and Settings.difficulty() != "hard":
+		return 1
+	return d
+
+
 ## Riceve le cure di un Rammendatore.
 func mend(amount: int) -> void:
+	if kind in BOSSES:   # i guardiani non si ricuciono: nella seconda arena rendeva lo scontro interminabile
+		return
 	if not alive or hp >= max_hp:
 		return
 	hp = mini(max_hp, hp + amount)

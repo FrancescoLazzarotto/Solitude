@@ -209,6 +209,25 @@ func _initialize() -> void:
 		print("   [dati] %s: %s" % [kind, "  ".join(ilog)])
 		check("%s: battibile da un giocatore medio" % kind, iwins >= 1, "%d/3" % iwins)
 
+	print("=== IL GUARDIANO ASPETTA IL SUO TURNO ===")
+	var chief: CharacterBody3D = main.boss
+	var page := of("guardian")
+	await arena(chief, Vector3(3.5, 0.05, 0.0))
+	page.global_position = Vector3(-2.0, 0.05, -2.0)
+	page.state = page.State.CHASE
+	ready_player(Vector3(-4.5, 0.05, 0.0))
+	chief.set_physics_process(true)
+	await phys(20)
+	check("finche' il robot combatte con un altro, il Custode guarda", chief.state == chief.State.IDLE)
+	page.vanish()
+	await phys(20)
+	check("caduto l'altro, si fa avanti", chief.state != chief.State.IDLE)
+	chief.set_physics_process(false)
+	chief.hp = 5
+	chief.mend(1)
+	check("i guardiani non si ricuciono", chief.hp == 5)
+	main.reset_enemies()
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

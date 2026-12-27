@@ -1,7 +1,9 @@
 extends RefCounted
 ## Un giocatore simulato di livello medio: vede cio' che vede una persona (cariche, proiettili, onde, cerchi a terra),
 ## reagisce con un certo ritardo e usa fendenti, colpo caricato, rotolo e fiaschette. Niente parata, bombe o rampino.
-## Serve a misurare la difficolta', non il divertimento. `lead` = anticipo del rotolo; `slip` = quanto spesso si distrae.
+## Serve a misurare la difficolta', non il divertimento. `lead` = anticipo del rotolo; `slip` = quanto spesso si distrae;
+## `greed` = quanto spesso attacca quando dovrebbe aspettare o curarsi.
+const SKILLS := {"principiante": [0.1, 0.42, 0.35], "medio": [0.16, 0.12, 0.0], "bravo": [0.18, 0.03, 0.0]}
 
 const CAMERA_YAW := deg_to_rad(45.0)
 const ACTIONS := ["move_left", "move_right", "move_up", "move_down", "attack", "roll", "heal"]
@@ -12,6 +14,7 @@ var main: Node
 var p: CharacterBody3D
 var lead := 0.16
 var slip := 0.12
+var greed := 0.0
 var rng := RandomNumberGenerator.new()
 
 var _frame := 0
@@ -25,6 +28,17 @@ func _init(t: SceneTree, m: Node, seed_value := 1) -> void:
 	main = m
 	p = m.player
 	rng.seed = seed_value
+
+
+func set_skill(id: String) -> void:
+	lead = SKILLS[id][0]
+	slip = SKILLS[id][1]
+	greed = SKILLS[id][2]
+
+
+## Un momento di foga: vale per mezzo secondo, non per un fotogramma.
+func _greedy() -> bool:
+	return greed > 0.0 and float(hash(Vector2i(_frame / 30, int(rng.seed) & 0xffff)) % 1000) < greed * 1000.0
 
 
 func steer(dir_world: Vector3) -> void:
@@ -174,7 +188,7 @@ func act(foes: Array) -> void:
 	if p.hp <= maxi(1, p.max_hp / 3) and p.flasks > 0 and p.state == p.State.MOVE and not close:
 		tap("heal")
 		return
-	if p.hp <= maxi(1, p.max_hp / 3) and p.flasks > 0 and close and not _holding:
+	if p.hp <= maxi(1, p.max_hp / 3) and p.flasks > 0 and close and not _holding and not _greedy():
 		steer(-dir)
 		return
 	var st: int = target.state
@@ -209,7 +223,7 @@ func act(foes: Array) -> void:
 		if not threatening or dist > 4.5:
 			steer(dir)
 		return
-	if threatening and target._t > 0.2:
+	if threatening and target._t > 0.2 and not _greedy():
 		return   # aspetta di schivare
 	if p.stamina > 38.0 and (p.state == p.State.MOVE or p.state == p.State.ATTACK) and not guard:
 		steer(dir * 0.01)

@@ -6,12 +6,14 @@ extends "res://tests/walk_test.gd"
 
 const Bot := preload("res://tests/bot.gd")
 const MAX_MINUTES := 100.0
+const MAX_FALLS := 25   # piu' cadute di fila nello stesso tratto: per quell'abilita' e' un muro
 
 var bot: Bot
 var frames_total := 0
 var fights := 0
 var log_deaths: Array[String] = []
 var leg := ""
+var killers := {}
 var _deaths_seen := 0
 var stuck := ""
 var times: Array[String] = []
@@ -45,6 +47,10 @@ func tick() -> void:
 	if main.deaths > _deaths_seen:
 		_deaths_seen = main.deaths
 		log_deaths.append(leg)
+		var by: Array = main.enemies.filter(func(e: Node3D) -> bool: return e.alive and e.state != e.State.IDLE and e.global_position.distance_to(p.global_position) < 12.0).map(func(e: Node3D) -> String: return e.kind)
+		if int(killers.get(leg + str(by), 0)) == 0:
+			print("   [diario] caduta: %s, in %s, addosso %s, fiaschette %d" % [leg, str(p.global_position.snappedf(0.1)), str(by), p.flasks])
+		killers[leg + str(by)] = int(killers.get(leg + str(by), 0)) + 1
 		bot._holding = false
 		bot.release_all()
 		Input.action_release("attack")
@@ -118,6 +124,9 @@ func unstick() -> void:
 func go(label: String, to: Vector3, radius := 1.4, kill := false) -> bool:
 	leg = label
 	for attempt in range(150):
+		if log_deaths.count(label) >= MAX_FALLS:
+			stuck = "%d cadute sono un muro: %s" % [MAX_FALLS, label]
+			return false
 		if frames_total > MAX_MINUTES * 3600.0:
 			stuck = "tempo finito a: " + label
 			return false
@@ -534,6 +543,9 @@ func _initialize() -> void:
 			sd = int(a.substr(7))
 	seed(sd)
 	bot = Bot.new(self, main, sd)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--skill="):   # principiante, medio, bravo
+			bot.set_skill(a.substr(8))
 	for sh: Dictionary in main._shrines.values():
 		avoid.append(Vector2(sh["pos"].x, sh["pos"].z))
 	for c: Node3D in main.chest_its.values():
