@@ -149,9 +149,9 @@ static func begin_plus(n: int) -> void:
 	if old.is_empty():
 		return
 	var d := {"checkpoint": "shrine", "plus": clampi(_num(old, "plus", 0) + 1, 1, 9)}
-	for f: Array in [["max_hp", 4, 1], ["max_stamina", 100, 10], ["max_flasks", 3, 1], ["max_bombs", 3, 1]]:
+	for f: Array in [["max_hp", 4, 1, 12], ["max_stamina", 100, 10, 260], ["max_flasks", 3, 1, 7], ["max_bombs", 3, 1, 8]]:
 		var gained := maxi(0, _num(old, f[0], f[1]) - int(f[1]))
-		d[f[0]] = int(f[1]) + int(gained / 2.0 / int(f[2])) * int(f[2])
+		d[f[0]] = mini(int(f[3]), int(f[1]) + int(gained / 2.0 / int(f[2])) * int(f[2]))   # con un tetto: i forzieri si ritrovano tutti
 	var was := slot
 	slot = n
 	write(d)

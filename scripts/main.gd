@@ -29,6 +29,8 @@ const FurnitureShader := preload("res://shaders/furniture.gdshader")
 const StrokePuzzle := preload("res://scripts/stroke_puzzle.gd")
 const AbyssShader := preload("res://shaders/abyss.gdshader")
 const SeaShader := preload("res://shaders/sea.gdshader")
+const Profile := preload("res://scripts/profile.gd")
+const RushScript := preload("res://scripts/rush.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const GridPuzzle := preload("res://scripts/grid_puzzle.gd")
 const ISLES_Z := 135.0   ## da qui in giu' (z) comincia l'Arcipelago: mare al posto dell'abisso
@@ -130,6 +132,11 @@ var _stone_mats: Array[ShaderMaterial] = []
 var _cam_focus := Vector3.ZERO
 var _nearest: Node3D
 var guide: Node3D
+var rush: CanvasLayer          ## la sfida dei guardiani (null = partita normale)
+var plus := 0                  ## livello della Partita+
+var kills := 0
+var clean_win := false         ## un guardiano battuto senza farsi colpire
+var _fights: Dictionary = {}   ## guardiano in combattimento -> colpi subiti prima di cominciare
 var _dying := false
 ## id -> {it, pos, spawn, light}
 var _shrines: Dictionary = {}
@@ -193,6 +200,11 @@ func _ready() -> void:
 	_shrine_pos = LevelData.v3(first["pos"])
 	checkpoint_pos = LevelData.v3(first["spawn"])
 	checkpoint_id = str(first["id"])
+	var foes: Array = RushScript.requested
+	RushScript.requested = []
+	if foes.is_empty() and SaveGame.enabled():
+		plus = clampi(SaveGame._num(SaveGame.read(), "plus", 0), 0, 99)
+	Settings.run_plus = plus   # prima dei nemici: ne decide la vita
 	_setup_input()
 	Audio.set_music("")   # (l'autoload sopravvive al ritorno al menu)
 	Fx.warm_up()
@@ -205,7 +217,14 @@ func _ready() -> void:
 	_build_enemies()
 	_build_camera()
 	_build_ui()
+	if not foes.is_empty():
+		scenes_auto = false
+		rush = RushScript.new()
+		add_child(rush)
+		_start_rush.call_deferred(foes)
+		return
 	_load_game()
+	review_trophies()
 	if keys.is_empty() and play_time < 1.0:
 		queue_scene("intro", 1.6)
 
@@ -1652,6 +1671,7 @@ func _spawn_enemy(pos: Vector3, kind := "guardian", grants := "", group := "") -
 				box = box.expand(t["center"])
 		e.arena = Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(0.7)
 	enemies.append(e)
+	e.defeated.connect(_on_enemy_defeated.bind(e))
 	if grants != "":
 		e.defeated.connect(_on_keeper_defeated.bind(e))
 	if group != "":
@@ -1937,7 +1957,10 @@ func _build_ui() -> void:
 	pause_menu.can_open = func() -> bool:
 		return not dialogue.visible and not notebook.visible and not map_view.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
 	pause_menu.objective_text = func() -> String:
+		if rush != null:
+			return ""
 		return ObjectivesScript.next_step(keys, Vector2i(chests_opened.size(), chest_its.size()), Vector2i(notes_found.size(), _notes.size()), ending_reached)
+	pause_menu.stats_text = stats_text
 	pause_menu.menu_requested.connect(go_to_menu)
 	add_child(pause_menu)
 	_sync_hud()
@@ -1985,11 +2008,11 @@ func _process(delta: float) -> void:
 	_update_tint(delta)
 	if not ending_reached:
 		play_time += delta
-	if not ending_reached and not _dying:
+	if not ending_reached and not _dying and rush == null:   # nella sfida il titolo e' il nome del guardiano
 		_update_zone_title(delta)
 	_update_scenes(delta)
 	_tips_t -= delta
-	if _tips_t <= 0.0 and not ending_reached and not _dying:
+	if _tips_t <= 0.0 and not ending_reached and not _dying and rush == null:
 		_tips_t = 0.5
 		tips.update(hud, player, enemies, play_time)
 	_map_t -= delta
@@ -2022,6 +2045,8 @@ func _process(delta: float) -> void:
 func _update_boss_bar() -> void:
 	for b in _bosses:
 		if b.alive and b.state != b.State.IDLE and not _dying:
+			if not _fights.has(b.kind):
+				_fights[b.kind] = player.hits_taken
 			hud.set_boss(BOSS_NAMES[b.kind], float(b.hp) / float(b.max_hp))
 			Audio.set_music("", str(BOSS_THEME.get(b.kind, b.kind)))
 			return
@@ -2077,6 +2102,8 @@ func _on_player_died() -> void:
 		return
 	_dying = true
 	deaths += 1
+	if rush != null:
+		rush.falls += 1
 	await get_tree().create_timer(0.6).timeout
 	await hud.fade(1.0, 0.6)
 	respawn_at_checkpoint()
@@ -2106,11 +2133,69 @@ func _on_player_fell() -> void:
 
 
 func reset_enemies() -> void:
+	_fights.clear()
+	if rush != null:
+		rush.place()
+		return
 	for e in enemies:
 		# Chi custodisce una chiave gia' ottenuta resta sconfitto: il santuario non lo riporta in vita.
 		if (e.grants != "" and keys.has(e.grants)) or (e.group != "" and keys.has(e.group)):
 			continue
 		e.call("reset")
+
+
+func _on_enemy_defeated(e: CharacterBody3D) -> void:
+	kills += 1
+	if not BOSS_NAMES.has(e.kind):
+		return
+	Profile.beat(e.kind)
+	if int(_fights.get(e.kind, -1)) == player.hits_taken:
+		clean_win = true
+		if rush != null and Profile.unlock("clean"):
+			hud.show_trophies(["clean"])
+	_fights.erase(e.kind)
+	if rush != null:
+		rush.won()
+
+
+# --- Obiettivi e sfida ---
+
+func trophy_state() -> Dictionary:
+	var cracked := _gates.values().filter(func(g: Dictionary) -> bool: return g["crack"]).size()
+	return {"keys": keys, "flags": flags, "notes": Vector2i(notes_found.size(), _notes.size()), "chests": Vector2i(chests_opened.size(), chest_its.size()),
+		"quests": Vector2i(quests_done(), _quests.size()), "walls": Vector2i(walls_broken.size(), cracked), "map": map_view.percent() if map_view != null else 0,
+		"parries": player.parries, "kills": kills, "clean": clean_win, "deaths": deaths, "time": play_time, "plus": plus}
+
+
+## Confronta la partita con gli obiettivi e annuncia quelli nuovi. Si chiama a ogni salvataggio.
+func review_trophies() -> void:
+	var fresh: Array = []
+	for b in _bosses:   # partite cominciate prima del profilo: i guardiani gia' caduti contano
+		if keys.has(b.grants if b.grants != "" else b.group):
+			Profile.beat(b.kind)
+	for id: String in Profile.earned(trophy_state()):
+		if Profile.unlock(id):
+			fresh.append(id)
+	if not fresh.is_empty():
+		hud.show_trophies(fresh)
+
+
+## Le statistiche della partita in corso (menu di pausa, Obiettivi).
+func stats_text() -> String:
+	var s := ending_summary() + "\n" + Lang.t("Nemici sconfitti %d   ·   Colpi parati %d") % [kills, player.parries]
+	return s + ("\n" + Lang.t("Partita+ %d") % plus if plus > 0 else "")
+
+
+func _start_rush(foes: Array) -> void:
+	await get_tree().physics_frame   # le collisioni devono esistere prima di cercare dove mettersi
+	await get_tree().physics_frame
+	rush.setup(self, foes)
+
+
+func finish_rush(text: String) -> void:
+	ending_reached = true
+	hud.show_ending(text)
+	_end_ready = true
 
 
 ## Un nemico "custode" e' caduto: la sua chiave si sblocca (e con lei le porte che la richiedono).
@@ -2465,6 +2550,10 @@ func get_save_data() -> Dictionary:
 		"deaths": deaths,
 		"play_time": play_time,
 		"tips": tips.serialize(),
+		"plus": plus,
+		"kills": kills,
+		"parries": player.parries,
+		"clean": clean_win,
 	}
 
 
@@ -2475,6 +2564,9 @@ func _list(d: Dictionary, field: String) -> Array:
 
 
 func _autosave() -> void:
+	if rush != null:
+		return   # la sfida non tocca le partite
+	review_trophies()
 	if SaveGame.enabled():
 		SaveGame.write(get_save_data())
 
@@ -2543,6 +2635,9 @@ func apply_save_data(d: Dictionary) -> void:
 	deaths = clampi(int(dv), 0, 99999) if ((dv is int or dv is float) and is_finite(float(dv))) else 0
 	var pt: Variant = d.get("play_time", 0.0)
 	play_time = clampf(float(pt), 0.0, 3600000.0) if ((pt is float or pt is int) and is_finite(float(pt))) else 0.0
+	kills = clampi(SaveGame._num(d, "kills", 0), 0, 999999)
+	player.parries = clampi(SaveGame._num(d, "parries", 0), 0, 999999)
+	clean_win = d.get("clean", false) is bool and bool(d.get("clean", false))
 	var chose := "end_finish" in flags or "end_leave" in flags or "end_share" in flags
 	if not keys.has("page"):
 		if chose:   # partita finita quando l'Atlante era l'ultima pagina: adesso non lo e' piu', e la scelta si rifara' piu' avanti

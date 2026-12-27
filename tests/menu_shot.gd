@@ -10,6 +10,10 @@ func _initialize() -> void:
 	SaveGame.write({"checkpoint": "isle_beyond", "play_time": 17805.0, "chests_opened": ["a", "b", "c"], "notes": ["b", "c"], "flags": ["end_leave"]})
 	SaveGame.slot = 2
 	SaveGame.write({"checkpoint": "city_plaza", "play_time": 6805.0, "chests_opened": ["a"], "notes": ["b", "c"]})
+	var Profile: GDScript = load("res://scripts/profile.gd")
+	Profile.data = {"trophies": {"lantern": 1.0, "warden": 1.0, "core": 1.0, "clean": 1.0}, "bosses": {}, "times": {"warden": 21.0, "beacon": 47.0, "all": 1043.0}}
+	for b: String in Profile.BOSSES:
+		Profile.data["bosses"][b] = 1.0
 	var m: Control = load("res://scenes/menu.tscn").instantiate()
 	root.add_child(m)
 	for i in range(90):
@@ -26,7 +30,7 @@ func _initialize() -> void:
 	root.get_texture().get_image().save_png(out + "/menu_comandi.png")
 	m._options._show_controls(false)
 	m._close_panel()
-	for p: Array in [["partite", m._slots, m._slots_btn], ["crediti", m._credits, m._credits_btn]]:
+	for p: Array in [["partite", m._slots, m._slots_btn], ["crediti", m._credits, m._credits_btn], ["obiettivi", m._trophies, m._trophies_btn], ["sfida", m._challenge, m._challenge_btn]]:
 		m._open_panel(p[1], p[2])
 		for i in range(20):
 			await process_frame

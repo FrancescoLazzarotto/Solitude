@@ -9,6 +9,10 @@ const SaveGame := preload("res://scripts/save_game.gd")
 const Lang := preload("res://scripts/lang.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
 const SlotsPanel := preload("res://scripts/slots_panel.gd")
+const TrophiesPanel := preload("res://scripts/trophies_panel.gd")
+const ChallengePanel := preload("res://scripts/challenge_panel.gd")
+const Profile := preload("res://scripts/profile.gd")
+const Rush := preload("res://scripts/rush.gd")
 const CreditsPanel := preload("res://scripts/credits_panel.gd")
 const TitleBackdrop := preload("res://scripts/title_backdrop.gd")
 const MenuWorld := preload("res://scripts/menu_world.gd")
@@ -17,6 +21,8 @@ const SHRINE_NAMES := {"shrine": "Il cortile", "hall": "L'Archivio", "cistern": 
 	"city_plaza": "La Piazza", "city_locks": "Le Chiuse", "city_lights": "I Lanternai", "city_bells": "Le Campane", "city_works": "I Calchi", "city_margin": "Il Margine", "city_margin2": "Il Margine",
 	"isle_port": "Il Porto", "isle_wood": "Il Bosco", "isle_wind": "Il Crinale", "isle_wind2": "Il Crinale", "isle_salt": "Le Saline", "isle_salt2": "Le Saline",
 	"isle_wreck": "I Relitti", "isle_wreck2": "I Relitti", "isle_beyond": "L'Ultimo Scoglio"}
+const BOSS_NAMES := {"warden": "Il Custode", "double": "L'altro Cartografo", "dam": "La Diga", "beacon": "Il Faro", "ringer": "Il Campanaro", "zero": "Calco Zero", "eraser": "La Gomma",
+	"stag": "Il Cervo di Rovi", "vane": "La Banderuola", "queen": "La Regina del Sale", "captain": "Il Capitano", "blank": "Il Bianco"}
 const GAME_PATH := "res://scenes/main.tscn"
 
 var _continue: Button
@@ -26,6 +32,10 @@ var _options_btn: Button
 var _options: VBoxContainer
 var _slots: VBoxContainer
 var _credits: VBoxContainer
+var _trophies: VBoxContainer
+var _challenge: VBoxContainer
+var _trophies_btn: Button
+var _challenge_btn: Button
 var _slots_btn: Button
 var _credits_btn: Button
 var _world: Control          ## il pianeta: si scurisce quando sopra c'e' del testo da leggere
@@ -85,6 +95,8 @@ func _build_ui() -> void:
 	_continue = _button("Continua", func() -> void: _start(maxi(1, SaveGame.latest()), false))
 	_new = _button("Nuova partita", _on_new_pressed)
 	_slots_btn = _button("Partite salvate", func() -> void: _open_panel(_slots, _slots_btn))
+	_challenge_btn = _button("La sfida dei guardiani", func() -> void: _open_panel(_challenge, _challenge_btn))
+	_trophies_btn = _button("Obiettivi", func() -> void: _open_panel(_trophies, _trophies_btn))
 	_options_btn = _button("Opzioni", func() -> void: _open_panel(_options, _options_btn))
 	_credits_btn = _button("Crediti", func() -> void: _open_panel(_credits, _credits_btn))
 	_quit = _button("Esci", func() -> void: get_tree().quit())
@@ -96,6 +108,9 @@ func _build_ui() -> void:
 	box.add_child(_info)
 	box.add_child(_new)
 	box.add_child(_slots_btn)
+	box.add_child(_challenge_btn)
+	_challenge_btn.visible = not (Profile.open()["bosses"] as Dictionary).is_empty()   # finche' non se ne batte uno, non si annuncia
+	box.add_child(_trophies_btn)
 	box.add_child(_options_btn)
 	box.add_child(_credits_btn)
 	box.add_child(_quit)
@@ -105,7 +120,13 @@ func _build_ui() -> void:
 	_slots.info = save_info
 	_slots.play.connect(_start)
 	_credits = CreditsPanel.new()
-	for p: VBoxContainer in [_options, _slots, _credits]:
+	_trophies = TrophiesPanel.new()
+	_challenge = ChallengePanel.new()
+	_challenge.names = BOSS_NAMES
+	_challenge.play.connect(func(foes: Array) -> void:
+		Rush.requested = foes
+		start_requested.emit(false))
+	for p: VBoxContainer in [_options, _slots, _credits, _trophies, _challenge]:
 		p.visible = false
 		p.closed.connect(_close_panel)
 		center.add_child(p)

@@ -128,6 +128,8 @@ var _squash_v := 0.0
 var _was_airborne := false
 var _attack_held := false          ## attacco mai rilasciato da quando e' partito il fendente
 var _parried := false
+var hits_taken := 0   ## colpi subiti e parati: servono a obiettivi e statistiche
+var parries := 0
 var _grapple_from := Vector3.ZERO
 var _grapple_to := Vector3.ZERO
 var _grapple_time := 0.0
@@ -584,6 +586,7 @@ func try_parry(from_pos: Vector3) -> bool:
 	if to.length_squared() > 0.001:
 		facing = to.normalized()
 	_parried = true
+	parries += 1
 	_invuln_time = maxf(_invuln_time, 0.35)
 	stamina = minf(max_stamina, stamina + PARRY_REWARD)
 	state = State.MOVE   # subito liberi di punire
@@ -762,6 +765,7 @@ func take_damage(amount: int, from_pos: Vector3) -> bool:
 		return false
 	amount = mini(amount, Settings.damage_cap())   # facile: nessun colpo toglie piu' di un cuore
 	hp = maxi(0, hp - amount)
+	hits_taken += 1
 	var away := global_position - from_pos
 	away.y = 0.0
 	if away.length_squared() < 0.001:
@@ -851,6 +855,7 @@ func fall_recover_at(pos: Vector3) -> void:
 func fall_recover(fallback: Vector3) -> void:
 	## Caduto nel vuoto: perdi 1 di vita e torni sull'ultimo punto sicuro.
 	hp = maxi(0, hp - 1)
+	hits_taken += 1
 	Audio.play(&"fall", global_position)
 	stats_changed.emit()
 	if hp <= 0:

@@ -44,6 +44,8 @@ func _initialize() -> void:
 	g.map_view.open()
 	await shot("mappa")
 	g.map_view.close()
+	g.hud.show_trophies(["warden"])
+	await shot("cartellino", 40)
 	g.pause_menu.open()
 	await shot("pausa")
 	g.pause_menu._show_options()

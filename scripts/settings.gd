@@ -23,6 +23,8 @@ const UNIT_KEYS := ["master", "music", "sfx", "shake"]   # valori 0..1 (volumi e
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
 
 static var current: Dictionary = {}
+## Livello della Partita+ in corso (0 = partita normale). Lo imposta Main prima di creare i nemici.
+static var run_plus := 0
 static var _applied_quality := ""
 static var _applied_speed := 1.0
 
@@ -89,6 +91,8 @@ static func damage_cap() -> int:
 
 ## Punti vita di un nemico alla difficolta' in uso (facile: circa due terzi, difficile: una volta e mezza; sempre almeno 1).
 static func enemy_hp(base: int) -> int:
+	if run_plus > 0:
+		base = int(ceil(base * (1.0 + 0.35 * mini(run_plus, 4))))
 	match difficulty():
 		"easy":
 			return maxi(1, int(ceil(base * 0.66)))

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Interfaccia di gioco: cuori, stamina, suggerimenti, messaggi e dissolvenza.
 
+const Profile := preload("res://scripts/profile.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
@@ -9,6 +10,7 @@ const EndingMap := preload("res://scripts/ending_map.gd")
 const HudIcon := preload("res://scripts/hud_icon.gd")
 const HEART_SIZE := 24.0
 const STAMINA_PER_POINT := 2.2   ## pixel per punto di stamina massima
+const BARS_WIDTH := 370.0        ## oltre comincia la barra dei guardiani
 
 var _hearts: HBoxContainer
 var _stamina_bg: ColorRect
@@ -32,6 +34,9 @@ var _boss_root: Control
 var _boss_fill: ColorRect
 var _boss_label: Label
 var _ending: Label
+var _trophy_card: PanelContainer
+var _trophy_text: Label
+var _trophy_queue: Array = []
 
 
 func _ready() -> void:
@@ -182,7 +187,8 @@ func set_hp(current: int, maximum: int) -> void:
 		for i in range(maximum):
 			var r := Control.new()
 			r.set_script(HudIcon)
-			r.custom_minimum_size = Vector2(HEART_SIZE, HEART_SIZE)
+			var side := minf(HEART_SIZE, BARS_WIDTH / maximum - _hearts.get_theme_constant("separation"))   # tanti cuori: piu' piccoli, sulla stessa riga
+			r.custom_minimum_size = Vector2(side, side)
 			_hearts.add_child(r)
 	for i in range(_hearts.get_child_count()):
 		_hearts.get_child(i).color = Color(0.9, 0.25, 0.3) if i < current else Color(0.25, 0.1, 0.12, 0.8)
@@ -217,7 +223,7 @@ func set_tool(id: String, count: int) -> void:
 
 
 func set_stamina(current: float, maximum: float) -> void:
-	var width := maximum * STAMINA_PER_POINT
+	var width := minf(maximum * STAMINA_PER_POINT, BARS_WIDTH)
 	_stamina_bg.size.x = width
 	_stamina_fill.size.x = (width - 4.0) * clampf(current / maximum, 0.0, 1.0)
 	_stamina_fill.color = Color(0.35, 0.85, 0.45) if current > 18.0 else Color(0.9, 0.7, 0.3)
@@ -288,6 +294,45 @@ func _fit_ending(fs: int) -> void:
 	while fs > 13 and font.get_multiline_string_size(_ending.text, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y + _ending.text.count("\n") * 4.0 > h:
 		fs -= 1
 	_ending.add_theme_font_size_override("font_size", fs)
+
+
+## Un obiettivo raggiunto: un cartellino in alto a destra, uno alla volta.
+func show_trophies(ids: Array) -> void:
+	_trophy_queue.append_array(ids)
+	if _trophy_card == null:
+		_trophy_card = PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.07, 0.08, 0.13, 0.94)
+		sb.border_color = Color(0.91, 0.77, 0.42)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(12)
+		_trophy_card.add_theme_stylebox_override("panel", sb)
+		_trophy_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_trophy_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_trophy_card.offset_right = -18.0
+		_trophy_card.offset_top = 70.0
+		_trophy_text = Label.new()
+		_trophy_text.add_theme_font_size_override("font_size", 17)
+		_trophy_card.add_child(_trophy_text)
+		_trophy_card.visible = false
+		add_child(_trophy_card)
+	if not _trophy_card.visible:
+		_next_trophy()
+
+
+func _next_trophy() -> void:
+	_trophy_card.visible = not _trophy_queue.is_empty()
+	if _trophy_queue.is_empty():
+		return
+	_trophy_text.text = Lang.t("Obiettivo raggiunto") + "\n" + Lang.t(Profile.title(_trophy_queue.pop_front()))
+	_trophy_card.modulate.a = 0.0
+	Audio.play(&"charged", null, -8.0)
+	var tw := _trophy_card.create_tween()
+	tw.tween_property(_trophy_card, "modulate:a", 1.0, 0.35)
+	tw.tween_interval(3.2)
+	tw.tween_property(_trophy_card, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(_next_trophy)
 
 
 func set_prompt(text: String) -> void:

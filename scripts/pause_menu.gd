@@ -5,6 +5,7 @@ signal resumed
 signal menu_requested
 
 const Lang := preload("res://scripts/lang.gd")
+const TrophiesPanel := preload("res://scripts/trophies_panel.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
 
 ## Impostata da chi lo possiede: dice se in questo momento si puo' aprire (taccuino aperto, finale, morte...).
@@ -19,6 +20,9 @@ var _resume: Button
 var _options_btn: Button
 var _menu_btn: Button
 var _options: VBoxContainer
+var _trophies: VBoxContainer
+var _trophies_btn: Button
+var stats_text := Callable()   ## () -> String: la partita in corso, in due righe
 var _root: Control
 
 
@@ -68,6 +72,8 @@ func _build() -> void:
 	_options_btn = _button("Opzioni", _show_options)
 	_menu_btn = _button("Torna al menu", func() -> void: menu_requested.emit())
 	_box.add_child(_resume)
+	_trophies_btn = _button("Obiettivi e statistiche", _show_trophies)
+	_box.add_child(_trophies_btn)
 	_box.add_child(_options_btn)
 	_box.add_child(_menu_btn)
 
@@ -75,6 +81,11 @@ func _build() -> void:
 	_options.visible = false
 	_options.closed.connect(_hide_options)
 	holder.add_child(_options)
+	_trophies = TrophiesPanel.new()
+	_trophies.stats = func() -> String: return str(stats_text.call()) if stats_text.is_valid() else ""
+	_trophies.visible = false
+	_trophies.closed.connect(_hide_trophies)
+	holder.add_child(_trophies)
 
 
 func _button(text: String, cb: Callable) -> Button:
@@ -89,6 +100,7 @@ func open() -> void:
 	if visible:
 		return
 	visible = true
+	_hide_trophies()
 	_hide_options()
 	var hint: String = str(objective_text.call())
 	_objective.text = (Lang.t("Prossimo passo: ") + hint) if hint != "" else ""
@@ -107,6 +119,20 @@ func close() -> void:
 	get_tree().paused = false
 	Audio.play(&"page_close", null, -6.0)
 	resumed.emit()
+
+
+func _show_trophies() -> void:
+	_box.visible = false
+	_trophies.refresh()
+	_trophies.visible = true
+	_trophies.focus_first.call_deferred()
+
+
+func _hide_trophies() -> void:
+	_trophies.visible = false
+	_box.visible = true
+	if visible:
+		_trophies_btn.grab_focus.call_deferred()
 
 
 func _show_options() -> void:
@@ -132,5 +158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			open()
 	elif _options.visible:
 		_options.close()
+	elif _trophies.visible:
+		_hide_trophies()
 	else:
 		close()
