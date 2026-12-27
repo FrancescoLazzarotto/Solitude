@@ -117,6 +117,26 @@ func _initialize() -> void:
 	check("azione toggle_map mappata (tasto M e Back del pad)", InputMap.has_action(&"toggle_map"))
 	check("segnaposto: santuari, forzieri e personaggi", main._map_markers().size() == 22 + 39 + main._npcs.size())
 
+	print("=== NOVITA' E PROMEMORIA ===")
+	main.player.teleport_to(Vector3(0, 0.05, 4))
+	main.grant_key("sigil")
+	check("un cancello aperto sotto gli occhi non si segna", not main._news.has("porta:cistern"))
+	main.grant_key("wr1")
+	check("un ponte aperto lontano resta segnato", main._news.has("ponte:isle_wr1") and main._map_markers().any(func(q: Dictionary) -> bool: return q["kind"] == "news"))
+	var kept: Array = main.get_save_data()["news"]
+	main._news.clear()
+	main.apply_save_data({"news": kept + [3, "porta:boh", "x"]})
+	check("resta anche dopo aver ripreso la partita (e scarta cio' che non esiste)", main._news.keys() == kept)
+	main.player.teleport_to(main._news["ponte:isle_wr1"] + Vector3(2, 0.3, 0))
+	main._update_news(0.5)
+	check("passandoci si spegne", not main._news.has("ponte:isle_wr1"))
+	for e in main.enemies:
+		e.set_physics_process(false)
+		e.reset()
+	main.hud._toast_until_ms = 0
+	main._update_news(main.LOST_AFTER + 1.0)
+	check("dopo dieci minuti senza novita' ricorda il prossimo passo", main.hud.toast_active() and main._idle == 0.0)
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

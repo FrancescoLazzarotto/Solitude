@@ -344,6 +344,11 @@ func _draw_map() -> void:
 				_canvas.draw_string(font, c + Vector2(-2.5, -px), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.9, 0.5))
 			"npc":
 				_canvas.draw_circle(c, px * 0.55, Color(0.95, 0.65, 1.0))
+			"news":   # qualcosa si e' aperto qui: raggi dorati
+				for i in range(8):
+					var ray := Vector2.from_angle(TAU * i / 8.0)
+					_canvas.draw_line(c + ray * px * 1.1, c + ray * px * (2.3 if i % 2 == 0 else 1.8), Color(1.0, 0.85, 0.4), 2.5, true)
+				_canvas.draw_circle(c, px * 0.6, Color(1.0, 0.92, 0.6))
 			"chest":
 				_canvas.draw_rect(Rect2(c - Vector2(px * 0.5, px * 0.5), Vector2(px, px)), Color(1.0, 0.8, 0.35), true)
 			"chest_open":

@@ -688,7 +688,6 @@
  "Esamina il cancello": "Examine the gate",
  "Tira la leva": "Pull the lever",
  "Premi il segno": "Press the sign",
- "I tre segni si accendono, uno dopo l'altro.\nDa qualche parte, un portale si apre.": "The three signs light up, one after the other.\nSomewhere, a portal opens.",
  "Il segno si accende.": "The sign lights up.",
  "I segni si spengono. Si riparte dal primo.": "The signs go dark. Start again from the first.",
  "I segni si spengono: l'ordine è sbagliato.\n(La stele nel cortile li mostra dall'alto in basso.)": "The signs go dark: that's the wrong order.\n(The stele in the courtyard shows them from top to bottom.)",
@@ -937,5 +936,7 @@
  "Da qui non si esce: prima il duello.": "No way out of here: the duel comes first.",
  "La sfida dei guardiani": "The guardians' challenge",
  "Stesso equipaggiamento per tutti: dieci cuori, quattro fiaschette, rampino e bombe. Le partite salvate non cambiano.": "The same gear for everyone: ten hearts, four flasks, grapple and bombs. Your saved games are not affected.",
- "Tutti e dodici, in fila": "All twelve, in a row"
+ "Tutti e dodici, in fila": "All twelve, in a row",
+ "I tre segni si accendono, uno dopo l'altro.\nNel cortile, a sud del santuario, un portale si apre.": "The three signs light up, one after the other.\nIn the courtyard, south of the shrine, a portal opens.",
+ "Un momento per orientarsi.": "A moment to get your bearings."
 }

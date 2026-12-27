@@ -40,6 +40,7 @@ const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
 const BATCH_CELL := 32.0
+const LOST_AFTER := 600.0   # secondi senza trovare nulla di nuovo prima di un promemoria
 const VIS_RANGE := 30.0   # distanza dalla camera (il terreno visibile arriva a ~26 m)
 const LEVEL_PATH := "res://levels/slice.json"
 const STORY_PATH := "res://levels/story.json"
@@ -133,6 +134,8 @@ var _cam_focus := Vector3.ZERO
 var _nearest: Node3D
 var guide: Node3D
 var rush: CanvasLayer          ## la sfida dei guardiani (null = partita normale)
+var _news: Dictionary = {}     ## porte e ponti aperti da lontano e non ancora visitati: id -> posizione (segnati sulla mappa)
+var _idle := 0.0               ## secondi dall'ultima cosa nuova
 var plus := 0                  ## livello della Partita+
 var kills := 0
 var clean_win := false         ## un guardiano battuto senza farsi colpire
@@ -803,7 +806,7 @@ func press_glyph(idx: int) -> void:
 		if glyph_progress >= _glyph_plates.size():
 			Audio.play(&"chest_open", it.global_position)
 			grant_key(key)
-			hud.toast("I tre segni si accendono, uno dopo l'altro.\nDa qualche parte, un portale si apre.", 5.0)
+			hud.toast("I tre segni si accendono, uno dopo l'altro.\nNel cortile, a sud del santuario, un portale si apre.", 5.0)
 			_autosave()
 		else:
 			Audio.play(&"blip", it.global_position)
@@ -1988,6 +1991,8 @@ func _map_markers() -> Array:
 		out.append({"pos": (_npcs[id]["node"] as Node3D).global_position, "kind": "npc_quest" if bool(_pick_dialog(id).get("quest", false)) else "npc"})
 	for id: String in chest_its:
 		out.append({"pos": (chest_its[id] as Node3D).global_position, "kind": "chest_open" if chests_opened.has(id) else "chest"})
+	for id: String in _news:
+		out.append({"pos": _news[id], "kind": "news"})
 	return out
 
 
@@ -2025,6 +2030,7 @@ func _process(delta: float) -> void:
 	_tips_t -= delta
 	if _tips_t <= 0.0 and not ending_reached and not _dying and rush == null:
 		_tips_t = 0.5
+		_update_news(0.5)
 		tips.update(hud, player, enemies, play_time)
 	_map_t -= delta
 	if _map_t <= 0.0 and map_view != null:
@@ -2385,10 +2391,49 @@ func _change_to_menu() -> void:
 
 ## Dona una chiave e ne applica gli effetti sul mondo: ponti che compaiono, cancelli che si aprono,
 ## leve che risultano tirate. Con `instant` niente animazioni ne' suoni (ripristino del salvataggio).
+## Cio' che `key` apre lontano dagli occhi del robot resta segnato sulla mappa finche' non ci si passa.
+func _note_news(key: String) -> void:
+	for id: String in _bridges:
+		if _bridges[id]["requires"] == key:
+			_add_news("ponte:" + id)
+	for id: String in _gates:
+		if _gates[id]["opened_by"] == key and not _gates[id]["crack"]:
+			_add_news("porta:" + id)
+
+
+func _news_pos(id: String) -> Vector3:
+	var name_ := id.get_slice(":", 1)
+	if id.begins_with("ponte:") and _bridges.has(name_):
+		return _bridges[name_]["center"]
+	if id.begins_with("porta:") and _gates.has(name_):
+		return (_gates[name_]["body"] as Node3D).global_position
+	return Vector3.INF
+
+
+func _add_news(id: String) -> void:
+	var at := _news_pos(id)
+	if at != Vector3.INF and Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length() > 9.0:
+		_news[id] = at
+
+
+## Ogni mezzo secondo: le novita' raggiunte si spengono; dopo dieci minuti senza niente di nuovo, un promemoria.
+func _update_news(step: float) -> void:
+	for id: String in _news.keys():
+		if Vector2(_news[id].x - player.global_position.x, _news[id].z - player.global_position.z).length() < 5.0:
+			_news.erase(id)
+	_idle += step
+	if _idle > LOST_AFTER and not ending_reached and not hud.toast_active() and not enemies.any(func(e: Node3D) -> bool: return e.alive and e.state != e.State.IDLE):
+		_idle = 0.0
+		hud.toast(Lang.t("Un momento per orientarsi.") + "\n" + ObjectivesScript.next_step(keys, Vector2i(chests_opened.size(), chest_its.size()), Vector2i(notes_found.size(), _notes.size()), ending_reached), 8.0)
+
+
 func grant_key(key: String, instant := false) -> void:
 	if keys.has(key):
 		return
 	keys.append(key)
+	_idle = 0.0
+	if not instant:
+		_note_news(key)
 	if key == "lantern":
 		player.set_lantern(true)
 	if key in TOOL_KEYS:
@@ -2561,6 +2606,7 @@ func get_save_data() -> Dictionary:
 		"deaths": deaths,
 		"play_time": play_time,
 		"tips": tips.serialize(),
+		"news": _news.keys(),
 		"plus": plus,
 		"kills": kills,
 		"parries": player.parries,
@@ -2642,6 +2688,12 @@ func apply_save_data(d: Dictionary) -> void:
 	_sync_notebook()
 	map_view.deserialize(d.get("explored", ""))
 	tips.deserialize(d.get("tips", []))
+	_news.clear()
+	var fresh: Variant = d.get("news", [])
+	if fresh is Array:
+		for id: Variant in fresh:
+			if id is String and _news_pos(id) != Vector3.INF:
+				_news[id] = _news_pos(id)
 	var dv: Variant = d.get("deaths", 0)
 	deaths = clampi(int(dv), 0, 99999) if ((dv is int or dv is float) and is_finite(float(dv))) else 0
 	var pt: Variant = d.get("play_time", 0.0)
