@@ -3,6 +3,8 @@ extends RefCounted
 ## I valori stanno in settings.json come {azione: codice tasto fisico}; qualunque valore ostile viene scartato.
 ## Il movimento (WASD / frecce) e Esc (pausa) non si cambiano.
 
+const Lang := preload("res://scripts/lang.gd")
+
 ## [azione, nome mostrato, tasti predefiniti]
 const ACTIONS := [
 	["attack", "Attacca", [KEY_J]],
@@ -96,11 +98,11 @@ static func assign(map: Dictionary, action: String, code: int) -> Dictionary:
 ## Nome leggibile (italiano) di un tasto.
 static func label(code: int) -> String:
 	match code:
-		KEY_SPACE: return "Spazio"
-		KEY_SHIFT: return "Maiusc"
+		KEY_SPACE: return Lang.t("Spazio")
+		KEY_SHIFT: return Lang.t("Maiusc")
 		KEY_CTRL: return "Ctrl"
 		KEY_TAB: return "Tab"
-		KEY_ENTER: return "Invio"
+		KEY_ENTER: return Lang.t("Invio")
 		KEY_ESCAPE: return "Esc"
 	return OS.get_keycode_string(code as Key)
 

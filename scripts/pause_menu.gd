@@ -4,6 +4,7 @@ extends CanvasLayer
 signal resumed
 signal menu_requested
 
+const Lang := preload("res://scripts/lang.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
 
 ## Impostata da chi lo possiede: dice se in questo momento si puo' aprire (taccuino aperto, finale, morte...).
@@ -90,7 +91,7 @@ func open() -> void:
 	visible = true
 	_hide_options()
 	var hint: String = str(objective_text.call())
-	_objective.text = ("Prossimo passo: " + hint) if hint != "" else ""
+	_objective.text = (Lang.t("Prossimo passo: ") + hint) if hint != "" else ""
 	_objective.visible = hint != ""
 	get_tree().paused = true
 	Audio.play(&"page_open", null, -6.0)

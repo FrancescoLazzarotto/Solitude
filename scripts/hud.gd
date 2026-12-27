@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Interfaccia di gioco: cuori, stamina, suggerimenti, messaggi e dissolvenza.
 
+const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
@@ -212,7 +213,7 @@ func set_tool(id: String, count: int) -> void:
 	_tool_icon.color = Color(1.0, 0.55, 0.25) if id == "bombs" else Color(0.5, 1.0, 0.75)
 	_tool_icon.modulate.a = 0.4 if id == "bombs" and count <= 0 else 1.0
 	_tool_icon.queue_redraw()
-	_tool_text.text = "×%d" % count if id == "bombs" else "Rampino"
+	_tool_text.text = "×%d" % count if id == "bombs" else Lang.t("Rampino")
 
 
 func set_stamina(current: float, maximum: float) -> void:
@@ -227,8 +228,8 @@ static func help_text() -> String:
 	var l := func(a: String, fallback: String) -> String:
 		var s := Bindings.current_label(a)
 		return s if s != "" else fallback
-	return "WASD muovi  ·  %s / click attacca  ·  %s rotola  ·  %s para  ·  %s cura  ·  %s strumento  ·  %s interagisci  ·  %s taccuino  ·  %s mappa  ·  Esc pausa" % [
-		l.call("attack", "J"), l.call("roll", "Spazio"), l.call("parry", "K"), l.call("heal", "Q"), l.call("tool", "F"), l.call("interact", "E"), l.call("toggle_notebook", "Tab"), l.call("toggle_map", "M")]
+	return Lang.t("WASD muovi  ·  %s / click attacca  ·  %s rotola  ·  %s para  ·  %s cura  ·  %s strumento  ·  %s interagisci  ·  %s taccuino  ·  %s mappa  ·  Esc pausa") % [
+		l.call("attack", "J"), l.call("roll", Lang.t("Spazio")), l.call("parry", "K"), l.call("heal", "Q"), l.call("tool", "F"), l.call("interact", "E"), l.call("toggle_notebook", "Tab"), l.call("toggle_map", "M")]
 
 
 const HELP_SECONDS := 40.0   ## poi la riga dei comandi svanisce (resta nella pausa, Opzioni > Comandi)
@@ -238,7 +239,7 @@ func _process(delta: float) -> void:
 	if _help_t < HELP_SECONDS + 2.0:
 		_help_t += delta
 		_help.modulate.a = clampf((HELP_SECONDS + 2.0 - _help_t) / 2.0, 0.0, 1.0)
-	var sig := str(Settings.get_value("bindings"))
+	var sig := str(Settings.get_value("bindings")) + TranslationServer.get_locale()
 	if sig != _help_sig:
 		_help_sig = sig
 		_help_t = 0.0
@@ -275,7 +276,18 @@ func show_ending(text: String, map: Node = null, blank := Rect2(), choice := "")
 	_ending.anchor_left = 0.5
 	_ending.offset_right = -36.0
 	_ending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ending.add_theme_font_size_override("font_size", 22)
+	_fit_ending(22)
+
+
+## Il testo piu' lungo (tutto trovato, tutti aiutati) deve stare nello schermo: si stringe il carattere finche' ci sta.
+func _fit_ending(fs: int) -> void:
+	var view := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1280, 720)
+	var w := view.x * 0.5 - 36.0
+	var h := view.y - 40.0
+	var font := _ending.get_theme_font("font")
+	while fs > 13 and font.get_multiline_string_size(_ending.text, HORIZONTAL_ALIGNMENT_CENTER, w, fs).y + _ending.text.count("\n") * 4.0 > h:
+		fs -= 1
+	_ending.add_theme_font_size_override("font_size", fs)
 
 
 func set_prompt(text: String) -> void:

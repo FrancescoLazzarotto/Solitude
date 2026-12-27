@@ -3,6 +3,7 @@ extends Node3D
 ## Percorso: santuario -> rampa -> altopiano con guardiani -> lanterna -> ponte nascosto
 ## -> forziere dall'altra parte -> leva -> cancello-scorciatoia che riporta al santuario.
 
+const Lang := preload("res://scripts/lang.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const InteractableScript := preload("res://scripts/interactable.gd")
@@ -620,7 +621,7 @@ func read_note(id: String) -> void:
 		_mark_note_collected(id)
 		_sync_notebook()
 		_autosave()
-	hud.toast("%s%s%s" % [str(nd["title"]).to_upper(), "\n", str(nd["text"])], 9.0)
+	hud.toast("%s%s%s" % [Lang.t(str(nd["title"])).to_upper(), "\n", Lang.t(str(nd["text"]))], 9.0)
 
 
 func _mark_note_collected(id: String) -> void:
@@ -1371,7 +1372,7 @@ func _refresh_quests(announce := true) -> void:
 		var was := int(_quest_seen.get(q["id"], 0))
 		_quest_seen[q["id"]] = st
 		if st > was and announce:
-			hud.toast(("INCARICO COMPLETATO\n%s" if st == 2 else "NUOVO INCARICO\n%s\n(I dettagli sono nel taccuino.)") % q["title"], 4.5)
+			hud.toast(Lang.t("INCARICO COMPLETATO\n%s" if st == 2 else "NUOVO INCARICO\n%s\n(I dettagli sono nel taccuino.)") % Lang.t(q["title"]), 4.5)
 		if st > 0:
 			var steps: Array = []
 			for step: Dictionary in q["steps"]:
@@ -2018,7 +2019,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Il nome del comando "interagisci" sul dispositivo usato per ultimo (col tasto scelto dal giocatore).
 func _interact_label() -> String:
 	match tips.device:
-		"touch": return "Usa"
+		"touch": return Lang.t("Usa")
 		"pad": return "A"
 	var k := Bindings.current_label("interact")
 	return k if k != "" else "E"
@@ -2040,7 +2041,7 @@ func _update_interaction() -> void:
 			if dist <= float(n.get("radius")) and dist < best:
 				best = dist
 				_nearest = n as Node3D
-	hud.set_prompt("[%s] %s" % [_interact_label(), str(_nearest.get("prompt"))] if _nearest != null else "")
+	hud.set_prompt("[%s] %s" % [_interact_label(), Lang.prompt(str(_nearest.get("prompt")))] if _nearest != null else "")
 	if _nearest != null and _nearest != previous:
 		Audio.play(&"blip", null, -14.0)
 
@@ -2202,7 +2203,7 @@ func ending_kind() -> String:
 
 ## Testo della schermata finale: dipende dalla scelta fatta davanti all'Atlante e da quanto si e' trovato.
 static func ending_text(full: bool, summary: String, choice := "", helped_all := false) -> String:
-	var head := "LA MAPPA È COMPLETA" if full else "FINE"
+	var head := Lang.t("LA MAPPA È COMPLETA" if full else "FINE")
 	var body := ""
 	match choice:
 		"finish":
@@ -2213,20 +2214,21 @@ static func ending_text(full: bool, summary: String, choice := "", helped_all :=
 			body = "Hai portato la penna in piazza, e poi al Porto, e l'hai lasciata sul tavolo. Per un po' nessuno l'ha toccata.\nPoi Mica ha disegnato un forno storto, Nina una conchiglia, Calco Tre un punto di domanda.\nLa mappa non è mai stata così sbagliata. Non è mai stata così grande."
 		_:
 			body = "Il Cartografo può finalmente smettere di cercare."
+	body = Lang.t(body)
 	if helped_all:
-		body += "\n\nSulla panchina, adesso, gli Oreste sono due e hanno un orologio solo. Mica ha sbagliato di nuovo il pane.\nIl postino ha una lettera senza indirizzo, e sa benissimo a chi portarla."
+		body += Lang.t("\n\nSulla panchina, adesso, gli Oreste sono due e hanno un orologio solo. Mica ha sbagliato di nuovo il pane.\nIl postino ha una lettera senza indirizzo, e sa benissimo a chi portarla.")
 	if full:
-		body += "\n\nOgni pagina è al suo posto, ogni stanza è stata disegnata."
+		body += Lang.t("\n\nOgni pagina è al suo posto, ogni stanza è stata disegnata.")
 	else:
-		body += "\n\nLa mappa ha ancora dei vuoti: qualche pagina e qualche stanza non sono state trovate."
-	return head + "\n\n" + summary + "\n\n" + body + "\n\n" + "Grazie per aver giocato." + "\n\n" + "[ premi un tasto ]"
+		body += Lang.t("\n\nLa mappa ha ancora dei vuoti: qualche pagina e qualche stanza non sono state trovate.")
+	return head + "\n\n" + summary + "\n\n" + body + "\n\n" + Lang.t("Grazie per aver giocato.") + "\n\n" + Lang.t("[ premi un tasto ]")
 
 
 ## Riepilogo mostrato nel finale: pagine, forzieri, mappa, tempo e cadute.
 func ending_summary() -> String:
 	map_view.compute_heights()
-	return "Pagine %d/%d   ·   Forzieri %d/%d   ·   Mappa %d%%" % [notes_found.size(), _notes.size(), chests_opened.size(), chest_its.size(), map_view.percent()] \
-		+ "\n" + "Incarichi %d/%d   ·   " % [quests_done(), _quests.size()] + "Tempo %s   ·   Cadute %d" % [format_time(play_time), deaths]
+	return Lang.t("Pagine %d/%d   ·   Forzieri %d/%d   ·   Mappa %d%%") % [notes_found.size(), _notes.size(), chests_opened.size(), chest_its.size(), map_view.percent()] \
+		+ "\n" + Lang.t("Incarichi %d/%d   ·   ") % [quests_done(), _quests.size()] + Lang.t("Tempo %s   ·   Cadute %d") % [format_time(play_time), deaths]
 
 
 static func format_time(secs: float) -> String:

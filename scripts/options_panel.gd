@@ -6,6 +6,7 @@ signal closed
 
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
+const Lang := preload("res://scripts/lang.gd")
 
 const ROWS := [
 	["master", "Volume generale"],
@@ -18,6 +19,7 @@ var sliders: Dictionary = {}
 var fullscreen: CheckButton
 var difficulty_btn: Button
 var quality_btn: Button
+var language_btn: Button
 var vignette: CheckButton
 var controls_btn: Button
 var controls_box: VBoxContainer
@@ -61,6 +63,11 @@ func _ready() -> void:
 		line.add_child(pct)
 		sliders[key] = slider
 		_labels[key] = pct
+	language_btn = Button.new()
+	language_btn.custom_minimum_size = Vector2(0, 36)
+	language_btn.pressed.connect(_cycle_language)
+	add_child(language_btn)
+	_update_language_text()
 	fullscreen = CheckButton.new()
 	fullscreen.text = "Schermo intero"
 	fullscreen.button_pressed = bool(Settings.get_value("fullscreen"))
@@ -166,7 +173,7 @@ func _refresh_keys(message: String) -> void:
 	for a: Array in Bindings.ACTIONS:
 		var id: String = a[0]
 		var b: Button = key_buttons[id]
-		b.text = "%s:  %s" % [a[1], "… premi un tasto (Esc annulla)" if capturing == id else Bindings.label(Bindings.key_of(map, id))]
+		b.text = "%s:  %s" % [Lang.t(a[1]), Lang.t("… premi un tasto (Esc annulla)") if capturing == id else Bindings.label(Bindings.key_of(map, id))]
 	_keys_hint.text = message
 
 
@@ -208,12 +215,25 @@ func _cycle_difficulty() -> void:
 	_update_difficulty_text()
 
 
+func _cycle_language() -> void:
+	var i := Lang.LANGS.find(str(Settings.get_value("language")))
+	Settings.set_value("language", Lang.LANGS[(i + 1) % Lang.LANGS.size()])
+	_update_language_text()
+	_update_quality_text()
+	_update_difficulty_text()
+
+
+## "Language" resta leggibile anche a chi ha aperto il gioco nella lingua sbagliata.
+func _update_language_text() -> void:
+	language_btn.text = "Lingua / Language: " + Lang.t(Lang.NAMES[Settings.get_value("language")])
+
+
 func _update_quality_text() -> void:
-	quality_btn.text = "Qualità grafica: " + str(Settings.QUALITY_NAMES[Settings.get_value("quality")])
+	quality_btn.text = Lang.t("Qualità grafica: ") + Lang.t(Settings.QUALITY_NAMES[Settings.get_value("quality")])
 
 
 func _update_difficulty_text() -> void:
-	difficulty_btn.text = "Difficoltà: " + str(Settings.DIFFICULTY_NAMES[Settings.difficulty()])
+	difficulty_btn.text = Lang.t("Difficoltà: ") + Lang.t(Settings.DIFFICULTY_NAMES[Settings.difficulty()])
 
 
 func _on_slider(value: float, key: String) -> void:

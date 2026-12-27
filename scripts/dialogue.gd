@@ -5,6 +5,7 @@ extends CanvasLayer
 signal finished
 signal chosen(index: int)   ## scelta finale: 0 = la prima voce
 
+const Lang := preload("res://scripts/lang.gd")
 const CHARS_PER_SECOND := 48.0
 
 var _name: Label
@@ -67,7 +68,7 @@ func is_open() -> bool:
 func start(speaker: String, color: Color, lines: Array, voice := 1.0, choices: Array = []) -> void:
 	if lines.is_empty() or visible or get_tree().paused:
 		return
-	_name.text = speaker
+	_name.text = Lang.t(speaker)
 	_name.add_theme_color_override("font_color", color.lightened(0.25))
 	_lines = lines
 	_voice = voice
@@ -81,7 +82,7 @@ func start(speaker: String, color: Color, lines: Array, voice := 1.0, choices: A
 
 
 func _show_line() -> void:
-	_text.text = str(_lines[_index])
+	_text.text = Lang.t(str(_lines[_index]))
 	_text.visible_characters = 0
 	_shown = 0.0
 	_syllable = 0.0
@@ -137,7 +138,7 @@ func _select(i: int) -> void:
 	_selected = posmod(i, _choices.size())
 	for k in range(_choice_labels.size()):
 		var on := k == _selected
-		_choice_labels[k].text = ("▸  " if on else "    ") + str(_choices[k])
+		_choice_labels[k].text = ("▸  " if on else "    ") + Lang.t(str(_choices[k]))
 		_choice_labels[k].modulate = Color(1.0, 0.9, 0.6) if on else Color(1, 1, 1, 0.6)
 
 

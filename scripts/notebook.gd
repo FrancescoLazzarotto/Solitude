@@ -4,6 +4,7 @@ extends CanvasLayer
 signal opened
 signal closed
 
+const Lang := preload("res://scripts/lang.gd")
 const Paths := preload("res://scripts/paths.gd")
 const SketchCanvas := preload("res://scripts/sketch_canvas.gd")
 
@@ -110,11 +111,11 @@ func _build_ui() -> void:
 func set_pages(pages: Array) -> void:
 	_last_pages = pages
 	if pages.is_empty():
-		_pages.text = _quest_text() + "[i]Nessuna pagina ancora. Ne troverai in giro, sparse nel mondo.[/i]"
+		_pages.text = _quest_text() + "[i]%s[/i]" % Lang.t("Nessuna pagina ancora. Ne troverai in giro, sparse nel mondo.")
 		return
 	var out := _quest_text()
 	for p: Dictionary in pages:
-		out += "[b]%s[/b]%s%s%s%s" % [str(p["title"]), "\n", str(p["text"]), "\n", "\n"]
+		out += "[b]%s[/b]%s%s%s%s" % [Lang.t(str(p["title"])), "\n", Lang.t(str(p["text"])), "\n", "\n"]
 	_pages.text = out
 
 
@@ -127,17 +128,17 @@ func set_quests(quests: Array) -> void:
 func _quest_text() -> String:
 	if _quests.is_empty():
 		return ""
-	var out := "[color=#e8c46a][b]INCARICHI[/b][/color]\n"
+	var out := "[color=#e8c46a][b]%s[/b][/color]\n" % Lang.t("INCARICHI")
 	for pass_done: bool in [false, true]:
 		for q: Dictionary in _quests:
 			if bool(q["done"]) != pass_done:
 				continue
 			if pass_done:
-				out += "[color=#8a8a80][s]%s[/s]  ✓[/color]\n" % q["title"]
+				out += "[color=#8a8a80][s]%s[/s]  ✓[/color]\n" % Lang.t(q["title"])
 				continue
-			out += "[b]%s[/b]\n" % q["title"]
+			out += "[b]%s[/b]\n" % Lang.t(q["title"])
 			for st: Dictionary in q["steps"]:
-				out += ("[color=#8a8a80]   ✓ %s[/color]\n" if st["done"] else "   • %s\n") % st["text"]
+				out += ("[color=#8a8a80]   ✓ %s[/color]\n" if st["done"] else "   • %s\n") % Lang.t(st["text"])
 	return out + "\n"
 
 

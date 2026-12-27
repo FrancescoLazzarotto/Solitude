@@ -5,8 +5,9 @@ extends RefCounted
 
 const Paths := preload("res://scripts/paths.gd")
 const Bindings := preload("res://scripts/bindings.gd")
+const Lang := preload("res://scripts/lang.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "auto", "bindings": {}}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "auto", "language": "auto", "bindings": {}}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 ## Risoluzione del 3D (l'interfaccia resta nitida): la leva piu' efficace su una GPU integrata.
@@ -42,6 +43,9 @@ static func sanitize(d: Variant) -> Dictionary:
 	var q: Variant = (d as Dictionary).get("quality", null)
 	if q is String and QUALITIES.has(q):
 		out["quality"] = q
+	var lg: Variant = (d as Dictionary).get("language", null)
+	if lg is String and Lang.LANGS.has(lg):
+		out["language"] = lg
 	var diff: Variant = (d as Dictionary).get("difficulty", null)
 	if diff is String and DIFFICULTIES.has(diff):
 		out["difficulty"] = diff
@@ -113,6 +117,15 @@ static func to_db(v: float) -> float:
 	return -80.0 if v <= 0.001 else linear_to_db(v)
 
 
+## La lingua scelta; `--carto-lang=en` la forza (prove e schermate). Nei test "auto" e' sempre l'italiano.
+static func apply_language() -> void:
+	var choice := str(get_value("language"))
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--carto-lang="):
+			choice = a.get_slice("=", 1)
+	Lang.use(Lang.resolve(choice, Paths.is_test()))
+
+
 ## Applica volumi e schermo. I bus che non esistono (audio disattivato) vengono saltati.
 static func apply() -> void:
 	if current.is_empty():
@@ -122,6 +135,7 @@ static func apply() -> void:
 		if idx != -1:
 			AudioServer.set_bus_volume_db(idx, to_db(float(current[k])))
 	Bindings.apply(current["bindings"])
+	apply_language()
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and tree.root != null:
 		if _applied_quality != current["quality"]:   # cambiare il volume non deve annullare la regolazione automatica

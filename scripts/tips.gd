@@ -3,6 +3,7 @@ extends RefCounted
 ## Non interrompono un messaggio gia' in corso; quelli visti si salvano nel file di salvataggio.
 
 const Bindings := preload("res://scripts/bindings.gd")
+const Lang := preload("res://scripts/lang.gd")
 
 const TIPS := {
 	"dodge": {"text": "Un nemico si sta caricando: rotola di lato ({roll}) prima che colpisca.\nIl rotolo ti rende invulnerabile per un attimo.", "secs": 5.0},
@@ -40,10 +41,10 @@ func note_event(event: InputEvent) -> void:
 
 ## Il testo con i nomi dei comandi del dispositivo in uso.
 func text_for(id: String) -> String:
-	var t: String = str(TIPS[id]["text"])
+	var t := Lang.t(str(TIPS[id]["text"]))
 	var labels: Dictionary = LABELS[device]
 	for k: String in labels.keys():
-		var shown: String = str(labels[k])
+		var shown := Lang.t(str(labels[k]))
 		if device == "kb" and ACTION_OF.has(k):
 			var live := Bindings.current_label(str(ACTION_OF[k]))   # i tasti scelti dal giocatore
 			if live != "":

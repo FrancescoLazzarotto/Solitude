@@ -4,6 +4,7 @@ extends Control
 ## Compare solo su dispositivi mobili (o con `--carto-touch`): su un portatile con schermo touch il mouse e la
 ## tastiera restano i controlli, senza overlay.
 
+const Lang := preload("res://scripts/lang.gd")
 const STICK_RADIUS := 90.0
 const DEADZONE := 0.2
 const MOVE_ACTIONS := {"right": &"move_right", "left": &"move_left", "down": &"move_down", "up": &"move_up"}
@@ -140,7 +141,7 @@ func _draw() -> void:
 		var pressed := _held.values().has(b["action"])
 		draw_circle(c, float(b["r"]), Color(1, 1, 1, 0.30 if pressed else 0.12))
 		draw_arc(c, float(b["r"]), 0.0, TAU, 32, ring, 3.0)
-		var text: String = b["label"]
+		var text := Lang.t(b["label"])
 		var fs := 15
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
 		draw_string(font, c + Vector2(-w * 0.5, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.8))

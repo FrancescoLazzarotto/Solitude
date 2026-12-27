@@ -6,6 +6,7 @@ signal start_requested(new_game: bool)
 
 const Paths := preload("res://scripts/paths.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
+const Lang := preload("res://scripts/lang.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
 const TitleBackdrop := preload("res://scripts/title_backdrop.gd")
 const MenuWorld := preload("res://scripts/menu_world.gd")
@@ -109,7 +110,7 @@ func _build_ui() -> void:
 static func save_info(d: Dictionary) -> String:
 	if d.is_empty():
 		return ""
-	var parts: Array[String] = [str(SHRINE_NAMES.get(str(d.get("checkpoint", "")), "Il cortile"))]
+	var parts: Array[String] = [Lang.t(SHRINE_NAMES.get(str(d.get("checkpoint", "")), "Il cortile"))]
 	var t: Variant = d.get("play_time", 0.0)
 	if (t is float or t is int) and is_finite(float(t)) and float(t) >= 60.0:
 		var m := int(float(t) / 60.0)
@@ -117,7 +118,7 @@ static func save_info(d: Dictionary) -> String:
 	for f: Array in [["chests_opened", "forziere", "forzieri"], ["notes", "pagina", "pagine"]]:
 		var v: Variant = d.get(f[0], [])
 		if v is Array and not (v as Array).is_empty():
-			parts.append("%d %s" % [v.size(), f[1] if v.size() == 1 else f[2]])
+			parts.append("%d %s" % [v.size(), Lang.t(f[1] if v.size() == 1 else f[2])])
 	return "  ·  ".join(parts)
 
 

@@ -87,6 +87,7 @@ var _lowpass: AudioEffectLowPassFilter
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.apply_language()   # prima di ogni scena, anche con l'audio spento
 	var args := OS.get_cmdline_user_args()
 	# Interruttori di diagnosi per i benchmark A/B (vedi tools/bench.ps1).
 	if args.has("--carto-no-audio"):

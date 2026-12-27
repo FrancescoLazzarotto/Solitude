@@ -7,6 +7,7 @@ extends CanvasLayer
 signal opened
 signal closed
 
+const Lang := preload("res://scripts/lang.gd")
 const CELL := 1.0          ## metri per cella della mappa
 const REVEAL := 7.0        ## raggio di scoperta attorno al robot
 const MAX_CELLS := 40000   ## limite di sicurezza sulle dimensioni
@@ -323,9 +324,10 @@ func _draw_map() -> void:
 		if ci == -1 or explored[ci] == 0:
 			continue
 		var at := o + Vector2((pl["pos"].x - x0) / CELL, (pl["pos"].z - z0) / CELL) * px
-		var w := font.get_string_size(pl["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_canvas.draw_string_outline(font, at + Vector2(-w * 0.5, 5), pl["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.05, 0.07, 0.11, 0.8))
-		_canvas.draw_string(font, at + Vector2(-w * 0.5, 5), pl["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.96, 0.93, 0.8, 0.9))
+		var label := Lang.t(pl["name"])
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_canvas.draw_string_outline(font, at + Vector2(-w * 0.5, 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.05, 0.07, 0.11, 0.8))
+		_canvas.draw_string(font, at + Vector2(-w * 0.5, 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.96, 0.93, 0.8, 0.9))
 	for m: Dictionary in markers.call():
 		var pos: Vector3 = m["pos"]
 		var idx := cell_index(pos)
@@ -373,7 +375,7 @@ func open() -> void:
 		return   # gia' aperta, o il gioco e' in pausa per un altro menu
 	compute_heights()
 	_pan = Vector2.ZERO
-	_title.text = "Mappa  ·  %d%% esplorato   (movimento: scorri)" % percent()
+	_title.text = Lang.t("Mappa  ·  %d%% esplorato   (movimento: scorri)") % percent()
 	visible = true
 	get_tree().paused = true
 	Audio.play(&"page_open", null, -6.0)
