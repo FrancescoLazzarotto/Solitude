@@ -27,7 +27,15 @@ var key_buttons: Dictionary = {}     # azione -> Button
 var capturing := ""                  # azione in attesa di un tasto ("" = nessuna)
 var _main_nodes: Array = []
 var _keys_hint: Label
+var _title: Label
 var back: Button
+var access_btn: Button
+var access_box: VBoxContainer
+var scale_btn: Button
+var speed_btn: Button
+var switches: Dictionary = {}        # opzione -> CheckButton
+var _body: VBoxContainer
+var _scroll: ScrollContainer
 var _labels: Dictionary = {}
 
 
@@ -35,14 +43,25 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 9)
 	custom_minimum_size = Vector2(360, 0)
 	var title := Label.new()
+	_title = title
 	title.text = "Opzioni"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	add_child(title)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true   # con tastiera e pad la voce scelta resta sempre visibile
+	add_child(_scroll)
+	_body = VBoxContainer.new()
+	_body.add_theme_constant_override("separation", 9)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_body)
+	_body.minimum_size_changed.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
 	for row: Array in ROWS:
 		var key: String = row[0]
 		var line := HBoxContainer.new()
-		add_child(line)
+		_body.add_child(line)
 		var name_label := Label.new()
 		name_label.text = row[1]
 		name_label.custom_minimum_size = Vector2(130, 0)
@@ -66,52 +85,64 @@ func _ready() -> void:
 	language_btn = Button.new()
 	language_btn.custom_minimum_size = Vector2(0, 36)
 	language_btn.pressed.connect(_cycle_language)
-	add_child(language_btn)
+	_body.add_child(language_btn)
 	_update_language_text()
 	fullscreen = CheckButton.new()
 	fullscreen.text = "Schermo intero"
 	fullscreen.button_pressed = bool(Settings.get_value("fullscreen"))
 	fullscreen.toggled.connect(func(on: bool) -> void: Settings.set_value("fullscreen", on))
-	add_child(fullscreen)
+	_body.add_child(fullscreen)
 	vignette = CheckButton.new()
 	vignette.text = "Vignettatura (bordi scuri)"
 	vignette.button_pressed = bool(Settings.get_value("vignette"))
 	vignette.toggled.connect(func(on: bool) -> void: Settings.set_value("vignette", on))
-	add_child(vignette)
+	_body.add_child(vignette)
 	quality_btn = Button.new()
 	quality_btn.custom_minimum_size = Vector2(0, 36)
 	quality_btn.pressed.connect(func() -> void:
 		var i := Settings.QUALITIES.find(str(Settings.get_value("quality")))
 		Settings.set_value("quality", Settings.QUALITIES[(i + 1) % Settings.QUALITIES.size()])
 		_update_quality_text())
-	add_child(quality_btn)
+	_body.add_child(quality_btn)
 	_update_quality_text()
 	difficulty_btn = Button.new()
 	difficulty_btn.custom_minimum_size = Vector2(0, 40)
 	difficulty_btn.pressed.connect(_cycle_difficulty)
-	add_child(difficulty_btn)
+	_body.add_child(difficulty_btn)
 	_update_difficulty_text()
 	var note := Label.new()
 	note.text = "Facile: colpi da 1 cuore al massimo, nemici più fragili.\nDifficile: nemici più resistenti. Si applica ai nemici al prossimo riposo."
 	note.modulate = Color(1, 1, 1, 0.55)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(note)
+	_body.add_child(note)
+	access_btn = Button.new()
+	access_btn.text = "Accessibilità e aiuti…"
+	access_btn.custom_minimum_size = Vector2(0, 40)
+	access_btn.pressed.connect(func() -> void: _show_access(true))
+	_body.add_child(access_btn)
 	controls_btn = Button.new()
 	controls_btn.text = "Comandi (tastiera)…"
 	controls_btn.custom_minimum_size = Vector2(0, 40)
 	controls_btn.pressed.connect(func() -> void: _show_controls(true))
-	add_child(controls_btn)
+	_body.add_child(controls_btn)
 	back = Button.new()
 	back.text = "Indietro"
 	back.custom_minimum_size = Vector2(0, 44)
 	back.pressed.connect(close)
-	add_child(back)
-	_main_nodes = get_children()
+	_body.add_child(back)
+	_main_nodes = _body.get_children()
+	_build_access()
 	_build_controls()
 
 
 func focus_first() -> void:
+	_fit()
+	if access_box.visible:
+		_show_access(false)
+	if controls_box.visible:
+		_show_controls(false)
 	(sliders["master"] as Control).grab_focus()
+	_scroll.set_deferred("scroll_vertical", 0)
 
 
 # ---------------------------------------------------------------------------
@@ -122,12 +153,7 @@ func _build_controls() -> void:
 	controls_box = VBoxContainer.new()
 	controls_box.add_theme_constant_override("separation", 10)
 	controls_box.visible = false
-	add_child(controls_box)
-	var title := Label.new()
-	title.text = "Comandi"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	controls_box.add_child(title)
+	_body.add_child(controls_box)
 	for a: Array in Bindings.ACTIONS:
 		var id: String = a[0]
 		var b := Button.new()
@@ -156,11 +182,84 @@ func _build_controls() -> void:
 	_refresh_keys("")
 
 
+# ---------------------------------------------------------------------------
+# Accessibilita'
+# ---------------------------------------------------------------------------
+
+const ACCESS := [
+	["signals", "Segnali evidenti", "Un punto esclamativo sopra i nemici che stanno per colpire, una freccia su ciò che si può usare."],
+	["puzzle_help", "Aiuto negli enigmi", "Una freccia indica la prossima mossa giusta."],
+	["endless_stamina", "Stamina infinita", ""],
+	["invincible", "Invulnerabile", "I nemici non tolgono cuori. Obiettivi e finali restano gli stessi."],
+]
+
+
+func _build_access() -> void:
+	access_box = VBoxContainer.new()
+	access_box.add_theme_constant_override("separation", 10)
+	access_box.visible = false
+	_body.add_child(access_box)
+	scale_btn = _cycle_button(access_box, "ui_scale", Settings.UI_SCALES)
+	speed_btn = _cycle_button(access_box, "game_speed", Settings.SPEEDS)
+	for row: Array in ACCESS:
+		var id: String = row[0]
+		var c := CheckButton.new()
+		c.text = row[1]
+		c.button_pressed = bool(Settings.get_value(id))
+		c.toggled.connect(func(on: bool) -> void: Settings.set_value(id, on))
+		access_box.add_child(c)
+		switches[id] = c
+		if row[2] != "":
+			var note := Label.new()
+			note.text = row[2]
+			note.modulate = Color(1, 1, 1, 0.55)
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			access_box.add_child(note)
+	var done := Button.new()
+	done.text = "Indietro"
+	done.custom_minimum_size = Vector2(0, 44)
+	done.pressed.connect(func() -> void: _show_access(false))
+	access_box.add_child(done)
+	_update_access_text()
+
+
+func _cycle_button(parent: Node, key: String, values: Array) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 40)
+	b.pressed.connect(func() -> void:
+		Settings.set_value(key, values[(values.find(Settings.get_value(key)) + 1) % values.size()])
+		_update_access_text())
+	parent.add_child(b)
+	return b
+
+
+func _update_access_text() -> void:
+	scale_btn.text = Lang.t("Scritte e icone: ") + "%d%%" % roundi(float(Settings.get_value("ui_scale")) * 100.0)
+	speed_btn.text = Lang.t("Velocità del gioco: ") + "%d%%" % roundi(Settings.game_speed() * 100.0)
+
+
+func _show_access(on: bool) -> void:
+	for n: Node in _main_nodes:
+		(n as CanvasItem).visible = not on
+	access_box.visible = on
+	_title.text = "Accessibilità e aiuti" if on else "Opzioni"
+	_update_access_text()
+	(scale_btn if on else access_btn).grab_focus()
+
+
+## Il pannello non supera mai lo schermo: se le voci non ci stanno, scorrono.
+func _fit() -> void:
+	if not is_inside_tree():
+		return
+	_scroll.custom_minimum_size.y = minf(_body.get_combined_minimum_size().y, get_viewport_rect().size.y - 90.0)
+
+
 func _show_controls(on: bool) -> void:
 	capturing = ""
 	for n: Node in _main_nodes:
 		(n as CanvasItem).visible = not on
 	controls_box.visible = on
+	_title.text = "Comandi" if on else "Opzioni"
 	if on:
 		_refresh_keys("Scegli un comando e premi il nuovo tasto. Movimento e Esc non si cambiano.")
 		(key_buttons[Bindings.ACTIONS[0][0]] as Control).grab_focus()
@@ -221,6 +320,7 @@ func _cycle_language() -> void:
 	_update_language_text()
 	_update_quality_text()
 	_update_difficulty_text()
+	_update_access_text()
 
 
 ## "Language" resta leggibile anche a chi ha aperto il gioco nella lingua sbagliata.

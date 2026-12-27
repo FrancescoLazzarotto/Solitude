@@ -8,6 +8,7 @@ extends Node3D
 signal solved
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
+const Settings := preload("res://scripts/settings.gd")
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const SHOW_STEP := 0.22    ## secondi tra una casella e la successiva mentre il sentiero si mostra
 const SHOW_PAUSE := 2.4
@@ -306,10 +307,11 @@ func _tick_path(delta: float) -> void:
 		tread(c, delta)
 	# Fermi sul bordo di partenza: il sentiero si mostra, casella dopo casella.
 	var watching := at.z < -_pitch * 0.5 and at.z > -_pitch * 0.5 - 3.0 and at.x > -_pitch * 1.5 and at.x < size.x * _pitch + _pitch * 0.5
+	var help := bool(Settings.get_value("puzzle_help")) and at.length() < 30.0   # aiuto: il sentiero resta acceso
 	_show_t = fmod(_show_t + delta, SHOW_STEP * route.size() + SHOW_PAUSE) if watching else 0.0
 	for i in range(route.size()):
 		var since := _show_t - SHOW_STEP * i
-		(_tiles[route[i]]["mat"] as StandardMaterial3D).emission_energy_multiplier = maxf(0.0, 1.0 - since / 0.75) * 1.1 if watching and since > 0.0 else 0.0
+		(_tiles[route[i]]["mat"] as StandardMaterial3D).emission_energy_multiplier = 0.9 if help else maxf(0.0, 1.0 - since / 0.75) * 1.1 if watching and since > 0.0 else 0.0
 
 
 ## Il robot poggia il piede su una casella per `delta` secondi. Ritorna true se la casella cede.

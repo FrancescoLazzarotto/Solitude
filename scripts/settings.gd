@@ -7,19 +7,24 @@ const Paths := preload("res://scripts/paths.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 const Lang := preload("res://scripts/lang.gd")
 
-const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "auto", "language": "auto", "bindings": {}}
+const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "auto", "language": "auto", "ui_scale": 1.0, "signals": false, "puzzle_help": false, "invincible": false, "endless_stamina": false, "game_speed": 1.0, "bindings": {}}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 ## Risoluzione del 3D (l'interfaccia resta nitida): la leva piu' efficace su una GPU integrata.
 const QUALITIES := ["auto", "high", "medium", "low"]
 const QUALITY_NAMES := {"auto": "Automatica", "high": "Alta", "medium": "Media", "low": "Bassa"}
 const QUALITY_SCALE := {"auto": 1.0, "high": 1.0, "medium": 0.8, "low": 0.62}
+## Accessibilita'. Interruttori semplici, e due scale con pochi valori fissi.
+const SWITCHES := ["signals", "puzzle_help", "invincible", "endless_stamina"]
+const UI_SCALES := [1.0, 1.15, 1.3]
+const SPEEDS := [1.0, 0.85, 0.7]
 const VOLUME_KEYS := ["master", "music", "sfx"]
 const UNIT_KEYS := ["master", "music", "sfx", "shake"]   # valori 0..1 (volumi e scuotimento della camera)
 const BUS_OF := {"master": &"Master", "music": &"Music", "sfx": &"SFX"}
 
 static var current: Dictionary = {}
 static var _applied_quality := ""
+static var _applied_speed := 1.0
 
 
 static func path() -> String:
@@ -43,6 +48,10 @@ static func sanitize(d: Variant) -> Dictionary:
 	var q: Variant = (d as Dictionary).get("quality", null)
 	if q is String and QUALITIES.has(q):
 		out["quality"] = q
+	for k: String in SWITCHES:
+		out[k] = (d as Dictionary).get(k, false) is bool and bool((d as Dictionary).get(k, false))
+	out["ui_scale"] = _nearest_of(UI_SCALES, (d as Dictionary).get("ui_scale", 1.0))
+	out["game_speed"] = _nearest_of(SPEEDS, (d as Dictionary).get("game_speed", 1.0))
 	var lg: Variant = (d as Dictionary).get("language", null)
 	if lg is String and Lang.LANGS.has(lg):
 		out["language"] = lg
@@ -52,6 +61,20 @@ static func sanitize(d: Variant) -> Dictionary:
 	elif (d as Dictionary).get("assist", false) == true:
 		out["difficulty"] = "easy"   # migrazione: la vecchia "modalita' assistita" diventa il livello facile
 	return out
+
+
+static func _nearest_of(allowed: Array, v: Variant) -> float:
+	var best: float = allowed[0]
+	if (v is float or v is int) and is_finite(float(v)):
+		for a: float in allowed:
+			if absf(a - float(v)) < absf(best - float(v)):
+				best = a
+	return best
+
+
+## Velocita' normale del gioco (il fermo-immagine dei colpi riparte da qui).
+static func game_speed() -> float:
+	return float(get_value("game_speed"))
 
 
 ## Difficolta' in uso ("easy" | "normal" | "hard").
@@ -137,7 +160,12 @@ static func apply() -> void:
 	Bindings.apply(current["bindings"])
 	apply_language()
 	var tree := Engine.get_main_loop() as SceneTree
+	if _applied_speed != game_speed():
+		_applied_speed = game_speed()
+		Engine.time_scale = _applied_speed
 	if tree != null and tree.root != null:
+		if not is_equal_approx(tree.root.content_scale_factor, float(current["ui_scale"])):
+			tree.root.content_scale_factor = float(current["ui_scale"])   # scritte, cuori e finestre; il 3D non cambia
 		if _applied_quality != current["quality"]:   # cambiare il volume non deve annullare la regolazione automatica
 			_applied_quality = current["quality"]
 			tree.root.scaling_3d_scale = float(QUALITY_SCALE[_applied_quality])

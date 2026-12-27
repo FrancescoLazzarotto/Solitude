@@ -861,5 +861,17 @@
  "Grazie a chi disegna mappe sbagliate, e a chi torna a controllare.": "Thanks to those who draw the wrong maps, and to those who go back to check.",
  "Fatto con": "Made with",
  "Licenza di Godot Engine": "Godot Engine licence",
- "Componenti usati dal motore": "Components used by the engine"
+ "Componenti usati dal motore": "Components used by the engine",
+ "Accessibilità e aiuti…": "Accessibility and help…",
+ "Accessibilità e aiuti": "Accessibility and help",
+ "Segnali evidenti": "Bold signals",
+ "Un punto esclamativo sopra i nemici che stanno per colpire, una freccia su ciò che si può usare.": "An exclamation mark above enemies about to strike, an arrow on anything you can use.",
+ "Aiuto negli enigmi": "Puzzle help",
+ "Una freccia indica la prossima mossa giusta.": "An arrow shows the next right move.",
+ "Stamina infinita": "Endless stamina",
+ "Invulnerabile": "Invulnerable",
+ "I nemici non tolgono cuori. Obiettivi e finali restano gli stessi.": "Enemies take no hearts. Achievements and endings stay the same.",
+ "Scritte e icone: ": "Text and icons: ",
+ "Velocità del gioco: ": "Game speed: ",
+ "Spingi il masso": "Push the boulder"
 }

@@ -14,7 +14,7 @@ func _initialize() -> void:
 		if a.begins_with("--out="):
 			out = a.substr(6)
 		if a.begins_with("--text="):
-			Settings.set_value("text_size", float(a.substr(7)))
+			Settings.set_value("ui_scale", float(a.substr(7)))
 	var g: Node = load("res://scenes/main.tscn").instantiate()
 	g.scenes_auto = false
 	root.add_child(g)
@@ -48,6 +48,8 @@ func _initialize() -> void:
 	await shot("pausa")
 	g.pause_menu._show_options()
 	await shot("opzioni")
+	g.pause_menu._options._show_access(true)
+	await shot("accessibilita")
 	g.pause_menu.close()
 	g.hud.fade(1.0, 0.1)
 	g.hud.show_ending(g.ending_text(true, g.ending_summary(), "share", true), g.map_view, Rect2(), "share")

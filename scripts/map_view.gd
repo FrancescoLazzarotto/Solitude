@@ -340,6 +340,8 @@ func _draw_map() -> void:
 			"npc_quest":
 				_canvas.draw_circle(c, px * 0.95, Color(1.0, 0.8, 0.3))
 				_canvas.draw_circle(c, px * 0.55, Color(0.95, 0.65, 1.0))
+				_canvas.draw_string_outline(font, c + Vector2(-2.5, -px), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0.05, 0.07, 0.11))
+				_canvas.draw_string(font, c + Vector2(-2.5, -px), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.9, 0.5))
 			"npc":
 				_canvas.draw_circle(c, px * 0.55, Color(0.95, 0.65, 1.0))
 			"chest":

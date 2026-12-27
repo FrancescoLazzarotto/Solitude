@@ -392,6 +392,10 @@ func _read_input_buffer() -> void:
 
 
 func _regen_stamina(delta: float) -> void:
+	if stamina < max_stamina and bool(Settings.get_value("endless_stamina")):
+		stamina = max_stamina
+		stats_changed.emit()
+		return
 	if _stamina_delay > 0.0:
 		_stamina_delay -= delta
 		return
@@ -740,7 +744,7 @@ func _do_hit() -> void:
 func _hit_stop(duration: float) -> void:
 	Engine.time_scale = 0.08
 	await get_tree().create_timer(duration, true, false, true).timeout
-	Engine.time_scale = 1.0
+	Engine.time_scale = Settings.game_speed()
 
 
 # --- Danni, vita, stamina --------------------------------------------------
@@ -754,7 +758,7 @@ func is_dead() -> bool:
 
 
 func take_damage(amount: int, from_pos: Vector3) -> bool:
-	if state == State.DEAD or is_invulnerable():
+	if state == State.DEAD or is_invulnerable() or bool(Settings.get_value("invincible")):
 		return false
 	amount = mini(amount, Settings.damage_cap())   # facile: nessun colpo toglie piu' di un cuore
 	hp = maxi(0, hp - amount)

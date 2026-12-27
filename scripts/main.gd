@@ -29,6 +29,7 @@ const FurnitureShader := preload("res://shaders/furniture.gdshader")
 const StrokePuzzle := preload("res://scripts/stroke_puzzle.gd")
 const AbyssShader := preload("res://shaders/abyss.gdshader")
 const SeaShader := preload("res://shaders/sea.gdshader")
+const GuideScript := preload("res://scripts/guide.gd")
 const GridPuzzle := preload("res://scripts/grid_puzzle.gd")
 const ISLES_Z := 135.0   ## da qui in giu' (z) comincia l'Arcipelago: mare al posto dell'abisso
 const SEA_Y := -1.6
@@ -128,6 +129,7 @@ var _cam_offset := Vector3.ZERO
 var _stone_mats: Array[ShaderMaterial] = []
 var _cam_focus := Vector3.ZERO
 var _nearest: Node3D
+var guide: Node3D
 var _dying := false
 ## id -> {it, pos, spawn, light}
 var _shrines: Dictionary = {}
@@ -933,18 +935,39 @@ func _build_dial() -> void:
 	k.frustum(0.92, 0.8, 0.14, 12)
 	k.frustum(0.12, 0.05, 1.3, 6, Vector3(0, 0.14, 0), Color(1.2, 1.1, 0.9))
 	_mesh(root, k.mesh(), LevelArt.painted(Color(0.5, 0.48, 0.5)), Vector3.ZERO)
-	var gem := MeshKit.new()
-	gem.frustum(0.0, 0.14, 0.18, 5)
-	gem.frustum(0.14, 0.0, 0.24, 5, Vector3(0, 0.18, 0))
-	var gem_mesh := gem.mesh()
 	var colors := _key_colors()
 	var n := 0
 	for s: String in _props["dial"]["seals"]:
 		var mat := _mat(colors.get(s, Color.WHITE), 0.03)
 		var a := TAU * (float(n) + 0.5) / 4.0
-		_mesh(root, gem_mesh, mat, Vector3(cos(a) * 0.55, 0.18, sin(a) * 0.55))
+		_mesh(root, _seal_mesh(s), mat, Vector3(cos(a) * 0.55, 0.18, sin(a) * 0.55))
 		_dial_gems[s] = mat
 		n += 1
+
+
+## Ogni sigillo ha la sua sagoma (goccia, fiamma, campana, mano): non serve distinguere i colori.
+func _seal_mesh(id: String) -> Mesh:
+	var k := MeshKit.new()
+	match id:
+		"s_water":
+			k.frustum(0.05, 0.15, 0.1, 10)
+			k.frustum(0.15, 0.0, 0.34, 10, Vector3(0, 0.1, 0))
+		"s_light":
+			k.frustum(0.12, 0.17, 0.12, 5)
+			k.frustum(0.17, 0.02, 0.2, 5, Vector3(0, 0.12, 0))
+			k.frustum(0.09, 0.0, 0.22, 4, Vector3(0.1, 0.16, 0))
+			k.frustum(0.08, 0.0, 0.3, 4, Vector3(-0.07, 0.16, 0.03))
+		"s_bells":
+			k.frustum(0.19, 0.15, 0.08, 10)
+			k.frustum(0.15, 0.1, 0.18, 10, Vector3(0, 0.08, 0))
+			k.frustum(0.1, 0.03, 0.08, 10, Vector3(0, 0.26, 0))
+			k.frustum(0.04, 0.04, 0.08, 6, Vector3(0, 0.34, 0))
+		_:
+			k.box(Vector3(0.24, 0.2, 0.08), 0.02, Vector3(0, 0.1, 0))
+			for i in range(4):
+				k.box(Vector3(0.045, [0.15, 0.2, 0.18, 0.13][i], 0.07), 0.015, Vector3(-0.09 + 0.06 * i, 0.2 + [0.15, 0.2, 0.18, 0.13][i] * 0.5, 0))
+			k.box(Vector3(0.05, 0.14, 0.07), 0.015, Vector3(0.15, 0.14, 0), Color.WHITE, Basis(Vector3.BACK, -0.6))
+	return k.mesh()
 
 
 # --- Storia: scene, scelta finale, personaggi che si spostano ---
@@ -1906,6 +1929,9 @@ func _build_ui() -> void:
 		if _choice_handler.is_valid():
 			_choice_handler.call(i))
 	add_child(dialogue)
+	guide = GuideScript.new()
+	guide.game = self
+	add_child(guide)
 	pause_menu = CanvasLayer.new()
 	pause_menu.set_script(PauseMenuScript)
 	pause_menu.can_open = func() -> bool:
