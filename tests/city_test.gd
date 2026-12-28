@@ -144,7 +144,7 @@ func _initialize() -> void:
 
 	print("=== L'ALTRO CARTOGRAFO ===")
 	var other: CharacterBody3D = main.boss_of("double")
-	check("e' il secondo boss, con 12 PV", other.kind == "double" and other.max_hp == 12)
+	check("e' il secondo boss, con 19 PV", other.kind == "double" and other.max_hp == 19)
 	p.max_hp = 40
 	p.heal_full()
 	p.teleport_to(Vector3(7.0, 0.05, 35.0))
@@ -184,7 +184,7 @@ func _initialize() -> void:
 	p._start_heavy()
 	await phys(10)
 	check("ma il colpo caricato lo prende", other.hp == other.max_hp - 3, "hp %d" % other.hp)
-	other.take_damage(4, p.global_position, true)
+	other.take_damage(other.hp - other.max_hp / 2, p.global_position, true)
 	check("a meta' vita si infuria", other.enraged)
 	other.set_physics_process(false)
 	other.hp = 1

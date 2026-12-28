@@ -8,6 +8,7 @@ signal opened
 signal closed
 
 const Lang := preload("res://scripts/lang.gd")
+const Bindings := preload("res://scripts/bindings.gd")
 const CELL := 1.0          ## metri per cella della mappa
 const REVEAL := 7.0        ## raggio di scoperta attorno al robot
 const MAX_CELLS := 40000   ## limite di sicurezza sulle dimensioni
@@ -15,6 +16,7 @@ const MIN_PX := 9.0        ## pixel minimi per cella: se la mappa non ci sta, si
 const PAN_SPEED := 520.0
 ## Righe che il livello aveva prima della Citta' Copiata (aggiunta in fondo): quei salvataggi valgono ancora.
 const LEGACY_ROWS := 68
+const CLIP := 7.0          ## metri di mappa attorno al tesoro, su un ritaglio
 
 var cols := 0
 var rows := 0
@@ -35,6 +37,8 @@ var _validator: RefCounted
 var _pan := Vector2.ZERO
 var _b64_re := _make_b64_re()
 var _canvas: Control
+var scraps: Callable = func() -> Array: return []     ## ritagli trovati: {id, at, turn, done}
+var _scrap := -1                                      ## quale si sta guardando (-1 = la mappa)
 var _title: Label
 
 
@@ -289,6 +293,11 @@ func _process(delta: float) -> void:
 func _draw_map() -> void:
 	if cols == 0 or _heights.size() != cols * rows:
 		return
+	if _scrap >= 0:
+		var found: Array = scraps.call()
+		if _scrap < found.size():
+			_draw_scrap(found[_scrap])
+		return
 	var lay := _layout()
 	var px: float = lay["px"]
 	var o: Vector2 = lay["origin"]
@@ -372,22 +381,107 @@ func _input(event: InputEvent) -> void:
 			else:
 				open()
 		get_viewport().set_input_as_handled()
+	elif visible and ((InputMap.has_action("interact") and event.is_action_pressed("interact")) or (event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT)):
+		var n: int = (scraps.call() as Array).size()
+		if n > 0:   # mappa, poi i ritagli a uno a uno
+			_scrap = _scrap + 1 if _scrap + 1 < n else -1
+			_retitle()
+			_canvas.queue_redraw()
+			Audio.play(&"blip", null, -10.0)
+		get_viewport().set_input_as_handled()
 	elif visible and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
 
-func open() -> void:
+func open(scrap_id := "") -> void:
 	if visible or get_tree().paused or cols == 0:
 		return   # gia' aperta, o il gioco e' in pausa per un altro menu
 	compute_heights()
 	_pan = Vector2.ZERO
-	_title.text = Lang.t("Mappa  ·  %d%% esplorato   (movimento: scorri)") % percent()
+	_scrap = -1
+	var found: Array = scraps.call()
+	for i in range(found.size()):
+		if str(found[i]["id"]) == scrap_id:
+			_scrap = i
+	_retitle()
 	visible = true
 	get_tree().paused = true
 	Audio.play(&"page_open", null, -6.0)
 	_canvas.queue_redraw()
 	opened.emit()
+
+
+func _retitle() -> void:
+	var found: Array = scraps.call()
+	if _scrap >= 0:
+		_title.text = Lang.t("Ritaglio %d di %d   ([%s] avanti)") % [_scrap + 1, found.size(), _key()]
+		if bool(found[_scrap]["done"]):
+			_title.text += "   ·   " + Lang.t("già scavato")
+	else:
+		_title.text = Lang.t("Mappa  ·  %d%% esplorato   (movimento: scorri)") % percent()
+		if not found.is_empty():
+			_title.text += "   " + Lang.t("[%s] ritagli") % _key()
+
+
+func _key() -> String:
+	var k := Bindings.current_label("interact")
+	return k if k != "" else "E"
+
+
+## Un pezzo di mappa disegnato a mano: niente nomi, girato come capita, con una croce dove scavare.
+func _draw_scrap(t: Dictionary) -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var side := minf(vp.y - 170.0, vp.x - 80.0)
+	var mid := vp * 0.5 + Vector2(0, 20)
+	var ink := Color(0.24, 0.17, 0.12)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(t["id"]))
+	var edge := PackedVector2Array()
+	for c: Array in [[-1, -1, 1, 0], [1, -1, 0, 1], [1, 1, -1, 0], [-1, 1, 0, -1]]:   # bordi strappati
+		for i in range(9):
+			edge.append(mid + (Vector2(c[0], c[1]) * 0.5 + Vector2(c[2], c[3]) * i / 9.0) * (side + 60.0) + Vector2(rng.randf_range(-7, 7), rng.randf_range(-7, 7)))
+	_canvas.draw_colored_polygon(edge, Color(0.89, 0.8, 0.6))
+	edge.append(edge[0])
+	_canvas.draw_polyline(edge, Color(0.6, 0.48, 0.3), 3.0, true)
+	var at: Vector3 = t["at"]
+	var k := side / (CLIP * 2.0)
+	var turn := float(t["turn"]) * PI * 0.5
+	var put := func(x: float, z: float) -> Vector2: return mid + (Vector2(x - at.x, z - at.z) * k).rotated(turn)
+	var inside := func(x: float, z: float) -> bool: return absf(x - at.x) <= CLIP and absf(z - at.z) <= CLIP
+	for i in range(cols * rows):
+		var x := x0 + (i % cols + 0.5) * CELL
+		var z := z0 + (i / cols + 0.5) * CELL
+		if not inside.call(x, z):
+			continue
+		var h := _heights[i]
+		if is_nan(h) or h < -0.3:   # vuoto o mare: onde
+			var c: Vector2 = put.call(x, z)
+			_canvas.draw_line(c + Vector2(-k * 0.3, 0), c + Vector2(k * 0.3, 0), Color(ink, 0.3), 2.0, true)
+			continue
+		if h > 0.3 and h < 3.0:   # rialzi: tratteggio
+			_canvas.draw_line(put.call(x - 0.35, z + 0.35), put.call(x + 0.35, z - 0.35), Color(ink, 0.45), 2.0, true)
+		for d: Array in [[1, 0], [0, 1], [-1, 0], [0, -1]]:   # dove il pavimento cambia quota
+			var j := cell_index(Vector3(x + d[0], 0, z + d[1]))
+			var hj := NAN if j == -1 else _heights[j]
+			if is_nan(hj) or hj < h - 0.3:
+				var c := Vector2(x + d[0] * 0.5, z + d[1] * 0.5)
+				var s := Vector2(d[1], d[0]) * 0.5
+				_canvas.draw_line(put.call(c.x - s.x, c.y - s.y), put.call(c.x + s.x, c.y + s.y), ink, 2.5, true)
+	for w: Dictionary in _walls:
+		var r: Rect2 = w["rect"]
+		var c := r.get_center()
+		if inside.call(c.x, c.y):
+			var pts := PackedVector2Array([put.call(r.position.x, r.position.y), put.call(r.end.x, r.position.y), put.call(r.end.x, r.end.y), put.call(r.position.x, r.end.y)])
+			_canvas.draw_colored_polygon(pts, ink)
+	for m: Dictionary in markers.call():   # i santuari si riconoscono: un rombo vuoto
+		var pos: Vector3 = m["pos"]
+		if str(m["kind"]) == "shrine" and inside.call(pos.x, pos.z):
+			var c: Vector2 = put.call(pos.x, pos.z)
+			_canvas.draw_polyline(PackedVector2Array([c + Vector2(0, -k * 0.7), c + Vector2(k * 0.5, 0), c + Vector2(0, k * 0.7), c + Vector2(-k * 0.5, 0), c + Vector2(0, -k * 0.7)]), ink, 3.0, true)
+	var red := Color(0.78, 0.13, 0.1)
+	_canvas.draw_line(mid + Vector2(-k, -k) * 0.45, mid + Vector2(k, k) * 0.45, red, 7.0, true)
+	_canvas.draw_line(mid + Vector2(k, -k) * 0.42, mid + Vector2(-k, k) * 0.48, red, 7.0, true)
 
 
 func close() -> void:

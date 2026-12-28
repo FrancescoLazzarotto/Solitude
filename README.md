@@ -14,7 +14,9 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
   stanze, quattro quartieri con enigmi che attraversano piu' stanze, una torre e l'Atlante. Poi il terzo atto, **l'Arcipelago**: un porto, quattro terre sul mare
   (Bosco di Rovi, Crinale del Vento, Saline, Relitti) e il Bianco, con la scelta finale. Progressione a chiavi dimostrata dal validatore Rust (20 fasi).
 - **Ventisette tipi di nemico**, dodici dei quali boss (il Custode, quattro guardiani di quartiere, l'altro Cartografo, la Gomma, cinque nell'Arcipelago) con telegrafo e punti deboli.
-- **Combattimento**: fendente, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili), rotolo.
+- **Combattimento**: catena di tre colpi con chiusura, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili) con contrattacco in salto,
+  affondo dal rotolo, schivata perfetta. **Barili** da far rotolare addosso ai nemici, **agguati** di nemici piegati a terra come fogli.
+- **Dodici timbri** che cambiano il modo di combattere (se ne portano da due a quattro) e **quattro tesori** da trovare con ritagli di mappa senza nomi.
 - **Strumenti**: bombe (muri crepati, nemici corazzati) e rampino (anelli oltre il vuoto, trascina i nemici leggeri).
 - **Incarichi**: undici, con oggetti da cercare in tutto il mondo.
 - **Musica** generata da codice: un tema per quartiere e uno per boss, tutti sullo stesso motivo.

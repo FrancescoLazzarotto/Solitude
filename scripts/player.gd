@@ -5,11 +5,16 @@ signal died
 signal fell
 signal stats_changed
 signal hit_landed
+signal parry_done(from_pos: Vector3)
+signal finisher_swung(dir: Vector3)   ## il terzo colpo della catena e' partito
+signal dodged(from_pos: Vector3)       ## schivata perfetta
+signal rolled(pos: Vector3)            ## un pezzo di rotolo (per la scia d'inchiostro)
 signal tool_requested(tool: String)   ## il robot usa lo strumento in mano (bombe o rampino): ci pensa Main
 
 enum State { MOVE, ATTACK, ROLL, HURT, DEAD, DRINK, CHARGE, PARRY, GRAPPLE }
 
 const Settings := preload("res://scripts/settings.gd")
+const Stamps := preload("res://scripts/stamps.gd")
 const SlashShader := preload("res://shaders/slash.gdshader")
 const MeshKit := preload("res://scripts/mesh_kit.gd")
 
@@ -46,6 +51,31 @@ const HEAVY_RANGE := 2.7
 const HEAVY_ARC_DOT := -0.1
 const HEAVY_DAMAGE := 3
 const HEAVY_LUNGE_SPEED := 7.0
+
+## Catena: due fendenti e una chiusura larga. Se ci si ferma, si ricomincia dal primo.
+const COMBO_KEEP := 0.55           ## secondi di pausa concessi tra un colpo e l'altro
+const FINISH_DAMAGE := 2
+const FINISH_TIME := 0.5
+const FINISH_CHAIN_TIME := 0.42
+const FINISH_RANGE := 2.6
+const FINISH_ARC_DOT := -0.1
+const FINISH_LUNGE_SPEED := 6.0
+
+## Affondo: attaccando durante il rotolo se ne esce con una stoccata lunga e stretta. Vale come primo colpo della catena.
+const THRUST_FROM := 0.24          ## da qui il rotolo si puo' trasformare in affondo
+const THRUST_RANGE := 2.9
+const THRUST_ARC_DOT := 0.72
+const THRUST_LUNGE_SPEED := 11.0
+
+## Risposta: subito dopo una parata, il colpo salta addosso a chi e' rimasto scoperto e vale come una chiusura.
+const RIPOSTE_WINDOW := 1.1
+const RIPOSTE_REACH := 5.0
+const RIPOSTE_SPEED := 15.0
+
+## Schivata perfetta: rotolare quando il colpo sta gia' arrivando. Il tempo rallenta, il fiato torna, il colpo dopo fa male.
+const PERFECT_WINDOW := 0.16
+const PERFECT_SLOW := 0.3          ## secondi veri di rallentatore
+const FOCUS_TIME := 1.6
 
 const PARRY_WINDOW := 0.2          ## la parata riesce se il colpo arriva entro questo tempo dalla pressione
 const PARRY_TIME := 0.45           ## durata totale: chi sbaglia resta scoperto
@@ -87,6 +117,11 @@ var bombs := 3
 var max_bombs := 3
 var charge_ready := false          ## il colpo caricato e' al massimo
 var heavy := false                 ## l'attacco in corso e' quello caricato
+var combo := 0                     ## colpo della catena in corso: 0, 1, 2 (2 = chiusura)
+var move := &""                    ## "" fendente, &"finish" chiusura, &"thrust" affondo, &"riposte" risposta
+var stamps: Array[String] = []     ## timbri portati addosso (stamps.gd)
+var perfects := 0                  ## schivate perfette, per le statistiche
+var finishers := 0
 var facing := Vector3(1.0, 0.0, 1.0).normalized()
 var wind := Vector3.ZERO           ## spinta del vento (m/s): la decide il Main; rotolando non si sente
 
@@ -97,6 +132,13 @@ var _buffer_action := &""
 var _buffer_time := 0.0
 var _roll_dir := Vector3.ZERO
 var _hit_done := false
+var _combo_t := 0.0                ## quanto resta per continuare la catena
+var _riposte_t := 0.0
+var _riposte_to: Node3D
+var _focus_t := 0.0                ## il prossimo colpo a segno fa un danno in piu'
+var _perfect_done := false
+var _ink_dist := 0.0
+var _slow_until := 0               ## ms veri: fin quando il tempo resta rallentato
 var _swing_flip := false
 var _safe_history: Array[Vector3] = []
 var _safe_timer := 0.0
@@ -128,6 +170,7 @@ var _squash_v := 0.0
 var _was_airborne := false
 var _attack_held := false          ## attacco mai rilasciato da quando e' partito il fendente
 var _parried := false
+var stubborn_used := false         ## il timbro del testardo vale una volta per riposo
 var hits_taken := 0   ## colpi subiti e parati: servono a obiettivi e statistiche
 var parries := 0
 var _grapple_from := Vector3.ZERO
@@ -137,6 +180,7 @@ var _rope: MeshInstance3D
 var _rope_end := Vector3.ZERO
 var _rope_t := 0.0
 var _blade_mat: StandardMaterial3D
+var _scarf_mat: StandardMaterial3D
 var _shield: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _swing_tween: Tween
@@ -244,6 +288,7 @@ func _build_details(dark_mat: StandardMaterial3D, glow_mat: StandardMaterial3D) 
 	var b := _add_mesh(_rig, belt, glow_mat, Vector3(0.0, -0.2, 0.0))
 	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var scarf_mat := _material(Color(0.86, 0.26, 0.2), 0.0)
+	_scarf_mat = scarf_mat
 	scarf_mat.vertex_color_use_as_albedo = true
 	scarf_mat.roughness = 0.9
 	_add_mesh(_rig, Fx.cached_mesh("robot_scarf", func() -> Mesh:
@@ -325,6 +370,10 @@ func _physics_process(delta: float) -> void:
 	_state_time += delta
 	_invuln_time = maxf(0.0, _invuln_time - delta)
 	_buffer_time = maxf(0.0, _buffer_time - delta)
+	_riposte_t = maxf(0.0, _riposte_t - delta)
+	_focus_t = maxf(0.0, _focus_t - delta)
+	if state != State.ATTACK:
+		_combo_t = maxf(0.0, _combo_t - delta)
 	_read_input_buffer()
 	_regen_stamina(delta)
 	if not Input.is_action_pressed("attack"):
@@ -453,6 +502,8 @@ func _start_roll() -> void:
 	_roll_dir = dir.normalized()
 	facing = _roll_dir
 	state = State.ROLL
+	_perfect_done = false
+	_ink_dist = 0.0
 	_state_time = 0.0
 	Fx.burst(global_position + Vector3(0, 0.1, 0), Color(0.75, 0.75, 0.7, 0.55), 8, 0.45)   # sbuffo di polvere
 	Audio.play(&"roll", global_position)
@@ -464,14 +515,36 @@ func _tick_roll(_delta: float) -> void:
 	var speed := ROLL_SPEED * lerpf(1.0, 0.45, t)
 	velocity.x = _roll_dir.x * speed
 	velocity.z = _roll_dir.z * speed
+	_ink_dist -= speed * _delta
+	if _ink_dist <= 0.0:
+		_ink_dist = 0.9
+		rolled.emit(global_position)
+	if _state_time >= THRUST_FROM and _buffer_time > 0.0 and _buffer_action == &"attack" and stamina > 0.0:
+		_start_attack(&"thrust")
+		return
 	if _state_time >= ROLL_TIME:
 		state = State.MOVE
 		_state_time = 0.0
 
 
-func _start_attack() -> void:
+func has_stamp(id: String) -> bool:
+	return id in stamps
+
+
+func _start_attack(kind := &"") -> void:
 	_buffer_time = 0.0
 	stamina = maxf(0.0, stamina - ATTACK_COST)
+	combo = (combo + 1) % 3 if _combo_t > 0.0 else 0
+	if _riposte_t > 0.0 and _find_exposed() != null:
+		kind = &"riposte"
+		combo = 2   # dopo, la catena ricomincia
+	elif kind == &"thrust":
+		combo = 0
+	elif combo == 2:
+		kind = &"finish"
+	move = kind
+	_combo_t = COMBO_KEEP
+	_riposte_t = 0.0
 	_stamina_delay = STAMINA_REGEN_DELAY
 	var dir := _move_input()
 	if dir.length_squared() > 0.01:
@@ -484,16 +557,66 @@ func _start_attack() -> void:
 	_hit_done = false
 	_swing_flip = not _swing_flip
 	_play_swing()
-	Audio.play(&"swing2" if _swing_flip else &"swing", global_position)
+	match move:
+		&"finish", &"riposte":
+			finishers += 1
+			Audio.play(&"heavy", global_position, -4.0, 1.25)
+			if move == &"finish":
+				finisher_swung.emit(facing)
+		&"thrust":
+			Audio.play(&"swing", global_position, 0.0, 1.35)
+		_:
+			Audio.play(&"swing2" if _swing_flip else &"swing", global_position, 0.0, 1.0 + 0.08 * combo)
 	stats_changed.emit()
 
 
-func _tick_attack(delta: float) -> void:
-	var lunge := (HEAVY_LUNGE_SPEED if heavy else ATTACK_LUNGE_SPEED) if _state_time < 0.15 else 0.0
-	velocity.x = move_toward(velocity.x, facing.x * lunge, ACCEL * 3.0 * delta)
-	velocity.z = move_toward(velocity.z, facing.z * lunge, ACCEL * 3.0 * delta)
+## Il nemico scoperto da una parata, se e' a portata di salto.
+func _find_exposed() -> Node3D:
+	var best := RIPOSTE_REACH
+	_riposte_to = null
+	for n: Node in get_tree().get_nodes_in_group("enemies"):
+		if not bool(n.get("alive")) or not bool(n.get("_exposed")):
+			continue
+		var d := (n as Node3D).global_position.distance_to(global_position)
+		if d < best:
+			best = d
+			_riposte_to = n
+	return _riposte_to
 
-	if not _hit_done and _state_time >= ATTACK_HIT_TIME:
+
+## Durata, portata e spinta del colpo in corso.
+func _attack_time() -> float:
+	return HEAVY_TIME if heavy else (FINISH_TIME if move in [&"finish", &"riposte"] else ATTACK_TIME)
+
+
+func _attack_lunge() -> float:
+	if heavy:
+		return HEAVY_LUNGE_SPEED
+	match move:
+		&"finish": return FINISH_LUNGE_SPEED
+		&"thrust": return THRUST_LUNGE_SPEED
+		&"riposte":
+			if is_instance_valid(_riposte_to):   # salta addosso, e si ferma a un passo
+				var to := _riposte_to.global_position - global_position
+				to.y = 0.0
+				if to.length() < 1.3:
+					return 0.0
+				facing = to.normalized()
+			return RIPOSTE_SPEED
+	return ATTACK_LUNGE_SPEED
+
+
+func _tick_attack(delta: float) -> void:
+	var leap := move == &"riposte" and not heavy
+	var lunge := _attack_lunge() if _state_time < (0.26 if leap else 0.15) else 0.0
+	var rate := ACCEL * (8.0 if leap else 3.0)
+	velocity.x = move_toward(velocity.x, facing.x * lunge, rate * delta)
+	velocity.z = move_toward(velocity.z, facing.z * lunge, rate * delta)
+
+	var landed := _state_time >= ATTACK_HIT_TIME
+	if leap and is_instance_valid(_riposte_to):   # colpisce quando arriva (o comunque alla fine del salto)
+		landed = landed and (_riposte_to.global_position.distance_to(global_position) < 1.7 or _state_time >= 0.28)
+	if not _hit_done and landed:
 		_hit_done = true
 		_do_hit()
 
@@ -504,10 +627,12 @@ func _tick_attack(delta: float) -> void:
 		if _buffer_action == &"parry" and _state_time > ATTACK_CANCEL_TIME and not heavy:
 			_start_parry()
 			return
-		if _buffer_action == &"attack" and _state_time > ATTACK_CHAIN_TIME and not heavy:
+		if _buffer_action == &"attack" and _state_time > (FINISH_CHAIN_TIME if move in [&"finish", &"riposte"] else ATTACK_CHAIN_TIME) and not heavy:
 			_start_attack()
 			return
-	if _state_time >= (HEAVY_TIME if heavy else ATTACK_TIME):
+	if _state_time >= _attack_time():
+		if move in [&"finish", &"riposte"]:
+			_combo_t = 0.0
 		state = State.CHARGE if (_attack_held and not heavy and stamina > 0.0) else State.MOVE
 		heavy = false
 		charge_ready = false
@@ -523,7 +648,7 @@ func _tick_charge(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target.x, ACCEL * delta)
 	velocity.z = move_toward(velocity.z, target.z, ACCEL * delta)
 	_stamina_delay = maxf(_stamina_delay, 0.1)
-	if not charge_ready and _state_time >= CHARGE_TIME:
+	if not charge_ready and _state_time >= charge_time():
 		charge_ready = true
 		Audio.play(&"charged", global_position)
 		Fx.burst(global_position + Vector3(0, 0.9, 0), Color(0.6, 0.95, 1.0), 14, 0.6)
@@ -542,7 +667,13 @@ func _tick_charge(delta: float) -> void:
 			_state_time = 0.0
 
 
+func charge_time() -> float:
+	return CHARGE_TIME * (0.45 if has_stamp("patience") else 1.0)
+
+
 func _start_heavy() -> void:
+	move = &""
+	_combo_t = 0.0
 	charge_ready = false
 	stamina = maxf(0.0, stamina - HEAVY_COST)
 	_stamina_delay = STAMINA_REGEN_DELAY
@@ -587,6 +718,8 @@ func try_parry(from_pos: Vector3) -> bool:
 		facing = to.normalized()
 	_parried = true
 	parries += 1
+	_riposte_t = RIPOSTE_WINDOW
+	parry_done.emit(from_pos)
 	_invuln_time = maxf(_invuln_time, 0.35)
 	stamina = minf(max_stamina, stamina + PARRY_REWARD)
 	state = State.MOVE   # subito liberi di punire
@@ -679,17 +812,17 @@ func _start_drink() -> void:
 		return
 	state = State.DRINK
 	_state_time = 0.0
-	Audio.play(&"drink", global_position)
+	Audio.play(&"drink", global_position, 0.0, 1.35 if has_stamp("sip") else 1.0)
 	stats_changed.emit()
 
 
 func _tick_drink(delta: float) -> void:
 	# Si cammina piano e si e' vulnerabili: bere in mezzo a un combattimento e' una scommessa.
 	var dir := _move_input()
-	var target := dir * WALK_SPEED * DRINK_MOVE_FACTOR
+	var target := dir * WALK_SPEED * (1.0 if has_stamp("sip") else DRINK_MOVE_FACTOR)
 	velocity.x = move_toward(velocity.x, target.x, ACCEL * delta)
 	velocity.z = move_toward(velocity.z, target.z, ACCEL * delta)
-	if _state_time >= DRINK_TIME:
+	if _state_time >= DRINK_TIME * (0.55 if has_stamp("sip") else 1.0):
 		flasks -= 1
 		hp = mini(max_hp, hp + FLASK_HEAL)
 		Audio.play(&"heal", global_position, -3.0)
@@ -722,6 +855,18 @@ func _assist_aim() -> void:
 
 func _do_hit() -> void:
 	var hit_any := false
+	var strong := move in [&"finish", &"riposte"]
+	var reach := HEAVY_RANGE if heavy else (FINISH_RANGE if strong else (THRUST_RANGE if move == &"thrust" else ATTACK_RANGE))
+	var arc := HEAVY_ARC_DOT if heavy else (FINISH_ARC_DOT if strong else (THRUST_ARC_DOT if move == &"thrust" else ATTACK_ARC_DOT))
+	var damage := HEAVY_DAMAGE if heavy else (FINISH_DAMAGE if strong else ATTACK_DAMAGE)
+	if has_stamp("glass"):
+		damage += 1
+	if move == &"thrust" and has_stamp("dance"):
+		damage += 1
+	if _focus_t > 0.0:
+		damage += 1
+	for n: Node in get_tree().get_nodes_in_group("props_hit"):   # barili e simili: rotolano via
+		n.call("struck", global_position, facing, reach)
 	for n: Node in get_tree().get_nodes_in_group("enemies"):
 		if not n.get("alive"):
 			continue
@@ -729,25 +874,48 @@ func _do_hit() -> void:
 		var dy := d.y
 		d.y = 0.0
 		var dist := d.length()
-		if dist > (HEAVY_RANGE if heavy else ATTACK_RANGE) or absf(dy) > 1.6:
+		if dist > reach or absf(dy) > 1.6:
 			continue
-		if dist > 0.4 and facing.dot(d / dist) < (HEAVY_ARC_DOT if heavy else ATTACK_ARC_DOT):
+		if dist > 0.4 and facing.dot(d / dist) < arc:
 			continue
 		if heavy:
-			n.call("take_damage", HEAVY_DAMAGE, global_position, true)
+			n.call("take_damage", damage, global_position, true)
 		else:
-			n.call("take_damage", ATTACK_DAMAGE, global_position)
+			n.call("take_damage", damage, global_position)
 		Audio.play(&"hit_enemy", (n as Node3D).global_position)
 		hit_any = true
 	if hit_any:
+		if _focus_t > 0.0:
+			_focus_t = 0.0
+			Fx.burst(global_position + facing * 1.2 + Vector3(0, 0.8, 0), Color(0.75, 0.6, 1.0), 20, 1.4)
+		if strong:
+			Fx.add_trauma(0.18)
 		hit_landed.emit()
-		_hit_stop(HIT_STOP * (1.8 if heavy else 1.0))
+		_hit_stop(HIT_STOP * (1.8 if heavy else (1.6 if strong else 1.0)))
 
 
-func _hit_stop(duration: float) -> void:
-	Engine.time_scale = 0.08
+## Rallenta il mondo per `duration` secondi veri. Se ne parte un altro nel frattempo vince quello che finisce dopo.
+func _hit_stop(duration: float, scale := 0.08) -> void:
+	var until := Time.get_ticks_msec() + int(duration * 1000.0)
+	_slow_until = maxi(_slow_until, until)
+	Engine.time_scale = scale
 	await get_tree().create_timer(duration, true, false, true).timeout
-	Engine.time_scale = Settings.game_speed()
+	if until >= _slow_until:
+		Engine.time_scale = Settings.game_speed()
+
+
+## Il colpo e' arrivato mentre il rotolo era appena partito.
+func _perfect_dodge(from_pos: Vector3) -> void:
+	_perfect_done = true
+	perfects += 1
+	stamina = minf(max_stamina, stamina + ROLL_COST + 15.0)
+	_stamina_delay = 0.0
+	_focus_t = FOCUS_TIME
+	Audio.play(&"charged", global_position, -2.0, 1.3)
+	Fx.burst(global_position + Vector3(0, 0.7, 0), Color(0.75, 0.6, 1.0), 26, 1.1)
+	_hit_stop(PERFECT_SLOW, 0.3)
+	dodged.emit(from_pos)
+	stats_changed.emit()
 
 
 # --- Danni, vita, stamina --------------------------------------------------
@@ -761,11 +929,22 @@ func is_dead() -> bool:
 
 
 func take_damage(amount: int, from_pos: Vector3) -> bool:
+	if state == State.ROLL and not _perfect_done and _state_time < PERFECT_WINDOW * (1.7 if has_stamp("light") else 1.0):
+		_perfect_dodge(from_pos)
 	if state == State.DEAD or is_invulnerable() or bool(Settings.get_value("invincible")):
 		return false
+	if has_stamp("glass"):
+		amount += 1
 	amount = mini(amount, Settings.damage_cap())   # facile: nessun colpo toglie piu' di un cuore
 	hp = maxi(0, hp - amount)
 	hits_taken += 1
+	if hp <= 0 and has_stamp("stubborn") and not stubborn_used:
+		stubborn_used = true
+		hp = 1
+		Fx.burst(global_position + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.4), 30, 1.4)
+		Audio.play(&"heal", global_position)
+	_combo_t = 0.0
+	_focus_t = 0.0
 	var away := global_position - from_pos
 	away.y = 0.0
 	if away.length_squared() < 0.001:
@@ -824,6 +1003,7 @@ func heal_full() -> void:
 	hp = max_hp
 	flasks = max_flasks
 	bombs = max_bombs
+	stubborn_used = false
 	stamina = max_stamina
 	stats_changed.emit()
 
@@ -864,6 +1044,10 @@ func fall_recover(fallback: Vector3) -> void:
 		return
 	teleport_to(get_safe_position(fallback))
 	_invuln_time = 1.0
+
+
+func set_scarf(color: Color) -> void:
+	_scarf_mat.albedo_color = color
 
 
 func set_lantern(on: bool) -> void:
@@ -910,9 +1094,10 @@ func _update_visual(delta: float) -> void:
 	_animate(delta)
 	_update_rope(delta)
 	_shield.visible = state == State.PARRY and _state_time <= PARRY_WINDOW
-	_blade_mat.emission_energy_multiplier = 1.2
+	_blade_mat.emission_energy_multiplier = 1.2 if _focus_t <= 0.0 and _riposte_t <= 0.0 else 4.0 + 1.5 * sin(_idle_t * 26.0)
+	_blade_mat.emission = Color(0.75, 0.55, 1.0) if _focus_t > 0.0 else (Color(1.0, 0.85, 0.45) if _riposte_t > 0.0 else Color(0.8, 0.95, 1.0))
 	if state == State.CHARGE:
-		var k := clampf(_state_time / CHARGE_TIME, 0.0, 1.0)
+		var k := clampf(_state_time / charge_time(), 0.0, 1.0)
 		_blade_mat.emission_energy_multiplier = 5.0 + 2.0 * sin(_idle_t * 24.0) if charge_ready else lerpf(1.2, 3.5, k)
 		if _swing_tween == null or not _swing_tween.is_valid():
 			_sword_pivot.rotation_degrees = _sword_pivot.rotation_degrees.lerp(Vector3(10.0, -130.0, 0.0), 1.0 - exp(-14.0 * delta))
@@ -969,7 +1154,7 @@ func _animate(delta: float) -> void:
 	elif state == State.PARRY:
 		lean = -0.1
 	elif state == State.ATTACK:
-		lean = (-0.4 if heavy else -0.2) * (1.0 - clampf(_state_time / ATTACK_TIME, 0.0, 1.0))
+		lean = (-0.4 if heavy or move != &"" else -0.2) * (1.0 - clampf(_state_time / _attack_time(), 0.0, 1.0))
 	var k := 1.0 - exp(-16.0 * delta)
 	_rig.rotation.x = lerp_angle(_rig.rotation.x, lean, k)
 	_rig.rotation.z = lerpf(_rig.rotation.z, swing * 0.045 * _walk_blend, k)
@@ -979,8 +1164,11 @@ func _play_slash() -> void:
 	if _slash_tween != null and _slash_tween.is_valid():
 		_slash_tween.kill()
 	_slash.visible = true
-	_slash.scale = Vector3.ONE * (1.45 if heavy else 1.0)
-	_slash_mat.set_shader_parameter("color", Color(1.0, 0.85, 0.45) if heavy else Color(0.45, 0.85, 1.0))
+	var strong := move in [&"finish", &"riposte"]
+	_slash.scale = Vector3.ONE * (1.45 if heavy else (1.4 if strong else 1.0))
+	if move == &"thrust" and not heavy:   # stretta e lunga
+		_slash.scale = Vector3(0.45, 1.0, 1.6)
+	_slash_mat.set_shader_parameter("color", Color(1.0, 0.85, 0.45) if heavy or move == &"riposte" else (Color(0.85, 1.0, 1.0) if strong else Color(0.45, 0.85, 1.0)))
 	_slash_mat.set_shader_parameter("reverse", _swing_flip)
 	_slash_mat.set_shader_parameter("fade", 1.0)
 	_slash_tween = create_tween()
@@ -994,6 +1182,22 @@ func _play_swing() -> void:
 	_play_slash()
 	if _swing_tween != null and _swing_tween.is_valid():
 		_swing_tween.kill()
+	if move == &"thrust" and not heavy:
+		_sword_pivot.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+		_swing_tween = create_tween()
+		_swing_tween.tween_property(_sword_pivot, "position:z", -0.55, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_swing_tween.tween_property(_sword_pivot, "position:z", -0.1, 0.18)
+		_swing_tween.tween_property(_sword_pivot, "rotation_degrees", SWORD_REST, 0.12)
+		return
+	_sword_pivot.position.z = -0.1
+	if move in [&"finish", &"riposte"] and not heavy:   # un giro intero: la chiusura si riconosce dalla sagoma
+		var a := 85.0 if not _swing_flip else -85.0
+		_sword_pivot.rotation_degrees = Vector3(0.0, a, 0.0)
+		_swing_tween = create_tween()
+		_swing_tween.tween_property(_sword_pivot, "rotation_degrees", Vector3(0.0, a - signf(a) * 360.0, 0.0), 0.26) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_swing_tween.tween_property(_sword_pivot, "rotation_degrees", Vector3(SWORD_REST.x, SWORD_REST.y - signf(a) * 0.0, 0.0), 0.2).from(Vector3(0.0, a, 0.0))
+		return
 	var from := -85.0 if _swing_flip else 85.0
 	_sword_pivot.rotation_degrees = Vector3(0.0, from, 0.0)
 	_swing_tween = create_tween()

@@ -33,6 +33,7 @@ const Profile := preload("res://scripts/profile.gd")
 const RushScript := preload("res://scripts/rush.gd")
 const GuideScript := preload("res://scripts/guide.gd")
 const DecoyScript := preload("res://scripts/decoy.gd")
+const PerksScript := preload("res://scripts/perks.gd")
 const DECOY_RECHARGE := 9.0
 const DECOY_SPLASH := 2.6
 const DECOY_BETTER := ["La Sagoma dura di più, e ci vogliono tre colpi per strapparla.", "Ora puoi lasciare due Sagome insieme.", "Quando si strappa, la Sagoma schizza inchiostro: ferisce e stordisce chi le sta addosso."]
@@ -138,6 +139,7 @@ var _stone_mats: Array[ShaderMaterial] = []
 var _cam_focus := Vector3.ZERO
 var _nearest: Node3D
 var guide: Node3D
+var perks: Node3D             ## timbri, barili, agguati, tesori (perks.gd)
 var rush: CanvasLayer          ## la sfida dei guardiani (null = partita normale)
 var _news: Dictionary = {}     ## porte e ponti aperti da lontano e non ancora visitati: id -> posizione (segnati sulla mappa)
 var _save_warned := false      ## (una volta per partita basta)
@@ -238,6 +240,12 @@ func _ready() -> void:
 	_build_enemies()
 	_build_camera()
 	_build_ui()
+	perks = PerksScript.new()
+	perks.game = self
+	add_child(perks)
+	perks.setup(foes.is_empty())
+	map_view.scraps = perks.scrap_list
+	pause_menu.perks = perks
 	if not foes.is_empty():
 		scenes_auto = false
 		rush = RushScript.new()
@@ -1594,7 +1602,7 @@ func throw_bomb() -> void:
 	_sync_hud()
 
 
-func _explode(pos: Vector3) -> void:
+func _explode(pos: Vector3, walls := true) -> void:
 	Audio.play(&"boom", pos, 2.0)
 	Fx.burst(pos, Color(1.0, 0.75, 0.35), 34, 2.0)
 	Fx.burst(pos + Vector3(0, 0.3, 0), Color(0.45, 0.42, 0.42, 0.8), 26, 1.1)
@@ -1605,6 +1613,11 @@ func _explode(pos: Vector3) -> void:
 			e.take_damage(BLAST_DAMAGE, pos, true)
 	if not bool(player.call("is_dead")) and player.global_position.distance_to(pos) < BLAST_SELF_RADIUS:
 		player.take_damage(1, pos)
+	for b: Node3D in perks.barrels:   # i barili vicini partono subito dopo
+		if b.live and b.global_position.distance_to(pos) < BLAST_RADIUS + 0.3:
+			get_tree().create_timer(0.14).timeout.connect(b.explode)
+	if not walls:
+		return
 	for id: String in _gates:
 		var g: Dictionary = _gates[id]
 		if g["crack"] and id not in walls_broken:
@@ -2237,6 +2250,7 @@ func _on_player_fell() -> void:
 
 func reset_enemies() -> void:
 	_fights.clear()
+	perks.rest()
 	if rush != null:
 		rush.place()
 		return
@@ -2249,6 +2263,7 @@ func reset_enemies() -> void:
 
 func _on_enemy_defeated(e: CharacterBody3D) -> void:
 	kills += 1
+	perks.on_defeated(e)
 	if e.has_meta("fooled"):
 		e.remove_meta("fooled")
 		fooled += 1
@@ -2377,11 +2392,14 @@ func open_chest(id: String) -> void:
 	if c.get("grants") != null:
 		grant_key(str(c["grants"]))
 	var words := Lang.t(str(c.get("toast", "")))
+	var stamp: String = perks.found("chest:" + id)
+	if stamp != "":
+		words += "\n" + stamp
 	if bonus.has("decoy"):   # i forzieri delle lastre si aprono in qualunque ordine: cosa migliora dipende da quanti sono
 		words += "\n" + Lang.t(DECOY_BETTER[clampi(decoy_level() - 1, 0, 2)])
 		decoys = decoy_max()
 		_sync_hud()
-	hud.toast(words, 5.0)
+	hud.toast(words, 5.0 if stamp == "" else 8.0)
 	Audio.play(&"chest_open", it.global_position)
 	Audio.play(StringName(str(c.get("sfx", "item_get"))), player.global_position, -3.0)
 	_autosave()
@@ -2703,7 +2721,7 @@ func _known_keys() -> Array[String]:
 
 
 func get_save_data() -> Dictionary:
-	return {
+	var out := {
 		"checkpoint": checkpoint_id,
 		"keys": keys.duplicate(),
 		"chests_opened": chests_opened.duplicate(),
@@ -2726,6 +2744,8 @@ func get_save_data() -> Dictionary:
 		"parries": player.parries,
 		"clean": clean_win,
 	}
+	perks.save_into(out)
+	return out
 
 
 ## Un campo del salvataggio che deve essere una lista; qualunque altra cosa (file modificato a mano) vale "vuoto".
@@ -2796,6 +2816,9 @@ func apply_save_data(d: Dictionary) -> void:
 		known_flags["scene_" + sid] = true
 	for f: String in ["end_finish", "end_leave", "end_share"]:
 		known_flags[f] = true
+	for t: Dictionary in PerksScript.Extras.TREASURES:
+		known_flags["sc_" + str(t["id"])] = true
+		known_flags["tr_" + str(t["id"])] = true
 	for f: Variant in _list(d, "flags"):
 		if known_flags.has(str(f)) and str(f) not in flags:
 			flags.append(str(f))
@@ -2832,6 +2855,8 @@ func apply_save_data(d: Dictionary) -> void:
 	fooled = clampi(SaveGame._num(d, "fooled", 0), 0, 999999)
 	mimics = clampi(SaveGame._num(d, "mimics", 0), 0, 999999)
 	player.parries = clampi(SaveGame._num(d, "parries", 0), 0, 999999)
+	player.perfects = clampi(SaveGame._num(d, "perfects", 0), 0, 999999)
+	perks.load_from(d)
 	clean_win = d.get("clean", false) is bool and bool(d.get("clean", false))
 	var chose := "end_finish" in flags or "end_leave" in flags or "end_share" in flags
 	if not keys.has("page"):

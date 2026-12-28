@@ -102,6 +102,7 @@ func _initialize() -> void:
 	put(Vector3(4, 0.05, 5))
 	var start := p.global_position
 	await hold(["roll", "move_right"], 3)
+	p._perfect_done = true   # (la schivata perfetta rallenterebbe il tempo e la misura)
 	check("durante il rotolo si è invulnerabili", p.is_invulnerable() and not p.take_damage(1, Vector3.ZERO))
 	await phys(25)
 	check("il rotolo sposta il robot di circa 2-3 m", (p.global_position - start).length() > 2.0, str((p.global_position - start).length()))

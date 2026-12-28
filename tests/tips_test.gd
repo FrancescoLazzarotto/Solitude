@@ -71,6 +71,9 @@ func _initialize() -> void:
 	p.hp = p.max_hp
 	tips.update(hud, p, main.enemies, 10.0)
 	check("la mappa non si suggerisce subito", not tips.has_seen("map"))
+	tips.update(hud, p, main.enemies, 60.0)
+	check("prima spiega la catena di colpi, a chi non l'ha scoperta", tips.has_seen("combo"))
+	hud._toast_until_ms = 0
 	tips.update(hud, p, main.enemies, 100.0)
 	check("ma dopo un po' di gioco si", tips.has_seen("map"))
 
@@ -103,7 +106,7 @@ func _initialize() -> void:
 
 	print("=== SALVATAGGIO ===")
 	var data: Dictionary = main.get_save_data()
-	check("i suggerimenti visti stanno nel salvataggio", data.has("tips") and (data["tips"] as Array).size() == 4, str(data.get("tips")))
+	check("i suggerimenti visti stanno nel salvataggio", data.has("tips") and (data["tips"] as Array).size() == 5, str(data.get("tips")))
 	tips.deserialize(["dodge", "inventato", 5, null, "dodge"])
 	check("id sconosciuti, tipi sbagliati e doppioni vengono scartati", tips.seen.size() == 1 and tips.seen[0] == "dodge", str(tips.seen))
 	tips.deserialize("non una lista")

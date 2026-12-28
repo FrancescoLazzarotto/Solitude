@@ -5,6 +5,7 @@ extends RefCounted
 ## Nei test (--carto-test) e' DISATTIVATO a meno di passare --carto-savetest, per non far
 ## filtrare lo stato di un test nel successivo.
 
+const Stamps := preload("res://scripts/stamps.gd")
 const Paths := preload("res://scripts/paths.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
 const VERSION := 2
@@ -138,6 +139,21 @@ static func begin_plus(n: int) -> void:
 	for f: Array in [["max_hp", 4, 1, 12], ["max_stamina", 100, 10, 260], ["max_flasks", 3, 1, 7], ["max_bombs", 3, 1, 8]]:
 		var gained := maxi(0, _num(old, f[0], f[1]) - int(f[1]))
 		d[f[0]] = mini(int(f[3]), int(f[1]) + int(gained / 2.0 / int(f[2])) * int(f[2]))   # con un tetto: i forzieri si ritrovano tutti
+	var dug: Array = []
+	var chests: Variant = old.get("chests_opened", [])
+	var marks: Variant = old.get("flags", [])
+	if marks is Array:
+		for f: Variant in marks:
+			if f is String and (f as String).begins_with("tr_"):
+				dug.append((f as String).substr(3))
+	var stamps := Stamps.owned(chests if chests is Array else [], dug)   # i timbri restano tutti: sono il bello del ricominciare
+	var before: Variant = old.get("stamps_kept", [])
+	if before is Array:
+		for id: Variant in before:
+			if id is String and id not in stamps:
+				stamps.append(id)
+	d["stamps_kept"] = stamps
+	d["stamps"] = old["stamps"] if old.get("stamps") is Array else []
 	var was := slot
 	slot = n
 	write(d)

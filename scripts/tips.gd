@@ -15,6 +15,10 @@ const TIPS := {
 	"jelly": {"text": "Quando la Medusa si accende non toccarla: scotta.\nAspetta che si spenga, o colpiscila col colpo caricato.", "secs": 5.0},
 	"decoy": {"text": "La Sagoma resta dove la lasci e i nemici inseguono lei. Si strappa presto.\nE pesa quanto te, se serve qualcuno che stia fermo in un posto.", "secs": 6.5},
 	"parry": {"text": "{parry} para i colpi, se premi un attimo prima che arrivino:\nil nemico resta stordito. Vale anche per i proiettili.", "secs": 6.0},
+	"combo": {"text": "Tre colpi di fila: il terzo è largo e fa il doppio.\nPremendo {attack} mentre rotoli, invece, esci con un affondo.", "secs": 6.0},
+	"riposte": {"text": "È rimasto scoperto! Premi subito {attack}: gli salti addosso e colpisci forte.", "secs": 4.5},
+	"perfect": {"text": "Schivata perfetta: fiato recuperato, e il prossimo colpo fa più male.\nRiesce se rotoli proprio mentre il colpo arriva.", "secs": 6.0},
+	"barrel": {"text": "Un barile di polvere. Un colpo di spada lo fa rotolare fino al primo che trova.\nTieniti lontano dallo scoppio.", "secs": 5.5},
 	"map": {"text": "Usa {map} per aprire la mappa: si disegna da sola mentre esplori.\n{notebook} apre il taccuino con le pagine trovate.", "secs": 6.0},
 }
 
@@ -90,6 +94,15 @@ func update(hud: Node, player: Node, enemies: Array, now: float) -> void:
 	if hud.toast_active() or bool(player.call("is_dead")):
 		return
 	var ppos: Vector3 = (player as Node3D).global_position
+	if int(player.get("parries")) > 0 and float(player.get("_riposte_t")) > 0.0 and show_once("riposte", hud):
+		return
+	if int(player.get("perfects")) > 0 and show_once("perfect", hud):
+		return
+	for b: Node3D in player.get_tree().get_nodes_in_group("barrels"):
+		if bool(b.get("live")) and b.global_position.distance_to(ppos) < 3.0 and show_once("barrel", hud):
+			return
+	if now >= 45.0 and int(player.get("finishers")) == 0 and show_once("combo", hud):
+		return
 	for e: Node3D in enemies:
 		if not bool(e.get("alive")):
 			continue

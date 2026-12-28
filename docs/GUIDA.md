@@ -205,6 +205,32 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 
 Totali: 22 santuari, 43 forzieri, 46 pagine, 22 porte, 114 nemici.
 
+## Timbri
+
+| timbro | effetto | da dove |
+|---|---|---|
+| Eco | Il terzo colpo della catena lancia avanti una mezzaluna d'inchiostro. | forziere heart |
+| Sorso svelto | Bevi in metà tempo, e senza rallentare. | forziere flask |
+| Inchiostro fresco | Rotolando lasci pozze d'inchiostro che feriscono chi ci passa. | forziere seedpod |
+| Pazienza | Il colpo caricato è pronto in metà tempo. | forziere vein |
+| Bussola storta | Un rintocco ti avverte quando sei vicino a qualcosa che non hai ancora trovato. | forziere cache |
+| Onda | Una parata riuscita spinge via e stordisce chi hai intorno. | forziere edge |
+| Piede leggero | La schivata perfetta perdona molto di più. | forziere city_spring |
+| Testardo | Una volta per riposo, il colpo che ti abbatterebbe ti lascia un cuore. | forziere city_folio |
+| Vetro | Ogni tuo colpo fa un danno in più. Ogni colpo che prendi, anche. | forziere isle_pearl |
+| Linfa | Tre nemici battuti senza farti colpire ti rendono un cuore. | forziere isle_acorn |
+| Miccia corta | La schivata perfetta lascia al tuo posto uno scoppio che ferisce solo loro. | tesoro court |
+| Passo doppio | L'affondo che esce dal rotolo fa il doppio del danno. | tesoro city |
+
+## Tesori (ritagli di mappa)
+
+| id | ritaglio | dove scavare |
+|---|---|---|
+| court | Archivio (-2, -23.5) | Cortile e altopiano (-6.5, -3.5) |
+| city | Piazza (-12.5, 44.5) | Lanternai (16, 30.5) |
+| folio | Margine (4, 81.5) | Osservatorio (-20, -16.5) |
+| sea | Porto (7, 172) | Saline (-17, 194.5) |
+
 ## Opzioni utili per provare
 
 - Opzioni > **Difficolta' Facile**: colpi da 1 cuore al massimo, nemici piu' fragili.

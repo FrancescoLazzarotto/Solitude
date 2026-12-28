@@ -194,6 +194,7 @@ func _initialize() -> void:
 	check("e un colpo caricato lo convince subito", not dr.alive)
 	dr.reset()
 	var cr := enemy_of("crab")
+	cr.folded = false   # (in agguato: qui interessa il guscio)
 	var ch: int = cr.hp
 	var front: Vector3 = cr.global_position - cr._visual.global_basis.z
 	cr.take_damage(1, front)

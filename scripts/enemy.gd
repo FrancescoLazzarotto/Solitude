@@ -44,7 +44,7 @@ const KINDS := {
 		"hit_range": 0.0, "damage": 1, "scale": 1.0, "color": Color(0.25, 0.3, 0.4), "pitch": 1.4,
 	},
 	"warden": {
-		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.8, "trigger": 3.2, "windup": 0.92,
+		"hp": 15, "aggro": 9.0, "deaggro": 18.0, "speed": 2.8, "trigger": 3.2, "windup": 0.92,
 		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.18, "stagger": 0.1, "knockback": 1.0,
 		"hit_range": 2.3, "damage": 2, "scale": 1.9, "color": Color(0.16, 0.3, 0.36), "pitch": 0.5, "armor": true,
 	},
@@ -74,38 +74,38 @@ const KINDS := {
 	},
 	"eraser": {
 		# La Gomma: si libra sul foglio e cancella il pavimento a lastre. Dopo aver cancellato riprende fiato.
-		"hp": 15, "aggro": 11.0, "deaggro": 26.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
+		"hp": 20, "aggro": 11.0, "deaggro": 26.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
 		"lunge_speed": 12.0, "lunge_time": 0.28, "recover": 1.18, "stagger": 0.15, "knockback": 0.6,
 		"hit_range": 2.1, "damage": 1, "scale": 1.6, "color": Color(0.95, 0.86, 0.84), "pitch": 0.55, "armor": true,
 	},
 	"dam": {
 		# La Diga: lentissima, onde d'urto e una carrozza di ferro. Si attraversano le onde rotolando.
-		"hp": 13, "aggro": 9.0, "deaggro": 20.0, "speed": 2.0, "trigger": 3.2, "windup": 0.95,
+		"hp": 19, "aggro": 9.0, "deaggro": 20.0, "speed": 2.0, "trigger": 3.2, "windup": 0.95,
 		"lunge_speed": 10.0, "lunge_time": 0.3, "recover": 1.4, "stagger": 0.12, "knockback": 0.8,
 		"hit_range": 2.3, "damage": 2, "scale": 1.7, "color": Color(0.22, 0.42, 0.52), "pitch": 0.5, "armor": true,
 	},
 	"beacon": {
 		# Il Faro: immobile, ventagli e spirali di luce. I proiettili si possono rimandare indietro.
-		"hp": 9, "aggro": 10.0, "deaggro": 16.0, "speed": 0.0, "trigger": 0.0, "windup": 0.8,
+		"hp": 11, "aggro": 10.0, "deaggro": 16.0, "speed": 0.0, "trigger": 0.0, "windup": 0.8,
 		"lunge_speed": 0.0, "lunge_time": 0.0, "recover": 1.1, "stagger": 0.15, "knockback": 0.0,
 		"hit_range": 1.6, "damage": 1, "scale": 1.5, "color": Color(0.55, 0.42, 0.22), "pitch": 1.3, "armor": true,
 	},
 	"ringer": {
 		# Il Campanaro: ogni rintocco e' un'onda; tre rintocchi, tre onde.
-		"hp": 11, "aggro": 9.0, "deaggro": 18.0, "speed": 3.0, "trigger": 2.9, "windup": 0.8,
+		"hp": 18, "aggro": 9.0, "deaggro": 18.0, "speed": 3.0, "trigger": 2.9, "windup": 0.8,
 		"lunge_speed": 11.0, "lunge_time": 0.25, "recover": 1.2, "stagger": 0.15, "knockback": 1.5,
 		"hit_range": 2.0, "damage": 1, "scale": 1.45, "color": Color(0.5, 0.38, 0.62), "pitch": 0.75, "armor": true,
 	},
 	"zero": {
 		# Calco Zero: scudo di gesso davanti e bombe da lontano. Tutto cio' che si e' imparato, insieme.
-		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.6, "trigger": 2.8, "windup": 0.85,
+		"hp": 13, "aggro": 9.0, "deaggro": 18.0, "speed": 2.6, "trigger": 2.8, "windup": 0.85,
 		"lunge_speed": 11.0, "lunge_time": 0.25, "recover": 1.5, "stagger": 0.2, "knockback": 1.5,
 		"hit_range": 2.0, "damage": 1, "scale": 1.4, "color": Color(0.74, 0.7, 0.64), "pitch": 0.6, "guard": true,
 	},
 	"double": {
 		# L'altro Cartografo: combatte come il robot. Due fendenti rapidi, poi uno caricato (corazza e 2 cuori); schiva di
 		# lato i colpi semplici ma non quello caricato. Infuriato aggiunge l'anello di proiettili (che si possono parare).
-		"hp": 12, "aggro": 9.0, "deaggro": 30.0, "speed": 3.9, "trigger": 2.8, "windup": 0.5,
+		"hp": 19, "aggro": 9.0, "deaggro": 30.0, "speed": 3.9, "trigger": 2.8, "windup": 0.5,
 		"lunge_speed": 12.0, "lunge_time": 0.2, "recover": 0.8, "stagger": 0.22, "knockback": 4.0,
 		"hit_range": 1.7, "damage": 1, "scale": 1.15, "color": Color(0.34, 0.3, 0.46), "pitch": 1.25,
 	},
@@ -136,25 +136,25 @@ const KINDS := {
 	},
 	"stag": {
 		# Il Cervo di Rovi: cariche lunghissime e spuntoni che inseguono. Contro un tronco si stordisce.
-		"hp": 15, "aggro": 10.0, "deaggro": 22.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
+		"hp": 21, "aggro": 10.0, "deaggro": 22.0, "speed": 3.0, "trigger": 3.0, "windup": 0.85,
 		"lunge_speed": 12.0, "lunge_time": 0.26, "recover": 1.2, "stagger": 0.14, "knockback": 0.8,
 		"hit_range": 2.1, "damage": 1, "scale": 1.6, "color": Color(0.32, 0.4, 0.24), "pitch": 0.6, "armor": true,
 	},
 	"vane": {
 		# La Banderuola: raffiche che spingono verso il bordo, poi ventagli e spirali.
-		"hp": 14, "aggro": 10.0, "deaggro": 22.0, "speed": 3.2, "trigger": 2.9, "windup": 0.8,
+		"hp": 18, "aggro": 10.0, "deaggro": 22.0, "speed": 3.2, "trigger": 2.9, "windup": 0.8,
 		"lunge_speed": 12.5, "lunge_time": 0.26, "recover": 1.2, "stagger": 0.15, "knockback": 1.0,
 		"hit_range": 2.0, "damage": 1, "scale": 1.45, "color": Color(0.62, 0.68, 0.78), "pitch": 1.1, "armor": true,
 	},
 	"queen": {
 		# La Regina del Sale: davanti e' chiusa, e fa crescere corone di sale attorno al robot.
-		"hp": 15, "aggro": 10.0, "deaggro": 22.0, "speed": 2.6, "trigger": 3.0, "windup": 0.85,
+		"hp": 17, "aggro": 10.0, "deaggro": 22.0, "speed": 2.6, "trigger": 3.0, "windup": 0.85,
 		"lunge_speed": 11.0, "lunge_time": 0.27, "recover": 1.4, "stagger": 0.18, "knockback": 0.8,
 		"hit_range": 2.2, "damage": 1, "scale": 1.6, "color": Color(0.92, 0.7, 0.72), "pitch": 0.7, "guard": true,
 	},
 	"captain": {
 		# Il Capitano: carica, cannonate, e la marea che si alza a ondate.
-		"hp": 16, "aggro": 10.0, "deaggro": 22.0, "speed": 3.0, "trigger": 3.0, "windup": 0.8,
+		"hp": 22, "aggro": 10.0, "deaggro": 22.0, "speed": 3.0, "trigger": 3.0, "windup": 0.8,
 		"lunge_speed": 12.0, "lunge_time": 0.26, "recover": 1.15, "stagger": 0.15, "knockback": 1.0,
 		"hit_range": 2.1, "damage": 1, "scale": 1.5, "color": Color(0.34, 0.5, 0.58), "pitch": 0.5, "armor": true,
 	},
@@ -178,7 +178,7 @@ const KINDS := {
 	},
 	"blank": {
 		# Il Bianco: cancella, chiude in un cerchio, soffia via. Quando gli resta poco non prende piu' fiato tra una mossa e l'altra.
-		"hp": 24, "aggro": 12.0, "deaggro": 30.0, "speed": 3.2, "trigger": 3.0, "windup": 0.85,
+		"hp": 30, "aggro": 12.0, "deaggro": 30.0, "speed": 3.2, "trigger": 3.0, "windup": 0.85,
 		"lunge_speed": 12.5, "lunge_time": 0.28, "recover": 1.25, "stagger": 0.14, "knockback": 0.5,
 		"hit_range": 2.1, "damage": 1, "scale": 1.7, "color": Color(0.96, 0.96, 0.98), "pitch": 0.4, "armor": true,
 	},
@@ -292,6 +292,12 @@ var _eye_mat: StandardMaterial3D
 var _warn: MeshInstance3D
 var _flash_tween: Tween
 var _body_color := Color(0.32, 0.3, 0.36)
+
+
+var ambush := ""        ## gruppo d'agguato ("" = nessuno)
+var folded := false
+var _ran_over: Array[Node] = []
+const UNFOLD_DIST := 3.4
 
 
 func _ready() -> void:
@@ -899,6 +905,12 @@ func _physics_process(delta: float) -> void:
 	var dir := to.normalized() if dist < INF and dist > 0.001 else Vector3.ZERO
 	var sentinel := kind in ["sentinel", "beacon"]
 	_tick_queue(delta)
+	if folded:
+		_damp(delta, 30.0)
+		move_and_slide()
+		if dist < UNFOLD_DIST:
+			unfold()
+		return
 	if kind == "mender" and state in [State.CHASE, State.RECOVER]:
 		_tick_mender(delta, dir, dist)
 		return
@@ -1000,6 +1012,11 @@ func _physics_process(delta: float) -> void:
 					parried()
 				else:
 					target.call("take_damage", _blow(), global_position)
+			if bool(_cfg.get("armor", false)) and state == State.ATTACK:   # i grossi travolgono i loro: farli scontrare conviene
+				for n: Node in get_tree().get_nodes_in_group("enemies"):
+					if n != self and bool(n.get("alive")) and n not in _ran_over and not bool(n.get("folded")) and str(n.get("kind")) not in BOSSES and (n as Node3D).global_position.distance_to(global_position) < 1.0 * float(_cfg["scale"]) + 0.45:
+						_ran_over.append(n)
+						n.call("take_damage", 1, global_position, true)
 			if state == State.ATTACK and (kind == "thorn" or _pattern == "charge") and _t > 0.12 and is_on_wall() and dist > 1.6:
 				stun(1.6)   # a testa bassa contro un tronco
 				_exposed = true
@@ -1165,7 +1182,7 @@ func _blink(dir: Vector3) -> bool:
 
 ## Una Sagoma a portata: i nemici comuni la preferiscono al robot. I guardiani, e chi sta fermo da forziere, non ci cascano.
 func lure(paper: Node3D, reach: float) -> void:
-	if not alive or target == null or fooled() or kind in BOSSES or (kind == "mimic" and state == State.IDLE):
+	if not alive or folded or target == null or fooled() or kind in BOSSES or (kind == "mimic" and state == State.IDLE):
 		return
 	var d := paper.global_position - global_position
 	if absf(d.y) > LEVEL_DY or Vector2(d.x, d.z).length() > reach:
@@ -1372,6 +1389,7 @@ func _enter(new_state: State) -> void:
 			_warn.scale = Vector3.ONE * {"quick": 1.0, "heavy": 1.35, "nova": 2.6}[_pattern]
 		Audio.play(&"enemy_windup", global_position, -2.0, float(_cfg["pitch"]))
 	elif new_state == State.ATTACK:
+		_ran_over.clear()
 		Audio.play(&"enemy_lunge", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
 	if new_state != State.WINDUP:
 		_eye_mat.emission_energy_multiplier = 8.0 if kind == "jelly" and new_state == State.ATTACK else 2.0
@@ -1512,6 +1530,9 @@ func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
 		if kind == "jelly" and hand != null and hand.global_position.distance_to(global_position) < 2.6:
 			hand.call("take_damage", 1, global_position)   # chi la tocca si scotta
 		return
+	if folded:   # colto nel sonno
+		amount += 1
+		unfold()
 	if _exposed:
 		_exposed = false
 		amount += 1
@@ -1567,6 +1588,30 @@ func _die() -> void:
 	defeated.emit()
 
 
+## Agguato: aspetta a terra, piegato come un foglio, finche' il robot non e' vicino (o non lo calpesta con la spada).
+func fold() -> void:
+	folded = true
+	state = State.IDLE
+	_warn.visible = false
+	_visual.scale = Vector3(1.3, 0.04, 1.3)
+
+
+func unfold() -> void:
+	if not folded or not alive:
+		return
+	folded = false
+	Audio.play(&"page_open", global_position, 3.0, 0.7)
+	Fx.burst(global_position + Vector3(0, 0.3, 0), Color(0.95, 0.92, 0.82), 22, 1.1)
+	stun(0.6)   # il tempo di accorgersene
+	_visual.scale = Vector3(1.3, 0.04, 1.3)
+	create_tween().tween_property(_visual, "scale", Vector3.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var wait := 0.12
+	for n: Node in get_tree().get_nodes_in_group("enemies"):
+		if n != self and str(n.get("ambush")) == ambush and bool(n.get("folded")):
+			get_tree().create_timer(wait).timeout.connect(Callable(n, "unfold"))
+			wait += 0.12
+
+
 func reset() -> void:
 	## Chiamato dal santuario: il nemico torna com'era all'inizio (con i punti vita della difficolta' attuale).
 	max_hp = Settings.enemy_hp(int(_cfg["hp"]))
@@ -1598,6 +1643,9 @@ func reset() -> void:
 	_visual.rotation = Vector3(0, deg_to_rad(spawn_yaw), 0)
 	_visual.scale = Vector3.ONE
 	_visual.visible = true
+	folded = false
+	if ambush != "":
+		fold()
 	_warn.visible = false
 	_eye_mat.emission_energy_multiplier = 2.0
 	_col.set_deferred("disabled", false)

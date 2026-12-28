@@ -23,7 +23,9 @@ Qualcuno apre gli occhi in un cortile. Non ricorda il proprio nome, ma ricorda c
 *Il Cartografo* è un'avventura d'azione su un piccolo robot che deve completare una mappa, e su chi aveva cominciato a disegnarla.
 
 - **Un mondo che si richiude su se stesso.** Scorciatoie, muri crepati, ponti che esistono solo se li illumini. La mappa si disegna da sola dove passi.
-- **Combattimento leale.** Ogni colpo si vede arrivare. Rotola, para al momento giusto, carica il fendente. Lascia un doppio di carta a farsi inseguire al posto tuo. Ventisette tipi di avversari, dodici dei quali sono guardiani.
+- **Combattimento leale.** Ogni colpo si vede arrivare. Tre colpi in fila, un salto addosso a chi hai appena parato, una schivata all'ultimo istante. Lascia un doppio di carta a farsi inseguire al posto tuo. Ventisette tipi di avversari, dodici dei quali sono guardiani.
+- **Dodici timbri che cambiano come giochi.** Un'onda quando pari, inchiostro che ferisce quando rotoli, più forza in cambio di fragilità. Ne porti pochi: scegli tu.
+- **Tesori senza indirizzo.** Solo un ritaglio di mappa, girato chissà come, e una croce. Il posto devi riconoscerlo.
 - **Enigmi che non stanno in una stanza sola.** Tiri una leva qui, succede di là. C'è un taccuino vero su cui scrivere e disegnare.
 - **Tre atti.** Le rovine, la Città Copiata con i suoi quattro quartieri, e l'Arcipelago: il posto che qualcuno aveva copiato così bene da non tornarci più.
 - **Undici favori, quarantasei pagine, tre finali.**
@@ -36,7 +38,9 @@ Someone opens their eyes in a courtyard. They don't remember their own name, but
 *The Cartographer* is an action adventure about a small robot with a map to complete, and about whoever started drawing it.
 
 - **A world that folds back on itself.** Shortcuts, cracked walls, bridges that only exist when you light them. The map draws itself where you walk.
-- **Fair combat.** You can see every blow coming. Roll, parry at the right moment, charge your strike. Leave a paper double to be chased in your place. Twenty-seven kinds of opponent, twelve of them guardians.
+- **Fair combat.** You can see every blow coming. Chain three blows, leap at whoever you just parried, dodge at the very last instant. Leave a paper double to be chased in your place. Twenty-seven kinds of opponent, twelve of them guardians.
+- **Twelve stamps that change how you play.** A wave when you parry, ink that burns when you roll, more strength in exchange for fragility. You can only wear a few: you choose.
+- **Treasure without an address.** Just a scrap of map, turned who knows which way, and a cross. Recognising the place is up to you.
 - **Puzzles that don't fit in one room.** Pull a lever here, something happens over there. There's a real notebook to write and sketch in.
 - **Three acts.** The ruins, the Copied City with its four quarters, and the Archipelago: the place someone copied so well that they never went back.
 - **Eleven errands, forty-six pages, three endings.**

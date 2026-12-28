@@ -6,6 +6,7 @@ signal menu_requested
 
 const Lang := preload("res://scripts/lang.gd")
 const TrophiesPanel := preload("res://scripts/trophies_panel.gd")
+const StampsPanel := preload("res://scripts/stamps_panel.gd")
 const OptionsPanel := preload("res://scripts/options_panel.gd")
 
 ## Impostata da chi lo possiede: dice se in questo momento si puo' aprire (taccuino aperto, finale, morte...).
@@ -22,6 +23,9 @@ var _menu_btn: Button
 var _options: VBoxContainer
 var _trophies: VBoxContainer
 var _trophies_btn: Button
+var perks: Node3D             ## chi possiede i timbri (perks.gd)
+var _stamps: VBoxContainer
+var _stamps_btn: Button
 var stats_text := Callable()   ## () -> String: la partita in corso, in due righe
 var _root: Control
 
@@ -72,6 +76,8 @@ func _build() -> void:
 	_options_btn = _button("Opzioni", _show_options)
 	_menu_btn = _button("Torna al menu", func() -> void: menu_requested.emit())
 	_box.add_child(_resume)
+	_stamps_btn = _button("Timbri", _show_stamps)
+	_box.add_child(_stamps_btn)
 	_trophies_btn = _button("Obiettivi e statistiche", _show_trophies)
 	_box.add_child(_trophies_btn)
 	_box.add_child(_options_btn)
@@ -81,6 +87,11 @@ func _build() -> void:
 	_options.visible = false
 	_options.closed.connect(_hide_options)
 	holder.add_child(_options)
+	_stamps = StampsPanel.new()
+	_stamps.visible = false
+	_stamps.closed.connect(_hide_stamps)
+	_stamps.changed.connect(func(list: Array) -> void: perks.wear(list.duplicate()))
+	holder.add_child(_stamps)
 	_trophies = TrophiesPanel.new()
 	_trophies.stats = func() -> String: return str(stats_text.call()) if stats_text.is_valid() else ""
 	_trophies.visible = false
@@ -101,7 +112,9 @@ func open() -> void:
 		return
 	visible = true
 	_hide_trophies()
+	_hide_stamps()
 	_hide_options()
+	_stamps_btn.visible = perks != null and not perks.owned().is_empty()
 	var hint: String = str(objective_text.call())
 	_objective.text = (Lang.t("Prossimo passo: ") + hint) if hint != "" else ""
 	_objective.visible = hint != ""
@@ -119,6 +132,23 @@ func close() -> void:
 	get_tree().paused = false
 	Audio.play(&"page_close", null, -6.0)
 	resumed.emit()
+
+
+func _show_stamps() -> void:
+	_box.visible = false
+	_stamps.owned = perks.owned()
+	_stamps.worn = perks.worn.duplicate()
+	_stamps.slots = perks.slots()
+	_stamps.refresh()
+	_stamps.visible = true
+	_stamps.focus_first.call_deferred()
+
+
+func _hide_stamps() -> void:
+	_stamps.visible = false
+	_box.visible = true
+	if visible:
+		_stamps_btn.grab_focus.call_deferred()
 
 
 func _show_trophies() -> void:
@@ -158,6 +188,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			open()
 	elif _options.visible:
 		_options.close()
+	elif _stamps.visible:
+		_hide_stamps()
 	elif _trophies.visible:
 		_hide_trophies()
 	else:

@@ -100,6 +100,20 @@ KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'ward
 for z, c in counts.items():
     w("- **%s**: %s" % (z, ", ".join("%d %s" % (n, KN.get(k, k)) for k, n in c.items())))
 w("\nTotali: %d santuari, %d forzieri, %d pagine, %d porte, %d nemici.\n" % (len(p['shrines']), len(p['chests']), len(p['notes']), len(p['gates']), len(p['enemies'])))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import re
+src = open(os.path.join(ROOT, 'scripts', 'stamps.gd'), encoding='utf-8').read()
+w("## Timbri\n")
+w("| timbro | effetto | da dove |\n|---|---|---|")
+for sid, name, what, where in re.findall(r'^\t\["(\w+)", "([^"]+)", "([^"]+)", "([^"]+)"', src, re.M):
+    w("| %s | %s | %s |" % (name, what, where.replace('chest:', 'forziere ').replace('treasure:', 'tesoro ')))
+src = open(os.path.join(ROOT, 'scripts', 'extras.gd'), encoding='utf-8').read()
+w("\n## Tesori (ritagli di mappa)\n")
+w("| id | ritaglio | dove scavare |\n|---|---|---|")
+for tid, a, b in re.findall(r'"id": "(\w+)", "scrap": Vector3\(([^)]*)\), "at": Vector3\(([^)]*)\)', src):
+    fa, fb = [[float(v) for v in t.split(',')] for t in (a, b)]
+    w("| %s | %s %s | %s %s |" % (tid, NAMES.get(region(fa[0], fa[2]), '?'), at(fa), NAMES.get(region(fb[0], fb[2]), '?'), at(fb)))
+w("")
 w("## Opzioni utili per provare\n")
 w("- Opzioni > **Difficolta' Facile**: colpi da 1 cuore al massimo, nemici piu' fragili.")
 w("- Avvio con `-- --carto-play --carto-new-game` salta il menu e riparte da zero.")
