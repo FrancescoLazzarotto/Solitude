@@ -942,5 +942,7 @@
  "Si srotola la mappa…": "Unrolling the map…",
  "Il salvataggio non è riuscito: il disco è pieno o protetto?\nI progressi di prima sono al sicuro.": "The game could not be saved: is the disk full or protected?\nYour earlier progress is safe.",
  "L'ultima volta il gioco si è chiuso di colpo.\nI progressi sono salvi; c'è un rapporto con quello che è successo.": "Last time the game closed unexpectedly.\nYour progress is safe; there is a report of what happened.",
- "Apri la cartella del rapporto": "Open the report folder"
+ "Apri la cartella del rapporto": "Open the report folder",
+ "La porta a sud del cortile ha la forma del nucleo che porti.": "The door south of the courtyard is shaped like the core you carry.",
+ "FINE DELLA DEMO\n\nDietro questa porta c'è una città intera, copiata casa per casa.\nE dietro la città, il posto da cui è stata copiata.\n\nLa partita è salva: il gioco completo la riprende da qui.\n\nGrazie per aver giocato.\n\n[ premi un tasto ]": "END OF THE DEMO\n\nBehind this door is an entire city, copied house by house.\nAnd behind the city, the place it was copied from.\n\nYour game is saved: the full game picks up from here.\n\nThank you for playing.\n\n[ press any key ]"
 }

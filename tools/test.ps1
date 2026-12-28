@@ -31,6 +31,7 @@ foreach ($t in (Get-ChildItem (Join-Path $script:Root 'tests') -Filter '*_test.g
     # Il salvataggio e' spento nei test, tranne in save_test (che lo prova apposta, in user://test).
     $extra = if ($t.Name -in @('save_test.gd','menu_test.gd','trophy_test.gd','robust_test.gd')) { '--carto-savetest' } else { '' }
     if ($t.Name -eq 'touch_test.gd') { $extra = '--carto-touch' }
+    if ($t.Name -eq 'demo_test.gd') { $extra = '--carto-demo' }
     # I test di simulazione (camminata, duelli) girano a tempo simulato: --fixed-fps li rende molto piu' veloci del tempo reale.
     $fast = if ($t.Name -in @('walk_test.gd','duel_test.gd','monkey_test.gd','elite_test.gd','campaign_test.gd','margin_test.gd','rush_test.gd')) { @('--fixed-fps', '60') } else { @() }
     $out = & $godot --headless @fast --path $script:Root --script $t.FullName -- --carto-test $extra 2>&1 | ForEach-Object { "$_" }

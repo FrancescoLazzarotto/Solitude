@@ -4,6 +4,7 @@ extends RefCounted
 ## Non dice come fare, solo dove guardare: niente spoiler degli enigmi.
 
 const Lang := preload("res://scripts/lang.gd")
+const Paths := preload("res://scripts/paths.gd")
 const SEALS := [["s_water", "le Chiuse (ovest)"], ["s_light", "i Lanternai (est)"], ["s_bells", "le Campane (sud-ovest)"], ["s_works", "i Calchi (sud-est)"]]
 
 
@@ -22,6 +23,8 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 		return Lang.t("La Fucina si apre a est dell'Archivio. Una brace ancora accesa serve al sigillo della rampa.")
 	if not keys.has("core"):
 		return Lang.t("Il nucleo ti aspetta in cima alla rampa del sacrario.")
+	if Paths.is_demo():
+		return Lang.t("La porta a sud del cortile ha la forma del nucleo che porti.")
 	if not done and keys.has("atlas"):
 		if keys.has("blank"):
 			return Lang.t("Oltre il ponte, sull'ultima isola, c'è un tavolo. È la fine del viaggio.")

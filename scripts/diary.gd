@@ -87,8 +87,8 @@ func write(closing := false) -> void:
 	ear.fresh = false
 	var errors := ear.errors.duplicate()
 	ear.lock.unlock()
-	var s := _start + "Ultimo segno di vita: %s, dopo %d s\nFotogrammi al secondo: %d, memoria: %d MB, nodi: %d\n" % [Time.get_time_string_from_system(), Time.get_ticks_msec() / 1000,
-		Engine.get_frames_per_second(), OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
+	var s := _start + "Ultimo segno di vita: %s, dopo %d s\nFotogrammi al secondo: %d, nodi: %d\n" % [Time.get_time_string_from_system(), Time.get_ticks_msec() / 1000,
+		Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
 	s += "Dove: %s\n" % (str(where.call()) if where.is_valid() else "menu")
 	s += "\nErrori: %d\n" % errors.size()
 	for e: String in errors:

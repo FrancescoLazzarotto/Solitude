@@ -4,6 +4,7 @@ extends VBoxContainer
 
 signal closed
 
+const Paths := preload("res://scripts/paths.gd")
 const Lang := preload("res://scripts/lang.gd")
 const RUST := [
 	["godot-rust (gdext)", "Mozilla Public License 2.0", "https://github.com/godot-rust/gdext"],
@@ -15,7 +16,7 @@ var back: Button
 
 
 static func version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", ""))
+	return str(ProjectSettings.get_setting("application/config/version", "")) + (" · demo" if Paths.is_demo() else "")
 
 
 func _ready() -> void:

@@ -707,7 +707,10 @@ func _build_gates() -> void:
 		if gd.get("hint") != null:
 			var text := str(gd.get("hint_text", "Il cancello è sbarrato. Non si apre da questo lato."))
 			hint_it = _make_interactable(self, LevelData.v3(gd["hint"]), "Esamina il muro" if bool(gd.get("crack", false)) else "Esamina il cancello", float(gd.get("hint_radius", 2.4)), func() -> void:
-				hud.toast(text, 4.0))
+				if id == "city" and Paths.is_demo() and keys.has("core"):
+					end_demo()
+				else:
+					hud.toast(text, 4.0))
 			if gate_hint_it == null:
 				gate_hint_it = hint_it
 		_gates[id] = {"body": body, "col": body.get_child(0) as CollisionShape3D, "opened_by": str(gd["opened_by"]), "hint_it": hint_it, "crack": crack}
@@ -2223,6 +2226,18 @@ func _start_rush(foes: Array) -> void:
 	rush.setup(self, foes)
 
 
+## La demo finisce qui: la partita resta salvata e il gioco completo la riprende da questo punto, con la porta aperta.
+func end_demo() -> void:
+	if ending_reached:
+		return
+	_autosave()
+	ending_reached = true
+	player.set_physics_process(false)
+	await hud.fade(1.0, 1.4)
+	hud.show_ending("FINE DELLA DEMO\n\nDietro questa porta c'è una città intera, copiata casa per casa.\nE dietro la città, il posto da cui è stata copiata.\n\nLa partita è salva: il gioco completo la riprende da qui.\n\nGrazie per aver giocato.\n\n[ premi un tasto ]")
+	_end_ready = true
+
+
 func finish_rush(text: String) -> void:
 	ending_reached = true
 	hud.show_ending(text)
@@ -2458,7 +2473,7 @@ func grant_key(key: String, instant := false) -> void:
 			_reveal_bridge(b, instant)
 	for id: String in _gates:
 		var g: Dictionary = _gates[id]
-		if g["opened_by"] == key and not g["crack"]:
+		if g["opened_by"] == key and not g["crack"] and not (id == "city" and Paths.is_demo()):
 			_open_gate(g, instant)
 	if _props.has("glyphs") and key == str(_props["glyphs"]["grants"]):
 		glyph_progress = _glyph_plates.size()
@@ -2671,6 +2686,8 @@ func apply_save_data(d: Dictionary) -> void:
 	# Il checkpoint e' un id; uno sconosciuto ripiega sul primo santuario (quello di partenza).
 	var cp_id := str(d.get("checkpoint", ""))
 	if not _shrines.has(cp_id):
+		cp_id = str(_props["shrines"][0]["id"])
+	if Paths.is_demo() and (cp_id.begins_with("city") or cp_id.begins_with("isle")):   # partita del gioco completo aperta con la demo
 		cp_id = str(_props["shrines"][0]["id"])
 	checkpoint_id = cp_id
 	checkpoint_pos = _shrines[cp_id]["spawn"]
