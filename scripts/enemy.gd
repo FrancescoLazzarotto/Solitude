@@ -98,7 +98,7 @@ const KINDS := {
 	},
 	"zero": {
 		# Calco Zero: scudo di gesso davanti e bombe da lontano. Tutto cio' che si e' imparato, insieme.
-		"hp": 13, "aggro": 9.0, "deaggro": 18.0, "speed": 2.6, "trigger": 2.8, "windup": 0.85,
+		"hp": 10, "aggro": 9.0, "deaggro": 18.0, "speed": 2.6, "trigger": 2.8, "windup": 0.85,
 		"lunge_speed": 11.0, "lunge_time": 0.25, "recover": 1.5, "stagger": 0.2, "knockback": 1.5,
 		"hit_range": 2.0, "damage": 1, "scale": 1.4, "color": Color(0.74, 0.7, 0.64), "pitch": 0.6, "guard": true,
 	},
