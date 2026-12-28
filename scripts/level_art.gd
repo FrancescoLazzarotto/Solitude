@@ -253,3 +253,38 @@ static func cracked_wall_mesh(size: Vector3) -> ArrayMesh:
 				k.box(Vector3(th, rh - 0.05, bw - 0.06), 0.05, Vector3(0, y, x + bw * 0.5), Color(shade, shade, shade), tilt)
 			x += bw
 	return k.mesh()
+
+
+static func box_faces(st: SurfaceTool, a: Vector3, b: Vector3, patina: Color, edges: bool) -> void:
+	## 12 triangoli di una scatola, con normali per faccia; in Godot la faccia frontale e' oraria.
+	## Colore = patina della zona; UV/UV2 = posizione e misura della faccia in metri (spigoli consumati, vedi stone.gdshader).
+	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
+	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
+	var c := (lo + hi) * 0.5
+	var v: Array[Vector3] = []
+	for i in range(8):
+		v.append(Vector3(hi.x if (i & 1) != 0 else lo.x, hi.y if (i & 2) != 0 else lo.y, hi.z if (i & 4) != 0 else lo.z))
+	# Facce come quadrilateri di indici (vertice = bit x, bit y, bit z).
+	var quads := [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]
+	for q: Array in quads:
+		for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
+			var p0: Vector3 = v[tri[0]]
+			var p1: Vector3 = v[tri[1]]
+			var p2: Vector3 = v[tri[2]]
+			var cross := (p1 - p0).cross(p2 - p0)
+			var outward := (p0 + p1 + p2) / 3.0 - c
+			if cross.dot(outward) > 0.0:
+				var tmp := p1
+				p1 = p2
+				p2 = tmp
+				cross = -cross
+			var n := -cross.normalized()
+			var axis := n.abs().max_axis_index()
+			var u := (axis + 1) % 3
+			var w := (axis + 2) % 3
+			for pt: Vector3 in [p0, p1, p2]:
+				st.set_normal(n)
+				st.set_color(patina)
+				st.set_uv(Vector2(pt[u] - lo[u], pt[w] - lo[w]))
+				st.set_uv2(Vector2(hi[u] - lo[u], hi[w] - lo[w]) if edges else Vector2.ZERO)
+				st.add_vertex(pt)

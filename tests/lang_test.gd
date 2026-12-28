@@ -8,7 +8,7 @@ const Tips := preload("res://scripts/tips.gd")
 const FIELDS := ["toast", "hint_text", "title", "text", "name", "back", "sealed", "speaker", "lines"]
 ## Parole degli script che non arrivano al giocatore, o uguali in ogni lingua.
 const NOT_TEXT := ["Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "The ", "A ", "Lingua / Language: ", "godot-rust (gdext)", "Mozilla Public License 2.0", "serde, serde_json", "MIT / Apache 2.0", "Steam",
-	"CaveArt", "Rocks", "Rails", "ForgeIron", "Spouts", "Lava", "LavaFall", "KilnFire", "Drip1", "Drip2", "Gems", "Library"]   # gli ultimi: nomi di nodi
+	"CaveArt", "Rocks", "Rails", "ForgeIron", "Spouts", "Lava", "LavaFall", "KilnFire", "Drip1", "Drip2", "Gems", "Library", "Light3D"]   # gli ultimi: nomi di nodi
 
 var fails := 0
 
@@ -42,7 +42,7 @@ func script_texts() -> Dictionary:
 	var first := RegEx.create_from_string("^[A-ZÈ]")
 	var tail := RegEx.create_from_string("\\s#+\\s.*$")
 	for f: String in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd"):
+		if not f.ends_with(".gd") or f == "diary.gd":   # (il rapporto diagnostico e' per chi sviluppa)
 			continue
 		for line: String in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
 			var code := line.strip_edges()

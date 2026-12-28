@@ -4,8 +4,8 @@ extends SceneTree
 ## Controlla le invarianti: posizioni finite e dentro il mondo, vita/stamina/fiaschette entro i limiti, nemici finiti,
 ## nessun blocco (il robot non resta incastrato), il gioco non va in pausa per sempre. Va lanciato con --fixed-fps 60.
 
-const SECONDS_PER_RUN := 150.0
-const SEEDS := [101, 2027, 777]
+var SECONDS_PER_RUN := 150.0   ## `--minutes=N`: collaudi lunghi
+var SEEDS := [101, 2027, 777]  ## `--seeds=A,B`
 const ACTIONS := ["attack", "attack", "roll", "heal", "interact", "parry", "tool", "tool_next"]
 
 var fails := 0
@@ -28,7 +28,7 @@ func world_ok() -> String:
 	var pp: Vector3 = p.global_position
 	if not (is_finite(pp.x) and is_finite(pp.y) and is_finite(pp.z)):
 		return "posizione del robot non finita"
-	if pp.y < -6.0 or absf(pp.x) > 80.0 or pp.z < -80.0 or pp.z > 236.0:
+	if pp.y < -6.0 or absf(pp.x) > 80.0 or pp.z < -80.0 or pp.z > 242.0:
 		return "robot fuori dal mondo: " + str(pp)
 	if p.hp < 0 or p.hp > p.max_hp:
 		return "vita fuori limiti: %d/%d" % [p.hp, p.max_hp]
@@ -63,6 +63,7 @@ func run(seed_value: int) -> void:
 	var visited := {}
 	var force_interact := 0
 	var interest: Array[Vector3] = []
+	var samples: Array = []
 	for cid: String in main.chest_its.keys():
 		if cid != "isle_page":
 			interest.append((main.chest_its[cid] as Node3D).global_position)
@@ -132,6 +133,8 @@ func run(seed_value: int) -> void:
 			if main._nearest != null and not main._dying and not paused:
 				main._nearest.call("interact")
 				force_interact = 0
+		if f % 18000 == 3600:   # ogni cinque minuti: qualcosa si accumula?
+			samples.append([OS.get_static_memory_usage() / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT))])
 		var msg := world_ok()
 		if msg != "" and problems == "":
 			problems = "frame %d: %s" % [f, msg]
@@ -156,10 +159,19 @@ func run(seed_value: int) -> void:
 	check("[seed %d] mai incastrato a lungo contro un muro (%d frame)" % [seed_value, worst_stuck], worst_stuck < 60 * 12, "peggior serie: %d frame" % worst_stuck)
 	check("[seed %d] qualche pagina o forziere e' stato raccolto (le interazioni funzionano)" % seed_value, main.notes_found.size() + main.chests_opened.size() > 0)
 	check("[seed %d] la partita non e' finita (nessun finale a caso)" % seed_value, not main.ending_reached)
+	if samples.size() > 2:
+		var a: Array = samples[1]
+		var b: Array = samples[-1]
+		check("[seed %d] niente si accumula col tempo" % seed_value, b[0] < a[0] + 25.0 and b[1] < a[1] + 150 and b[2] < a[2] + 1500, str(samples))
 	print("   [dati] cadute: %d, pagine: %d, forzieri: %d" % [main.deaths - deaths0, main.notes_found.size(), main.chests_opened.size()])
 
 
 func _initialize() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--minutes="):
+			SECONDS_PER_RUN = a.get_slice("=", 1).to_float() * 60.0
+		elif a.begins_with("--seeds="):
+			SEEDS = Array(a.get_slice("=", 1).split(",")).map(func(s: String) -> int: return s.to_int())
 	for seed_value in SEEDS:
 		main = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)

@@ -92,6 +92,18 @@ func _initialize() -> void:
 	check("la roccia sporge dal muro meno di mezzo metro", caves != null and (caves.get_node("Rocks") as MeshInstance3D).get_aabb().end.x < 30.05 and (caves.get_node("Rocks") as MeshInstance3D).get_aabb().position.z > -24.1)
 	check("e contiene coste, erba, edera, cespugli e fiori", (isle.data["coasts"] as Array).size() > 10 and ["tuft", "bush", "flower", "ivy"].all(func(k: String) -> bool: return (isle.data["groups"] as Array).any(func(g: Dictionary) -> bool: return g["mesh"] == k and g["count"] > 0)))
 
+	print("=== MESH GIA' PRONTE ===")
+	var Bake: GDScript = load("res://scripts/mesh_bake.gd")
+	Bake.ignore = true
+	var fresh: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(fresh)
+	await process_frame
+	var file := FileAccess.open_compressed(Bake.PATH, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var stored: Dictionary = file.get_var()
+	check("levels/meshes.bin e' aggiornato (tools/bake_dress.gd)", stored["meshes"] == Bake.made and stored["code"] == Bake._md5(Bake.CODE) and stored["level"] == Bake._md5(["res://levels/slice.json"]), "%d mesh, %d nel file" % [Bake.made.size(), stored["meshes"].size()])
+	Bake.ignore = false
+	fresh.free()
+
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
 	quit(fails)

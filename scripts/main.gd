@@ -35,6 +35,7 @@ const GuideScript := preload("res://scripts/guide.gd")
 const GridPuzzle := preload("res://scripts/grid_puzzle.gd")
 const ISLES_Z := 135.0   ## da qui in giu' (z) comincia l'Arcipelago: mare al posto dell'abisso
 const SEA_Y := -1.6
+const MeshBake := preload("res://scripts/mesh_bake.gd")
 const AutoQuality := preload("res://scripts/auto_quality.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
@@ -135,6 +136,7 @@ var _nearest: Node3D
 var guide: Node3D
 var rush: CanvasLayer          ## la sfida dei guardiani (null = partita normale)
 var _news: Dictionary = {}     ## porte e ponti aperti da lontano e non ancora visitati: id -> posizione (segnati sulla mappa)
+var _save_warned := false      ## (una volta per partita basta)
 var _idle := 0.0               ## secondi dall'ultima cosa nuova
 var plus := 0                  ## livello della Partita+
 var kills := 0
@@ -214,9 +216,16 @@ func _ready() -> void:
 	Fx.warm_up()
 	if not Paths.is_test():   # nei test e nei benchmark la risoluzione non deve cambiare da sola
 		add_child(AutoQuality.new())
+	Diary.where = _whereabouts
+	MeshBake.open()
 	_build_environment()
 	_build_level()
 	_build_props()
+	MeshBake.close()
+	if OS.get_cmdline_user_args().has("--carto-time"):   # (misura: secondi dall'avvio del programma al primo fotogramma di gioco)
+		get_tree().create_timer(0.0).timeout.connect(func() -> void: 
+			print("AVVIO %d ms" % Time.get_ticks_msec())
+			get_tree().quit())
 	_build_player()
 	_build_enemies()
 	_build_camera()
@@ -366,18 +375,23 @@ func _build_level() -> void:
 		var kind := str(sd["mat"]) + "@" + zone if zone in CaveArt.KIND and sd["mat"] in CaveArt.MATS else str(sd["mat"])
 		var key := "%s|%d|%d" % [kind, cell.x, cell.y]
 		if not batches.has(key):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			batches[key] = {"st": st, "mat": mats[kind]}
+			batches[key] = {"boxes": [], "mat": mats[kind]}
 		var patina := LevelArt.patina(zone)
-		_add_box_faces(batches[key]["st"], lo, hi, patina, sd["mat"] != "ground")
+		batches[key]["boxes"].append([lo, hi, patina, sd["mat"] != "ground"])
 		if str(sd["id"]).contains("pillar"):
 			for t: Array in LevelArt.pillar_trim(lo, hi):
-				_add_box_faces(batches[key]["st"], t[0], t[1], patina, true)
+				batches[key]["boxes"].append([t[0], t[1], patina, true])
 	for key: String in batches:
 		var mi := MeshInstance3D.new()
 		mi.name = "Batch_" + key.replace("|", "_").replace("@", "_").replace("-", "m")
-		mi.mesh = (batches[key]["st"] as SurfaceTool).commit()
+		if MeshBake.has("solid/" + key):
+			mi.mesh = MeshBake.take("solid/" + key)
+		else:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for b: Array in batches[key]["boxes"]:
+				LevelArt.box_faces(st, b[0], b[1], b[2], b[3])
+			mi.mesh = MeshBake.keep("solid/" + key, st.commit())
 		mi.material_override = batches[key]["mat"]
 		add_child(mi)
 	# Rampe (cuneo solido: niente spazi sotto)
@@ -1272,7 +1286,7 @@ func _build_erasable(sd: Dictionary, noise: Texture2D) -> void:
 	var body := _box_body(lo, hi)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_box_faces(st, lo - body.position, hi - body.position, Color.WHITE, true)
+	LevelArt.box_faces(st, lo - body.position, hi - body.position, Color.WHITE, true)
 	var mat := LevelArt.paper_material(LevelData.color(_level["materials"]["paper"]), noise, 0.0)
 	_mesh(body, st.commit(), mat, Vector3.ZERO)
 	_erasable.append({"body": body, "col": body.get_child(0), "mat": mat, "center": (lo + hi) * 0.5, "t": 0.0})
@@ -2620,12 +2634,26 @@ func _list(d: Dictionary, field: String) -> Array:
 	return v if v is Array else []
 
 
+## Per il rapporto diagnostico (diary.gd).
+func _whereabouts() -> String:
+	var at := "costruzione"
+	if player != null:
+		at = "%s_%v" % [zone_at(player.global_position), player.global_position.round()]
+	return "/".join([at, checkpoint_id, str(SaveGame.slot), str(int(play_time)), "sfida" if rush != null else "partita"])
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and player != null and not ending_reached:
+		_autosave()   # chiudere la finestra vale come tornare al menu
+
+
 func _autosave() -> void:
 	if rush != null:
 		return   # la sfida non tocca le partite
 	review_trophies()
-	if SaveGame.enabled():
-		SaveGame.write(get_save_data())
+	if SaveGame.enabled() and not SaveGame.write(get_save_data()) and not _save_warned:
+		_save_warned = true
+		hud.toast("Il salvataggio non è riuscito: il disco è pieno o protetto?\nI progressi di prima sono al sicuro.", 6.0)
 
 
 func _load_game() -> void:
@@ -2646,10 +2674,10 @@ func apply_save_data(d: Dictionary) -> void:
 		cp_id = str(_props["shrines"][0]["id"])
 	checkpoint_id = cp_id
 	checkpoint_pos = _shrines[cp_id]["spawn"]
-	player.max_hp = clampi(int(d.get("max_hp", player.max_hp)), 1, 40)
-	player.max_stamina = clampf(float(d.get("max_stamina", player.max_stamina)), 10.0, 1000.0)
-	player.max_flasks = clampi(int(d.get("max_flasks", player.max_flasks)), 0, 20)
-	player.max_bombs = clampi(int(d.get("max_bombs", player.max_bombs)), 0, 20)
+	player.max_hp = clampi(SaveGame._num(d, "max_hp", player.max_hp), 1, 40)
+	player.max_stamina = clampf(float(SaveGame._num(d, "max_stamina", int(player.max_stamina))), 10.0, 1000.0)
+	player.max_flasks = clampi(SaveGame._num(d, "max_flasks", player.max_flasks), 0, 20)
+	player.max_bombs = clampi(SaveGame._num(d, "max_bombs", player.max_bombs), 0, 20)
 	for id: Variant in _list(d, "walls"):
 		break_wall(str(id), true)
 	var known_flags := {}
@@ -2790,41 +2818,6 @@ func _box_body(a: Vector3, b: Vector3) -> StaticBody3D:
 	body.add_child(_box_collision(hi - lo, Vector3.ZERO))
 	add_child(body)
 	return body
-
-
-func _add_box_faces(st: SurfaceTool, a: Vector3, b: Vector3, patina: Color, edges: bool) -> void:
-	## 12 triangoli di una scatola, con normali per faccia; in Godot la faccia frontale e' oraria.
-	## Colore = patina della zona; UV/UV2 = posizione e misura della faccia in metri (spigoli consumati, vedi stone.gdshader).
-	var lo := Vector3(minf(a.x, b.x), minf(a.y, b.y), minf(a.z, b.z))
-	var hi := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
-	var c := (lo + hi) * 0.5
-	var v: Array[Vector3] = []
-	for i in range(8):
-		v.append(Vector3(hi.x if (i & 1) != 0 else lo.x, hi.y if (i & 2) != 0 else lo.y, hi.z if (i & 4) != 0 else lo.z))
-	# Facce come quadrilateri di indici (vertice = bit x, bit y, bit z).
-	var quads := [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]
-	for q: Array in quads:
-		for tri: Array in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]:
-			var p0: Vector3 = v[tri[0]]
-			var p1: Vector3 = v[tri[1]]
-			var p2: Vector3 = v[tri[2]]
-			var cross := (p1 - p0).cross(p2 - p0)
-			var outward := (p0 + p1 + p2) / 3.0 - c
-			if cross.dot(outward) > 0.0:
-				var tmp := p1
-				p1 = p2
-				p2 = tmp
-				cross = -cross
-			var n := -cross.normalized()
-			var axis := n.abs().max_axis_index()
-			var u := (axis + 1) % 3
-			var w := (axis + 2) % 3
-			for pt: Vector3 in [p0, p1, p2]:
-				st.set_normal(n)
-				st.set_color(patina)
-				st.set_uv(Vector2(pt[u] - lo[u], pt[w] - lo[w]))
-				st.set_uv2(Vector2(hi[u] - lo[u], hi[w] - lo[w]) if edges else Vector2.ZERO)
-				st.add_vertex(pt)
 
 
 func _box_collision(size: Vector3, pos: Vector3) -> CollisionShape3D:

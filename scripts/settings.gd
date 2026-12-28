@@ -7,13 +7,14 @@ const Paths := preload("res://scripts/paths.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 const Lang := preload("res://scripts/lang.gd")
 
+const SafeFile := preload("res://scripts/safe_file.gd")
 const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false, "difficulty": "normal", "shake": 1.0, "vignette": true, "quality": "auto", "language": "auto", "ui_scale": 1.0, "signals": false, "puzzle_help": false, "invincible": false, "endless_stamina": false, "game_speed": 1.0, "bindings": {}}
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 ## Risoluzione del 3D (l'interfaccia resta nitida): la leva piu' efficace su una GPU integrata.
-const QUALITIES := ["auto", "high", "medium", "low"]
-const QUALITY_NAMES := {"auto": "Automatica", "high": "Alta", "medium": "Media", "low": "Bassa"}
-const QUALITY_SCALE := {"auto": 1.0, "high": 1.0, "medium": 0.8, "low": 0.62}
+const QUALITIES := ["auto", "high", "medium", "low", "min"]
+const QUALITY_NAMES := {"auto": "Automatica", "high": "Alta", "medium": "Media", "low": "Bassa", "min": "Minima (senza ombre)"}
+const QUALITY_SCALE := {"auto": 1.0, "high": 1.0, "medium": 0.8, "low": 0.62, "min": 0.5}
 ## Accessibilita'. Interruttori semplici, e due scale con pochi valori fissi.
 const SWITCHES := ["signals", "puzzle_help", "invincible", "endless_stamina"]
 const UI_SCALES := [1.0, 1.15, 1.3]
@@ -102,13 +103,7 @@ static func enemy_hp(base: int) -> int:
 
 
 static func load_settings() -> Dictionary:
-	var raw: Variant = null
-	var p := path()
-	if FileAccess.file_exists(p):
-		var json := JSON.new()
-		if json.parse(FileAccess.get_file_as_string(p)) == OK:
-			raw = json.data
-	current = sanitize(raw)
+	current = sanitize(SafeFile.read(path()))
 	return current
 
 
@@ -130,14 +125,7 @@ static func set_value(key: String, value: Variant) -> void:
 static func save_settings() -> bool:
 	if current.is_empty():
 		return true
-	var final_path := path()
-	var tmp := final_path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(current, "  "))
-	f.close()
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(final_path)) == OK
+	return SafeFile.write(path(), current)
 
 
 static func to_db(v: float) -> float:

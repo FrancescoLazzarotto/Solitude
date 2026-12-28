@@ -148,4 +148,5 @@ func _initialize() -> void:
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
+	load("res://scripts/safe_file.gd").remove(load("res://scripts/settings.gd").path())
 	quit(fails)

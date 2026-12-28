@@ -31,8 +31,7 @@ func key(code: Key) -> InputEventKey:
 func _initialize() -> void:
 	print("=== IMPOSTAZIONI: valori e file ===")
 	var path := Settings.path()
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	load("res://scripts/safe_file.gd").remove(path)
 	var d := Settings.load_settings()
 	check("senza file: predefiniti", d == Settings.DEFAULTS, str(d))
 	var bad := Settings.sanitize({"master": 5.0, "music": -2, "sfx": "forte", "fullscreen": "si", "difficulty": 7})
@@ -45,6 +44,7 @@ func _initialize() -> void:
 	Settings.current = {}
 	d = Settings.load_settings()
 	check("e si rilegge identico", is_equal_approx(float(d["music"]), 0.4) and d["fullscreen"] == true and d["master"] == 1.0, str(d))
+	load("res://scripts/safe_file.gd").remove(path)   # (senza copia di riserva: quella la prova robust_test)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string("{ rotto")
 	f.close()
@@ -175,6 +175,19 @@ func _initialize() -> void:
 	for i in range(1500):
 		changes += 1 if aq.feed(8.0 * Auto._cost(Auto.STEPS[aq.step]), 1.0 / 60.0) else 0
 	check("tornata veloce, risale fino in cima senza andare e venire", aq.step == 0 and changes == 4, "gradino %d, %d cambi" % [aq.step, changes])
+	for i in range(3000):   # una scheda tre volte piu' lenta
+		aq.feed(44.0 * Auto.cost_at(aq.step), 1.0 / 60.0)
+	check("con una scheda tre volte piu' lenta arriva al gradino leggero e ci resta", aq.step == Auto.STEPS.size() - 1, str(aq.step))
+	aq.step = 0
+	main.add_child(aq)
+	var lights: Array = main.find_children("*", "OmniLight3D", true, false)
+	Settings.set_value("quality", "min")
+	aq._process(0.016)
+	check("Minima: niente ombre ne' luci puntiformi, meta' risoluzione", aq.lean and not main._sun.shadow_enabled and lights.all(func(l: Node) -> bool: return l.light_cull_mask == 0) and is_equal_approx(root.scaling_3d_scale, 0.5))
+	Settings.set_value("quality", "low")
+	aq._process(0.016)
+	check("tornando a Bassa si riaccendono", not aq.lean and main._sun.shadow_enabled and lights.all(func(l: Node) -> bool: return l.light_cull_mask != 0))
+	main.remove_child(aq)
 	aq.free()
 	Settings.set_value("quality", "high")
 	pm._options.quality_btn.pressed.emit()
@@ -238,4 +251,5 @@ func _initialize() -> void:
 
 	print("=== RIEPILOGO ===")
 	print("FALLITI: ", fails)
+	load("res://scripts/safe_file.gd").remove(path)
 	quit(fails)

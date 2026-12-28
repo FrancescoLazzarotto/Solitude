@@ -35,8 +35,7 @@ func _initialize() -> void:
 	for i in range(1, 4):
 		SaveGame.delete(i)
 	SaveGame.slot = 1
-	if FileAccess.file_exists(Profile.path()):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path()))
+	load("res://scripts/safe_file.gd").remove(Profile.path())
 	Profile.data = {}
 
 	print("=== REGOLE ===")
@@ -112,6 +111,6 @@ func _initialize() -> void:
 	check("una partita nuova torna normale", g.plus == 0 and g.enemies[0].max_hp == base)
 	g.queue_free()
 	Profile.data = {}
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Profile.path()))
+	load("res://scripts/safe_file.gd").remove(Profile.path())
 	print("\nRISULTATO: %s" % ("TUTTO OK" if fails == 0 else "%d FALLITI" % fails))
 	quit(0 if fails == 0 else 1)

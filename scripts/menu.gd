@@ -43,15 +43,19 @@ var _open: Control           ## il pannello aperto al posto dei pulsanti (null =
 var _return_to: Button       ## dove torna il focus chiudendolo
 var _box: VBoxContainer
 var _info: Label
+var _wait: ColorRect         ## "Si srotola la mappa…"
+var _asked := false
 
 
 func _ready() -> void:
 	SaveGame.slot = maxi(1, SaveGame.latest())
 	_build_ui()
 	start_requested.connect(_default_start)
-	if OS.get_cmdline_user_args().has("--carto-play") and not Paths.is_test():
+	if OS.get_cmdline_user_args().has("--carto-play"):
 		# Scorciatoia per sviluppo: salta il menu (rimanda di un frame, la scena deve prima finire di caricarsi).
 		start_requested.emit.call_deferred(false)
+	elif not Paths.is_test():   # mentre si guarda il menu, il gioco (script e shader) si prepara in un altro thread
+		get_tree().create_timer(0.6).timeout.connect(_prepare)
 
 
 func has_save() -> bool:
@@ -136,6 +140,18 @@ func _build_ui() -> void:
 	ver.modulate = Color(1, 1, 1, 0.4)
 	add_child(ver)
 	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+
+	if Diary.crashed:
+		var col := VBoxContainer.new()
+		var sorry := Label.new()
+		sorry.text = "L'ultima volta il gioco si è chiuso di colpo.\nI progressi sono salvi; c'è un rapporto con quello che è successo."
+		sorry.add_theme_font_size_override("font_size", 13)
+		sorry.modulate = Color(1, 1, 1, 0.6)
+		col.add_child(sorry)
+		var see := _button("Apri la cartella del rapporto", Diary.open_folder)
+		col.add_child(see)
+		add_child(col)
+		col.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
 
 	refresh_saves()
 	(_continue if _continue.visible else _new).grab_focus.call_deferred()
@@ -239,6 +255,32 @@ func _start(slot: int, new_game: bool) -> void:
 
 
 func _default_start(_new_game: bool) -> void:
-	if Paths.is_test():
+	if Paths.is_test() and not OS.get_cmdline_user_args().has("--carto-play"):
 		return   # i test osservano il segnale; non cambiano scena
-	get_tree().change_scene_to_file(GAME_PATH)
+	if _wait != null:
+		return   # doppio clic: si sta gia' partendo
+	_wait = ColorRect.new()
+	_wait.color = Color(0.03, 0.04, 0.07)
+	add_child(_wait)
+	_wait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var msg := Label.new()
+	msg.text = "Si srotola la mappa…"
+	msg.modulate = Color(0.75, 0.95, 0.9, 0.8)
+	_wait.add_child(msg)
+	msg.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	_prepare()
+	while ResourceLoader.load_threaded_get_status(GAME_PATH) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	for i in range(2):   # la scritta deve essere sullo schermo prima della costruzione, che tiene fermo tutto
+		await get_tree().process_frame
+	var scene := ResourceLoader.load_threaded_get(GAME_PATH) as PackedScene
+	if scene != null:
+		get_tree().change_scene_to_packed(scene)
+	else:
+		get_tree().change_scene_to_file(GAME_PATH)
+
+
+func _prepare() -> void:
+	if not _asked:
+		_asked = true
+		ResourceLoader.load_threaded_request(GAME_PATH)

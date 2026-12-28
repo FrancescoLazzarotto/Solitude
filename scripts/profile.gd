@@ -4,6 +4,7 @@ extends RefCounted
 ## che esistessero li sblocca lo stesso al primo salvataggio.
 
 const Paths := preload("res://scripts/paths.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 const Platform := preload("res://scripts/platform.gd")
 
 ## [id, titolo, cosa fare, segreto finche' non si sblocca]
@@ -65,25 +66,13 @@ static func sanitize(v: Variant) -> Dictionary:
 
 static func open() -> Dictionary:
 	if data.is_empty():
-		var raw: Variant = null
-		if _on_disk() and FileAccess.file_exists(path()):
-			var json := JSON.new()
-			if json.parse(FileAccess.get_file_as_string(path())) == OK:
-				raw = json.data
-		data = sanitize(raw)
+		data = sanitize(SafeFile.read(path()) if _on_disk() else null)
 	return data
 
 
 static func save() -> void:
-	if not _on_disk():
-		return
-	var tmp := path() + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string(JSON.stringify(open(), "  "))
-	f.close()
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path()))
+	if _on_disk():
+		SafeFile.write(path(), open())
 
 
 static func has(id: String) -> bool:

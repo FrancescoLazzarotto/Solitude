@@ -6,6 +6,7 @@ if (-not (Test-Path (Join-Path $script:Bin 'carto.dll'))) { & "$PSScriptRoot\bui
 $out = Join-Path $script:Root 'build'
 New-Item -ItemType Directory -Force $out | Out-Null
 $godot = Get-GodotExe -Console
-& $godot --path $script:Root --headless --export-release "Windows" (Join-Path $out 'IlCartografo.exe') 2>&1 | Select-Object -Last 3
+# (con la finestra, non --headless: solo cosi' gli shader finiscono gia' compilati nel pacchetto)
+& $godot --path $script:Root --export-release "Windows" (Join-Path $out 'IlCartografo.exe') 2>&1 | Select-Object -Last 3
 if (-not (Test-Path (Join-Path $out 'IlCartografo.exe'))) { Write-Host 'ESPORTAZIONE FALLITA' -ForegroundColor Red; exit 1 }
 Write-Host "Esportato in $out" -ForegroundColor Green

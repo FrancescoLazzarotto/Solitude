@@ -5,6 +5,7 @@ signal opened
 signal closed
 
 const Lang := preload("res://scripts/lang.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 const SaveGame := preload("res://scripts/save_game.gd")
 const SketchCanvas := preload("res://scripts/sketch_canvas.gd")
 
@@ -185,22 +186,12 @@ func _notification(what: int) -> void:
 
 func _save() -> void:
 	var data := {"notes": _notes.text, "strokes": _sketch.to_data()}
-	var f := FileAccess.open(SaveGame.notebook_path(), FileAccess.WRITE)
-	if f == null:
-		push_warning("Impossibile salvare il taccuino: %s" % error_string(FileAccess.get_open_error()))
-		return
-	f.store_string(JSON.stringify(data))
+	SafeFile.write(SaveGame.notebook_path(), data)
 
 
 func _load() -> void:
-	var path := SaveGame.notebook_path()
-	if not FileAccess.file_exists(path):
-		return
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	if parsed is Dictionary:
+	var parsed := SafeFile.read(SaveGame.notebook_path())
+	if not parsed.is_empty():
 		_notes.text = str(parsed.get("notes", ""))
 		var strokes: Variant = parsed.get("strokes", [])
 		if strokes is Array:

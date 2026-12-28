@@ -1,17 +1,25 @@
 ; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
 
 config/name="Il Cartografo"
 config/version="0.9.0"
-config/icon="res://icon.png"
-config/windows_native_icon="res://icon.ico"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 
 [autoload]
 
+Diary="*res://scripts/diary.gd"
 Audio="*res://scripts/audio.gd"
 Fx="*res://scripts/fx.gd"
 

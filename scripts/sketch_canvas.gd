@@ -63,7 +63,7 @@ func from_data(data: Array) -> void:
 		if pts is Array:
 			var stroke: Array = []
 			for p: Variant in pts:
-				if p is Array and p.size() == 2:
+				if p is Array and p.size() == 2 and p[0] is float and p[1] is float and is_finite(p[0]) and is_finite(p[1]):
 					stroke.append(Vector2(float(p[0]), float(p[1])))
 			if not stroke.is_empty():
 				strokes.append(stroke)

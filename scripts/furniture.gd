@@ -4,6 +4,7 @@ extends RefCounted
 ## Tutti gli arredi di un riquadro finiscono in UNA mesh opaca, piu' una per le luci: decine di oggetti, due draw call.
 
 const MeshKit := preload("res://scripts/mesh_kit.gd")
+const MeshBake := preload("res://scripts/mesh_bake.gd")
 const LevelArt := preload("res://scripts/level_art.gd")
 const CELL := 14.0
 
@@ -23,26 +24,16 @@ const KINDS := ["house", "barrel", "crate", "crates", "table", "desk", "bench", 
 
 ## Ritorna {quartiere: materiale delle sue luci}: si ravvivano quando il quartiere torna in funzione.
 static func build(parent: Node3D, items: Array, paint: Material) -> Dictionary:
-	var solid := {}
-	var glow := {}
+	var groups := {}   # "quartiere|riquadro" -> arredi
 	var lamps := {}
 	for it: Dictionary in items:
-		var kind := str(it.get("kind", ""))
-		if kind not in KINDS:
+		if str(it.get("kind", "")) not in KINDS:
 			continue
-		var pos := Vector3(float(it["pos"][0]), float(it["pos"][1]), float(it["pos"][2]))
-		var zone := str(it.get("zone", ""))
-		var key := "%s|%d|%d" % [zone, floori(pos.x / CELL), floori(pos.z / CELL)]
-		if not solid.has(key):
-			solid[key] = MeshKit.new()
-			glow[key] = MeshKit.new()
-		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(it.get("yaw", 0.0)))), pos)
-		(solid[key] as RefCounted).base = xf
-		(glow[key] as RefCounted).base = xf
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(str(it["pos"]))
-		_draw(kind, solid[key], glow[key], it, rng)
-	for key: String in solid:
+		var key := "%s|%d|%d" % [str(it.get("zone", "")), floori(float(it["pos"][0]) / CELL), floori(float(it["pos"][2]) / CELL)]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(it)
+	for key: String in groups:
 		var zone := key.get_slice("|", 0)
 		if not lamps.has(zone):
 			var m := StandardMaterial3D.new()
@@ -52,16 +43,34 @@ static func build(parent: Node3D, items: Array, paint: Material) -> Dictionary:
 			m.emission = Color(1.0, 0.72, 0.38)
 			m.emission_energy_multiplier = 0.25
 			lamps[zone] = m
-		for part: Array in [[solid[key], paint, true], [glow[key], lamps[zone], false]]:
-			if (part[0] as RefCounted).faces == 0:
+		var pair := _meshes(key, groups[key])
+		for part: Array in [[pair[0], paint, true], [pair[1], lamps[zone], false]]:
+			if part[0] == null:
 				continue
 			var mi := MeshInstance3D.new()
 			mi.name = "Furniture_" + key.replace("|", "_").replace("-", "m") + ("" if part[2] else "_glow")
-			mi.mesh = part[0].mesh()
+			mi.mesh = part[0]
 			mi.material_override = part[1]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(mi)
 	return lamps
+
+
+## [pezzi opachi, pezzi luminosi] di un riquadro (null = niente): gia' pronti in meshes.bin, o composti adesso.
+static func _meshes(key: String, items: Array) -> Array:
+	var a := "arredi/" + key
+	if MeshBake.has(a) and MeshBake.has(a + "/luci"):
+		return [MeshBake.take(a), MeshBake.take(a + "/luci")]
+	var solid := MeshKit.new()
+	var glow := MeshKit.new()
+	for it: Dictionary in items:
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(it.get("yaw", 0.0)))), Vector3(float(it["pos"][0]), float(it["pos"][1]), float(it["pos"][2])))
+		solid.base = xf
+		glow.base = xf
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(str(it["pos"]))
+		_draw(str(it["kind"]), solid, glow, it, rng)
+	return [MeshBake.keep(a, solid.mesh() if solid.faces > 0 else null), MeshBake.keep(a + "/luci", glow.mesh() if glow.faces > 0 else null)]
 
 
 ## Un arredo, con il davanti verso +z e la base a quota 0. `s` = pezzi opachi, `g` = pezzi luminosi.

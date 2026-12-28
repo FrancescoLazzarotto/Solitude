@@ -6,6 +6,7 @@ extends RefCounted
 ## filtrare lo stato di un test nel successivo.
 
 const Paths := preload("res://scripts/paths.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 const VERSION := 2
 const SLOTS := 3
 
@@ -38,29 +39,13 @@ static func write(data: Dictionary) -> bool:
 	var payload := data.duplicate(true)
 	payload["version"] = VERSION
 	payload["saved_at"] = Time.get_unix_time_from_system()
-	var final_path := path()
-	var tmp_path := final_path + ".tmp"
-	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
-	if f == null:
-		push_warning("Salvataggio non riuscito: %s" % error_string(FileAccess.get_open_error()))
-		return false
-	f.store_string(JSON.stringify(payload, "  "))
-	f.close()
-	if not _parse(final_path).is_empty():   # solo un file buono merita di diventare la copia di riserva
-		DirAccess.copy_absolute(ProjectSettings.globalize_path(final_path), ProjectSettings.globalize_path(final_path + ".bak"))
-	var err := DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp_path), ProjectSettings.globalize_path(final_path))
-	if err != OK:
-		push_warning("Salvataggio: rinomina fallita (%s)" % error_string(err))
-		return false
-	return true
+	return SafeFile.write(path(), payload)
 
 
 ## Dizionario vuoto se non c'e' un salvataggio valido (assente, illeggibile o di un'altra versione).
 ## Se il file e' rotto ma la copia e' buona, vale la copia: si perde al massimo l'ultimo salvataggio.
 static func read(n := 0) -> Dictionary:
 	var p := path(n)
-	if not FileAccess.file_exists(p):
-		return {}
 	var d := _parse(p)
 	if d.is_empty():
 		d = _parse(p + ".bak")
@@ -73,13 +58,11 @@ static func read(n := 0) -> Dictionary:
 static func _parse(p: String) -> Dictionary:
 	if not FileAccess.file_exists(p):
 		return {}
-	# JSON.new().parse() ritorna un codice d'errore; JSON.parse_string() stamperebbe un ERROR nel log.
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(p)) != OK or not (json.data is Dictionary):
+	var d := SafeFile.parse(p)
+	if d.is_empty():
 		push_warning("Salvataggio illeggibile: si riparte da capo.")
 		return {}
-	var d: Dictionary = json.data
-	match int(d.get("version", -1)):
+	match _num(d, "version", -1):
 		VERSION:
 			return d
 		1:
@@ -97,9 +80,12 @@ static func _migrate_v1(d: Dictionary) -> Dictionary:
 	return out
 
 
-## Libera un posto: partita, copia di riserva e taccuino.
+## Libera un posto: partita, copia di riserva e taccuino. Un file che non si sa leggere (rotto, o di una versione piu'
+## nuova del gioco) appare come posto vuoto: non si butta, si mette da parte come .rotto.
 static func delete(n := 0) -> void:
-	for p: String in [path(n), path(n) + ".bak", notebook_path(n)]:
+	if FileAccess.file_exists(path(n)) and read(n).is_empty():
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(path(n)), ProjectSettings.globalize_path(path(n) + ".rotto"))
+	for p: String in [path(n), path(n) + ".bak", notebook_path(n), notebook_path(n) + ".bak"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
