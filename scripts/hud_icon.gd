@@ -31,6 +31,11 @@ func _draw() -> void:
 		draw_line(Vector2(w * 0.68, h * 0.34), Vector2(w * 0.86, h * 0.12), Color(0.85, 0.75, 0.55), 3.0, true)
 		draw_circle(Vector2(w * 0.88, h * 0.1), w * 0.1, Color(1.0, 0.9, 0.5))
 		draw_circle(Vector2(w * 0.34, h * 0.48), w * 0.08, shine)
+	elif kind == "decoy":   # un robot ritagliato
+		for q: Vector2 in [Vector2(0.18, 0.06), Vector2(0.82, 0.06), Vector2(0.82, 0.54), Vector2(0.66, 0.54), Vector2(0.72, 0.96), Vector2(0.56, 0.96), Vector2(0.5, 0.8), Vector2(0.44, 0.96), Vector2(0.28, 0.96), Vector2(0.34, 0.54), Vector2(0.18, 0.54)]:
+			pts.append(Vector2(q.x * w, q.y * h))
+		_body(pts, outline)
+		draw_rect(Rect2(w * 0.28, h * 0.2, w * 0.44, h * 0.18), outline)
 	elif kind == "hook":
 		draw_line(Vector2(w * 0.5, 0), Vector2(w * 0.5, h * 0.62), color, 3.5, true)
 		draw_arc(Vector2(w * 0.5, h * 0.58), w * 0.32, 0.15, PI - 0.15, 16, color, 4.0, true)

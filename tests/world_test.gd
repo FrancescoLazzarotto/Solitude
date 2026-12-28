@@ -51,7 +51,7 @@ func _initialize() -> void:
 	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
 	check("ventidue santuari (cinque in citta', due sul Margine, nove nell'Arcipelago; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 22 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
 	check("quarantasei pagine di lore", main._notes.size() == 46)
-	check("trentanove forzieri (nove in citta', tre sul Margine, dieci nell'Arcipelago; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 39)
+	check("quarantatre forzieri (undici in citta', tre sul Margine, dodici nell'Arcipelago; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 43)
 	check("sette porte oltre al cancello-scorciatoia, due muri crepati e la porta di luce, dieci in citta', una nelle Saline (archivio, cisterna, portale dei segni, sigillo, serra, osservatorio, sacrario)", main._gates.size() == 22)
 	check("si parte dal primo santuario", main.checkpoint_id == "shrine")
 

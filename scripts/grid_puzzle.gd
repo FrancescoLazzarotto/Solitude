@@ -3,6 +3,7 @@ extends Node3D
 ##  - push:  massi da spingere sulle basi (solo in avanti: non si tirano); una stele li rimette a posto
 ##  - lamps: lanterne; toccarne una cambia anche le quattro vicine
 ##  - path:  crosta di sale; dal bordo si vede brillare il sentiero buono, poi va ricordato: il resto si spezza
+##  - duo:   lastre da tenere premute tutte insieme: il robot ne copre una, le altre toccano alle Sagome (o a chi ci cammina sopra)
 ## La logica (`push`, `touch`, `tread`) non dipende dall'aspetto: i test la chiamano direttamente.
 
 signal solved
@@ -15,6 +16,7 @@ const SHOW_PAUSE := 2.4
 const CRUST_HOLD := 0.22   ## quanto regge una crosta falsa
 const CRUST_BACK := 3.5
 const RESET_DIST := 15.0
+const PLATE_R := 0.95
 
 var data: Dictionary
 var kind := ""
@@ -26,6 +28,8 @@ var goals: Array[Vector2i] = []
 var rocks: Array[Vector2i] = []
 var lit: Dictionary = {}               ## Vector2i -> bool
 var route: Array[Vector2i] = []
+var plates: Array[Vector2i] = []
+var pressed: Dictionary = {}           ## Vector2i -> bool
 var its: Array[Node3D] = []            ## interattivi (nello stesso ordine di blocks o di lit)
 
 var _host: Node3D
@@ -33,6 +37,7 @@ var _pitch := 1.5
 var _start: Array[Vector2i] = []
 var _bodies: Array[StaticBody3D] = []
 var _goal_mats: Dictionary = {}
+var _slabs: Dictionary = {}
 var _lamp_mats: Dictionary = {}
 var _tiles: Dictionary = {}            ## Vector2i -> {body, col, mat, t}
 var _busy := 0.0
@@ -60,6 +65,9 @@ func setup(d: Dictionary, host: Node3D) -> void:
 						goals.append(c)
 					if ch == "#":
 						rocks.append(c)
+				"duo":
+					if ch == "P":
+						plates.append(c)
 				"lamps":
 					if ch != ".":
 						lit[c] = ch == "o"
@@ -70,6 +78,7 @@ func setup(d: Dictionary, host: Node3D) -> void:
 		"push": _build_push()
 		"lamps": _build_lamps()
 		"path": _build_path()
+		"duo": _build_duo()
 
 
 func spot(c: Vector2i) -> Vector3:
@@ -107,6 +116,10 @@ func set_solved() -> void:
 		"path":
 			for c: Vector2i in _tiles:
 				_mend(_tiles[c])
+		"duo":
+			for c: Vector2i in plates:
+				pressed[c] = true
+			_paint_plates()
 	_lock()
 
 
@@ -255,6 +268,62 @@ func _paint_lamps() -> void:
 		m.albedo_color = Color(1.0, 0.8, 0.42) if lit[c] else Color(0.16, 0.18, 0.24)
 
 
+# --- Lastre ----------------------------------------------------------------------------------------------------------
+
+func _build_duo() -> void:
+	var stone := preload("res://scripts/level_art.gd").painted(Color(0.42, 0.42, 0.47))
+	var rim := MeshKit.new()
+	rim.frustum(PLATE_R + 0.12, PLATE_R + 0.04, 0.05, 20)
+	var slab := MeshKit.new()
+	slab.frustum(PLATE_R - 0.06, PLATE_R - 0.12, 0.06, 20, Vector3(0, 0.03, 0))
+	for sx: float in [-1.0, 1.0]:   # due impronte
+		slab.box(Vector3(0.2, 0.014, 0.36), 0.0, Vector3(0.17 * sx, 0.1, 0), Color(0.35, 0.35, 0.4))
+	var rim_mesh := rim.mesh()
+	var slab_mesh := slab.mesh()
+	for c: Vector2i in plates:
+		pressed[c] = false
+		var m := _glow(Color(0.55, 0.95, 0.95), 0.25)
+		_goal_mats[c] = m
+		_piece(self, rim_mesh, m, spot(c) + Vector3(0, 0.005, 0))
+		_slabs[c] = _piece(self, slab_mesh, stone, spot(c))
+
+
+## Chi preme? Il robot, le Sagome, e chiunque altro ci cammini sopra.
+func _tick_duo() -> void:
+	var feet: Array[Vector3] = [player.global_position]
+	for n: Node in get_tree().get_nodes_in_group("decoys"):
+		feet.append((n as Node3D).global_position)
+	for e: Node3D in _host.get("enemies"):
+		if e.alive and e.kind not in e.FLYERS:
+			feet.append(e.global_position)
+	press(feet)
+
+
+## Aggiorna le lastre con i piedi di chi c'e'; ritorna quante sono premute.
+func press(feet: Array[Vector3]) -> int:
+	var down := 0
+	var changed := false
+	for c: Vector2i in plates:
+		var at := global_position + spot(c)
+		var on := feet.any(func(f: Vector3) -> bool: return Vector2(f.x - at.x, f.z - at.z).length() < PLATE_R and absf(f.y - at.y) < 0.6)
+		down += int(on)
+		if on != pressed[c]:
+			pressed[c] = on
+			changed = true
+			Audio.play(&"lever" if on else &"page_close", at, -8.0, 1.4)
+	if changed:
+		_paint_plates()
+	if down == plates.size():
+		_finish()
+	return down
+
+
+func _paint_plates() -> void:
+	for c: Vector2i in plates:
+		(_goal_mats[c] as StandardMaterial3D).emission_energy_multiplier = 2.4 if pressed[c] else 0.25
+		(_slabs[c] as Node3D).position.y = -0.035 if pressed[c] else 0.0
+
+
 # --- Sentiero sul sale --------------------------------------------------------------------------------------------
 
 func _build_path() -> void:
@@ -287,6 +356,8 @@ func _physics_process(delta: float) -> void:
 		reset()
 	if kind == "path":
 		_tick_path(delta)
+	elif kind == "duo" and not is_solved and player.global_position.distance_to(center()) < 24.0:
+		_tick_duo()
 
 
 func _tick_path(delta: float) -> void:

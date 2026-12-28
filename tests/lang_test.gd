@@ -1,5 +1,5 @@
 extends SceneTree
-## Lingua: ogni testo che il giocatore legge (dati del livello, storia, script) ha la sua versione inglese, con gli stessi
+## Lingua: ogni testo che il giocatore legge (dati del livello, storia, script) ha la sua versione in ogni lingua, con gli stessi
 ## segnaposto e gli stessi numeri; in inglese non resta italiano a schermo; in italiano non cambia niente.
 
 const Lang := preload("res://scripts/lang.gd")
@@ -7,7 +7,7 @@ const Settings := preload("res://scripts/settings.gd")
 const Tips := preload("res://scripts/tips.gd")
 const FIELDS := ["toast", "hint_text", "title", "text", "name", "back", "sealed", "speaker", "lines"]
 ## Parole degli script che non arrivano al giocatore, o uguali in ogni lingua.
-const NOT_TEXT := ["Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "The ", "A ", "Lingua / Language: ", "godot-rust (gdext)", "Mozilla Public License 2.0", "serde, serde_json", "MIT / Apache 2.0", "Steam",
+const NOT_TEXT := ["Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "Español", "Français", "Deutsch", "The ", "A ", "El ", "La ", "Un ", "Una ", "Lingua / Language: ", "godot-rust (gdext)", "Mozilla Public License 2.0", "serde, serde_json", "MIT / Apache 2.0", "Steam",
 	"CaveArt", "Rocks", "Rails", "ForgeIron", "Spouts", "Lava", "LavaFall", "KilnFire", "Drip1", "Drip2", "Gems", "Library", "Light3D", " · demo"]   # gli ultimi: nomi di nodi
 
 var fails := 0
@@ -72,34 +72,45 @@ func shown(n: Node, out: Array) -> void:
 		shown(c, out)
 
 
+## Una lingua e' completa: ogni testo c'e', con gli stessi segnaposto, numeri e a capo; niente avanzi.
+func check_table(lang: String, data: Dictionary, ui: Dictionary, source: String) -> void:
+	var tb := Lang.table(lang)
+	var missing: Array = data.keys().filter(func(k: String) -> bool: return not tb.has(k))
+	check(lang + ": storia e livello completi", missing.is_empty(), "%d testi, mancano %s" % [data.size(), str(missing.slice(0, 5))])
+	missing = ui.keys().filter(func(k: String) -> bool: return not tb.has(k)).map(func(k: String) -> String: return ui[k] + ": " + k)
+	check(lang + ": interfaccia completa", missing.is_empty(), "%d testi, mancano %s" % [ui.size(), str(missing.slice(0, 12))])
+	var bad: Array = tb.keys().filter(func(k: String) -> bool: return marks(k) != marks(tb[k]) or k.count("\n") != str(tb[k]).count("\n") or str(tb[k]) == "" or k.ends_with(" ") != str(tb[k]).ends_with(" "))
+	check(lang + ": stessi segnaposto, numeri e righe", bad.is_empty(), str(bad.slice(0, 4)))
+	var stale: Array = tb.keys().filter(func(k: String) -> bool: return not data.has(k) and not ui.has(k) and not source.contains("\"" + k.c_escape().replace("\\'", "'") + "\""))
+	check(lang + ": nessuna traduzione rimasta orfana", stale.is_empty(), str(stale.slice(0, 8)))
+
+
 func _initialize() -> void:
-	var en := Lang.table("en")
 	var data := {}
 	for f: String in ["story", "slice"]:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://levels/%s.json" % f))
 		collect(d.get("props", d), "", data)
-	var missing: Array = data.keys().filter(func(k: String) -> bool: return not en.has(k))
-	check("storia e livello: ogni testo ha l'inglese", missing.is_empty(), "%d testi, mancano %s" % [data.size(), str(missing.slice(0, 5))])
 	var ui := script_texts()
-	missing = ui.keys().filter(func(k: String) -> bool: return not en.has(k)).map(func(k: String) -> String: return ui[k] + ": " + k)
-	check("interfaccia: ogni testo ha l'inglese", missing.is_empty(), "%d testi, mancano %s" % [ui.size(), str(missing.slice(0, 12))])
-	var bad: Array = en.keys().filter(func(k: String) -> bool: return marks(k) != marks(en[k]) or k.count("\n") != str(en[k]).count("\n") or str(en[k]) == "")
-	check("stessi segnaposto, numeri e righe", bad.is_empty(), str(bad.slice(0, 4)))
 	var source := ""
 	for f: String in DirAccess.get_files_at("res://scripts"):
 		if f.ends_with(".gd"):
 			source += FileAccess.get_file_as_string("res://scripts/" + f)
-	var stale: Array = en.keys().filter(func(k: String) -> bool: return not data.has(k) and not ui.has(k) and not source.contains("\"" + k.c_escape().replace("\\'", "'") + "\""))
-	check("nessuna traduzione rimasta orfana", stale.is_empty(), str(stale.slice(0, 8)))
+	for lang: String in Lang.LANGS.slice(2):
+		check_table(lang, data, ui, source)
+	var en := Lang.table("en")
 
 	print("=== SCELTA DELLA LINGUA ===")
 	check("nei test la lingua e' l'italiano", TranslationServer.get_locale().begins_with("it"), TranslationServer.get_locale())
 	check("l'italiano non cambia", Lang.t("Apri il forziere") == "Apri il forziere")
 	check("un valore sbagliato torna automatico", Settings.sanitize({"language": "klingon"})["language"] == "auto" and Settings.sanitize({"language": 3})["language"] == "auto")
-	check("auto: italiano nei test, una lingua vera altrove", Lang.resolve("auto", true) == "it" and Lang.resolve("auto") in ["it", "en"] and Lang.resolve("en", true) == "en")
+	check("auto: italiano nei test, una lingua vera altrove", Lang.resolve("auto", true) == "it" and Lang.resolve("auto") in Lang.LANGS.slice(1) and Lang.resolve("en", true) == "en")
 	Settings.set_value("language", "en")
 	check("passando all'inglese le azioni si traducono", Lang.prompt("Apri il forziere") == "Open the chest")
 	check("... anche quelle composte, con l'articolo minuscolo", Lang.prompt("Parla con Il Primo") == "Talk to the First" and Lang.prompt("Raccogli il lievito madre") == "Pick up the sourdough starter", Lang.prompt("Parla con Il Primo"))
+	for w: Array in [["es", "Hablar con el Primero", "Recoger la masa madre"], ["fr", "Parler : Le Premier", "Ramasser le levain"], ["de", "Ansprechen: Der Erste", "Aufheben: der Sauerteig"]]:
+		Settings.set_value("language", w[0])
+		check(w[0] + ": azioni composte", Lang.prompt("Parla con Il Primo") == w[1] and Lang.prompt("Raccogli il lievito madre") == w[2], Lang.prompt("Parla con Il Primo") + " / " + Lang.prompt("Raccogli il lievito madre"))
+	Settings.set_value("language", "en")
 	var tips := Tips.new()
 	check("i suggerimenti hanno i nomi dei tasti in inglese", tips.text_for("dodge").contains("Space"), tips.text_for("dodge"))
 

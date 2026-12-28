@@ -28,7 +28,7 @@ KEYS = {'lantern': 'lanterna', 'lever': 'leva', 'cog': 'ingranaggio', 'sigil': '
         's_bells': 'sigillo della campana', 's_works': 'sigillo della mano', 'atlas': 'Atlante', 'margin': 'due disegni e l\'arena delle macchie', 'eraser': 'la Gomma sconfitta', 'quill': 'penna del Primo',
         'px': 'massi del Porto', 'wd1': 'massi del Bosco', 'wdx': 'secondi massi e radura vinta', 'vt1': 'lanterne del Crinale', 'vt2': 'nove lanterne', 'sl1': 'primo sentiero di sale', 'sl2': 'secondo sentiero di sale',
         'sl_a': 'granchi sconfitti', 'wr1': 'specchi dei Relitti', 'wr2': 'campane dei Relitti', 'names': 'i quattro nomi', 'n_wood': 'nome del Bosco', 'n_wind': 'nome del Vento', 'n_salt': 'nome del Sale', 'n_wreck': 'nome dei Relitti',
-        'st4': 'ultimo disegno', 'mb_stag': 'Cervo sconfitto', 'mb_vane': 'Banderuola sconfitta', 'mb_queen': 'Regina sconfitta', 'mb_captain': 'Capitano sconfitto', 'blank': 'il Bianco sconfitto', 'page': 'il tavolo del Primo'}
+        'st4': 'ultimo disegno', 'mb_stag': 'Cervo sconfitto', 'mb_vane': 'Banderuola sconfitta', 'mb_queen': 'Regina sconfitta', 'mb_captain': 'Capitano sconfitto', 'blank': 'il Bianco sconfitto', 'page': 'il tavolo del Primo', 'decoy': 'la Sagoma'}
 
 out = []
 w = out.append
@@ -52,6 +52,8 @@ route = [
     "**Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.",
     "**Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaia (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.",
     "**Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'**Atlante**, che non e' la fine: a (10, 27.5) si apre la pagina bianca verso il Porto.",
+    "**La Sagoma** (-3.2, 30.6), nella prima stanza della citta': si lascia dove si sta (tasto strumento) e i nemici comuni inseguono lei. Tiene premute le **lastre**: due nei Lanternai (18, 31) e (22, 33), due nelle Saline (-21.5, 192) e (-9, 189.5), tre nei Relitti (14.5, 205.5), (17.5, 203), (21, 209.5). Ogni forziere delle lastre la migliora; per le tre lastre servono due miglioramenti.",
+    "**Forzieri falsi**: (-17, 48.4) nelle Chiuse, (-26.6, 81.9) nel Margine accanto a quello vero, (23.6, 191) nei Relitti. Non fanno luce e il coperchio ogni tanto si muove; battuti, danno una fiaschetta e le bombe.",
     "**Il Margine** (facoltativo; porta a sud dei Calchi, a (7, 74), dopo la seconda arena): tre disegni a un tratto disegnano i ponti; a est l'arena delle macchie; poi la Gomma (3, 102), che cancella il pavimento. La **penna del Primo** (3, 116.6) aggiunge una terza risposta davanti al tavolo del Primo.",
     "**Il Porto** (0, 152..182): terzo atto. Otto abitanti, quattro incarichi, i massi facoltativi a (4, 178) che aprono il forziere (-7.8, 167.4). Le quattro terre si fanno in qualunque ordine; ognuna da' un NOME.",
     "**Bosco di Rovi** (nord-ovest): massi a (-25, 175), radura con nemici, secondi massi a (-26, 160), poi il **Cervo di Rovi** (-20, 145.6): contro i tronchi si stordisce. **Crinale del Vento** (nord-est): lanterne a (22, 173), passerelle con le raffiche (si passa quando il vento cala), nove lanterne, la **Banderuola**.",
@@ -71,7 +73,7 @@ for c in p['chests']:
     if c.get('grants'):
         cont.append("chiave: " + KEYS.get(c['grants'], c['grants']))
     b = c.get('bonus', {})
-    for k, lab in (('max_hp', 'cuori'), ('max_stamina', 'stamina'), ('max_flasks', 'fiaschette'), ('max_bombs', 'bombe')):
+    for k, lab in (('max_hp', 'cuori'), ('max_stamina', 'stamina'), ('max_flasks', 'fiaschette'), ('max_bombs', 'bombe'), ('decoy', 'Sagoma')):
         if k in b:
             cont.append("%s +%g" % (lab, b[k]))
     if c.get('ending'):
@@ -94,7 +96,7 @@ for e in p['enemies']:
     counts[z][e['kind']] += 1
 KN = {'guardian': 'guardiani', 'brute': 'bruti', 'sentinel': 'sentinelle', 'warden': 'Custode', 'skitter': 'scattanti', 'double': 'altro Cartografo', 'shield': 'scudieri', 'bomber': 'fuochisti', 'mender': 'rammendatori',
       'dam': 'La Diga', 'beacon': 'Il Faro', 'ringer': 'Il Campanaro', 'zero': 'Calco Zero', 'blot': 'macchie', 'eraser': 'La Gomma',
-      'thorn': 'rovi', 'gull': 'gabbiani', 'crab': 'granchi', 'drowned': 'annegati', 'stag': 'Il Cervo di Rovi', 'vane': 'La Banderuola', 'queen': 'La Regina di Sale', 'captain': 'Il Capitano', 'blank': 'Il Bianco'}
+      'thorn': 'rovi', 'gull': 'gabbiani', 'crab': 'granchi', 'drowned': 'annegati', 'stag': 'Il Cervo di Rovi', 'vane': 'La Banderuola', 'queen': 'La Regina di Sale', 'captain': 'Il Capitano', 'blank': 'Il Bianco', 'scribe': 'scriba', 'jelly': 'meduse', 'mimic': 'forzieri falsi'}
 for z, c in counts.items():
     w("- **%s**: %s" % (z, ", ".join("%d %s" % (n, KN.get(k, k)) for k, n in c.items())))
 w("\nTotali: %d santuari, %d forzieri, %d pagine, %d porte, %d nemici.\n" % (len(p['shrines']), len(p['chests']), len(p['notes']), len(p['gates']), len(p['enemies'])))

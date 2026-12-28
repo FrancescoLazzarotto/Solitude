@@ -2,12 +2,14 @@ extends RefCounted
 ## Lingua del gioco. Il testo di partenza e' l'italiano, scritto dove serve; levels/en.json lo traduce
 ## ({testo italiano: testo inglese}). Le etichette con un testo intero si traducono da sole (Godot lo fa per i Control);
 ## chi compone una frase ("%s", pezzi sommati) o la disegna a mano passa da `t`.
-## Per aggiungere una lingua: un altro file accanto a en.json e una riga in LANGS.
+## Per aggiungere una lingua: un altro file accanto a en.json, una voce in LANGS e una in NAMES.
 
-const LANGS := ["auto", "it", "en"]
-const NAMES := {"auto": "Automatica (sistema)", "it": "Italiano", "en": "English"}
+const LANGS := ["auto", "it", "en", "es", "fr", "de"]
+const NAMES := {"auto": "Automatica (sistema)", "it": "Italiano", "en": "English", "es": "Español", "fr": "Français", "de": "Deutsch"}
 const FILE := "res://levels/%s.json"
 ## Inizi di frase che il gioco completa con un nome: si traducono i due pezzi.
+## Articoli che in mezzo alla frase vanno in minuscolo (francese e tedesco mettono i due punti: resta tutto com'e').
+const ARTICLES := {"en": ["The ", "A "], "es": ["El ", "La ", "Un ", "Una "]}
 const PREFIXES := ["Parla con ", "Raccogli ", "Suona "]
 
 static var _loaded: Dictionary = {}
@@ -20,8 +22,9 @@ static func t(text: String) -> String:
 ## Un nome in mezzo alla frase: in inglese l'articolo iniziale diventa minuscolo ("Talk to the First").
 static func inner(text: String) -> String:
 	var s := t(text)
-	if TranslationServer.get_locale().begins_with("en") and (s.begins_with("The ") or s.begins_with("A ")):
-		return s[0].to_lower() + s.substr(1)
+	for a: String in ARTICLES.get(TranslationServer.get_locale().left(2), []):
+		if s.begins_with(a):
+			return s[0].to_lower() + s.substr(1)
 	return s
 
 
@@ -36,11 +39,12 @@ static func prompt(text: String) -> String:
 	return text
 
 
-## La lingua da usare per una scelta nelle opzioni ("auto" = quella del sistema, inglese se non e' l'italiano).
+## La lingua da usare per una scelta nelle opzioni ("auto" = quella del sistema, inglese se non c'e').
 static func resolve(choice: String, is_test := false) -> String:
-	if choice in ["it", "en"]:
+	if choice != "auto" and choice in LANGS:
 		return choice
-	return "it" if is_test or OS.get_locale_language() == "it" else "en"
+	var system := OS.get_locale_language()
+	return "it" if is_test else system if system in LANGS else "en"
 
 
 static func use(lang: String) -> void:

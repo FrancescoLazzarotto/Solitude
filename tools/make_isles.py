@@ -210,7 +210,7 @@ def build(g):
     enemy(26.0, 154.0, 'gull')
     enemy(16.0, 154.2, 'gull')
     enemy(20.0, 145.4, 'gull')
-    enemy(26.6, 147.6, 'sentinel')
+    enemy(26.6, 147.6, 'scribe')
     enemy(14.6, 132.6, 'gull')
     enemy(20.5, 123.4, 'vane', grants='mb_vane', toast="La Banderuola fa un ultimo giro e indica una direzione sola.\nIl vento, per educazione, la segue.")
     chest('wind', 26.2, 121.0, 270, [0.6, 0.85, 1.0], "Il NOME DEL VENTO.\nCambia ogni volta che lo pronunci. È sempre giusto.", grants='n_wind', requires='mb_vane')
@@ -238,10 +238,12 @@ def build(g):
     for x, z, k in ((-24.4, 193.0, 'crab'), (-18.6, 196.4, 'crab'), (-25.6, 197.0, 'bomber')):
         enemy(x, z, k, group='sl_a')
     enemy(-16.0, 173.0, 'crab')
-    enemy(-24.6, 171.9, 'sentinel')
+    enemy(-24.6, 171.9, 'jelly')
     enemy(-20.0, 214.0, 'queen', grants='mb_queen', toast="La Regina del Sale si ritira nel guscio, e il guscio resta lì.\nIl suo sigillo si scioglie.")
     chest('salt', -26.2, 217.0, 90, [1.0, 0.75, 0.85], "Il NOME DEL SALE.\nPizzica sulla lingua, come tutte le cose vere.", grants='n_salt', requires='mb_queen')
     chest('pearl', -27.0, 169.75, 90, [1.0, 0.9, 0.95], "Una perla storta, bellissima: salute massima +1.", bonus={'max_hp': 1})
+    g['duo']('duo_salt', [(-21.5, 176.0 + OZ), (-9.0, 173.5 + OZ)], "Le due lastre, una per riva della salina, scendono insieme.")
+    chest('duo_salt', -26.2, 178.2, 90, [0.5, 0.95, 0.95], "Un foglio asciugato al sole e al sale.", bonus={'decoy': 1}, requires='duo_salt', sealed=g['SEALED_DUO'] % 'due')
     note('salt1', -20.4, 178.6, "Per chi attraversa",
          "Fermati sul bordo e guarda: il sale buono brilla per un momento, passo dopo passo.\nPoi si spegne. Quello che ricordi è il ponte.")
     note('salt2', -26.6, 191.6, "Lettera non spedita",
@@ -272,12 +274,15 @@ def build(g):
     shrine('wreck2', 20.0, 187.0, 21.4, 188.0)
     enemy(17.0, 174.4, 'drowned')
     enemy(22.4, 179.2, 'drowned')
-    enemy(18.6, 171.0, 'shield')
+    enemy(18.6, 171.0, 'jelly')
+    enemy(23.6, 175.0, 'mimic', yaw=90)
     enemy(18.4, 193.4, 'drowned')
-    enemy(22.6, 191.6, 'blot')
+    enemy(22.6, 191.6, 'jelly')
     enemy(20.0, 207.0, 'captain', grants='mb_captain', toast="Il Capitano si toglie il cappello, che è quasi tutto quello che resta di lui.\n«Finalmente. Tenevo il timone da un pezzo.»")
     chest('wreck', 26.2, 210.0, 270, [0.4, 0.85, 1.0], "Il NOME DEL MARE.\nÈ lungo. Ci vuole tutta la vita per dirlo bene.", grants='n_wreck', requires='mb_captain')
     chest('rum', 21.8, 170.4, 0, [1.0, 0.7, 0.3], "Polvere da sparo asciutta, per miracolo: bombe massime +2.", bonus={'max_bombs': 2})
+    g['duo']('duo_wreck', [(14.5, 189.5 + OZ), (17.5, 187.0 + OZ), (21.0, 193.5 + OZ)], "Tre lastre, tre te. Per un attimo la nave ha di nuovo un equipaggio.")
+    chest('duo_wreck', 17.0, 195.2, 180, [0.5, 0.95, 0.95], "Inchiostro di seppia, denso come la notte.", bonus={'decoy': 1}, requires='duo_wreck', sealed=g['SEALED_DUO'] % 'tre')
     note('wreck1', 23.0, 195.6, "Registro di bordo, prima parte",
          "La Nonna Ada affondò che la Pazienza era già sul fondo da un inverno.\nLa Fortuna, povera illusa, le guardò andare giù tutte e due.")
     note('wreck2', 16.6, 170.4, "Registro di bordo, seconda parte",

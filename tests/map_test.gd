@@ -115,7 +115,7 @@ func _initialize() -> void:
 	m.close()
 	await phys(2)
 	check("azione toggle_map mappata (tasto M e Back del pad)", InputMap.has_action(&"toggle_map"))
-	check("segnaposto: santuari, forzieri e personaggi", main._map_markers().size() == 22 + 39 + main._npcs.size())
+	check("segnaposto: santuari, forzieri e personaggi", main._map_markers().size() == 22 + 43 + main._npcs.size())
 
 	print("=== NOVITA' E PROMEMORIA ===")
 	main.player.teleport_to(Vector3(-6, 0.05, 4))

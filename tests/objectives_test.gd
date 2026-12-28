@@ -36,7 +36,7 @@ func _initialize() -> void:
 	check("poi il giardino", step(main_keys + ["sigil", "glyphs"], Vector2i(5, 13), Vector2i(8, 15), true).contains("giardino"))
 	var lensed := main_keys + ["sigil", "glyphs", "lens"]
 	check("poi le bombe, il muro crepato e la luce", step(lensed, Vector2i(5, 17), Vector2i(8, 17), true).contains("Fucina") and step(lensed + ["bombs"], Vector2i(5, 17), Vector2i(8, 17), true).contains("crepato") and step(lensed + ["bombs", "hook"], Vector2i(5, 17), Vector2i(8, 17), true).contains("Gallerie"))
-	var all_keys := lensed + ["bombs", "hook", "beam"]
+	var all_keys := lensed + ["bombs", "hook", "beam", "decoy"]
 	var miss := step(all_keys, Vector2i(11, 13), Vector2i(13, 15), true)
 	check("poi i conteggi di quel che manca", miss.contains("2 forzieri") and miss.contains("2 pagine"), miss)
 	check("se hai tutto, un saluto", step(all_keys, Vector2i(13, 13), Vector2i(15, 15), true).contains("tutto"))

@@ -64,6 +64,8 @@ static func next_step(keys: Array, chests: Vector2i, notes: Vector2i, done: bool
 		return Lang.t("Nel corridoio oltre l'altopiano un muro è crepato. Dietro si sente un'eco.")
 	if not keys.has("beam"):
 		return Lang.t("Nelle Gallerie, oltre la voragine, un cristallo spento aspetta la luce.")
+	if not keys.has("decoy"):
+		return Lang.t("Nella prima stanza della Città Copiata, appena oltre il corridoio, c'è un forziere di carta.")
 	var missing_c := chests.y - chests.x
 	var missing_n := notes.y - notes.x
 	if missing_c > 0 or missing_n > 0:

@@ -319,6 +319,28 @@ func draw(i: int) -> bool:
 
 
 ## Il Margine, per intero: tre disegni, l'arena delle macchie, la Gomma, la penna.
+## Le lastre: una Sagoma su ognuna tranne l'ultima, che tocca al robot.
+func duo(id: String, chest: String) -> bool:
+	var st := grid_of(id)
+	var g: Node3D = st["node"]
+	for attempt in range(5):
+		if g.is_solved:
+			break
+		while main.decoys < g.plates.size() - 1:
+			await tick()
+		for i in range(g.plates.size()):
+			if not await go("lastra di " + id, g.global_position + g.spot(g.plates[i]), 0.5):
+				return false
+			if i < g.plates.size() - 1:
+				main.place_decoy()
+			for n in range(4):
+				await tick()
+	if not g.is_solved:
+		stuck = "lastre non risolte: " + id
+		return false
+	return await use("forziere delle lastre", main.chest_its[chest])
+
+
 func margin() -> bool:
 	if not await rest("city_margin") or not await draw(0):
 		return false
@@ -420,9 +442,9 @@ func isles() -> bool:
 		return false
 	if not await rest("isle_port") or not await rest("isle_wind") or not await grid("vt1") or not await rest("isle_wind2") or not await grid("vt2") or not await boss_then_chest("vane", "isle_wind"):
 		return false
-	if not await rest("isle_port") or not await rest("isle_salt") or not await grid("sl1") or not await rest("isle_salt2") or not await group("granchi", "sl_a") or not await rest("isle_salt2") or not await grid("sl2") or not await boss_then_chest("queen", "isle_salt"):
+	if not await rest("isle_port") or not await rest("isle_salt") or not await duo("duo_salt", "isle_duo_salt") or not await rest("isle_salt") or not await grid("sl1") or not await rest("isle_salt2") or not await group("granchi", "sl_a") or not await rest("isle_salt2") or not await grid("sl2") or not await boss_then_chest("queen", "isle_salt"):
 		return false
-	if not await rest("isle_wreck") or not await mirrors(2) or not await rest("isle_wreck2"):
+	if not await rest("isle_wreck") or not await mirrors(2) or not await rest("isle_wreck2") or not await duo("duo_wreck", "isle_duo_wreck") or not await rest("isle_wreck2"):
 		return false
 	for b: Dictionary in main._bells[1]["bells"]:
 		if not await go("campana " + b["id"], b["root"].global_position, 1.4):
@@ -441,8 +463,9 @@ func isles() -> bool:
 
 func play() -> bool:
 	if OS.get_cmdline_user_args().has("--isles"):   # solo il terzo atto, con cio' che si avrebbe a quel punto
-		for k: String in ["lantern", "lever", "cog", "warden", "sigil", "forge", "ember", "core", "bombs", "hook", "tower", "double"]:
+		for k: String in ["lantern", "lever", "cog", "warden", "sigil", "forge", "ember", "core", "bombs", "hook", "tower", "double", "decoy", "duo_lights"]:
 			main.grant_key(k, true)
+		main.open_chest("city_duo")
 		p.max_hp = 9
 		p.max_stamina = 140.0
 		p.max_flasks = 5
@@ -479,6 +502,8 @@ func play() -> bool:
 		return false
 	if not await use("nucleo", c["core"]) or not await rest("shrine") or not await rest("city_plaza"):
 		return false
+	if not await use("la Sagoma", c["city_paper"]) or not await rest("city_plaza"):
+		return false
 	# Le Chiuse
 	if not await rest("city_locks"):
 		return false
@@ -488,6 +513,8 @@ func play() -> bool:
 	if not await rest("city_locks") or not await hunt("La Diga", [main.boss_of("dam")]) or not await use("sigillo della goccia", c["city_seal_water"]):
 		return false
 	# I Lanternai
+	if not await rest("city_lights") or not await duo("duo_lights", "city_duo"):
+		return false
 	if not await rest("city_lights") or not await hunt("Il Faro", [main.boss_of("beacon")]) or not await rest("city_lights"):
 		return false
 	if not await mirrors(1) or not await use("sigillo della fiamma", c["city_seal_light"]):

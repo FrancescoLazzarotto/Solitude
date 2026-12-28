@@ -122,6 +122,22 @@ def chest(i, x, z, yaw, glow, toast, grants=None, bonus=None, **extra):
     P['chests'].insert(len(P['chests']), c) if at < 0 else P['chests'].append(c)
 
 
+def duo(i, plates, toast):
+    """Lastre da premere tutte insieme (ci vuole la Sagoma). `plates`: posizioni (x, z), su una griglia da mezzo metro."""
+    x0, z0 = min(p[0] for p in plates), min(p[1] for p in plates)
+    cells = {(round((x - x0) * 2), round((z - z0) * 2)) for x, z in plates}
+    w, h = max(c[0] for c in cells) + 1, max(c[1] for c in cells) + 1
+    rows = [''.join('P' if (a, b) in cells else '.' for a in range(w)) for b in range(h)]
+    assert all(abs(high(x, z)) < 0.01 for x, z in plates), ('lastra su una terrazza', i)
+    P['grids'].append({'id': i, 'grants': i, 'kind': 'duo', 'origin': [x0, z0], 'pitch': 0.5, 'rows': rows, 'solution': [],
+                       'pos': [plates[0][0], 0, plates[0][1]], 'radius': 0.9, 'toast': toast, 'optional': True})
+    for x, z in plates:
+        KEEP.append((x - 1.1, z - 1.1, x + 1.1, z + 1.1, i))
+
+
+SEALED_DUO = "Sul coperchio ci sono %s impronte, identiche alle tue.\nPremono tutte nello stesso momento."
+
+
 def shrine(i, x, z, sx, sz):
     P['shrines'].append({'id': i, 'city': True, 'pos': [x, 0, z], 'spawn': [sx, 0.05, sz], 'radius': 2.4})
 
@@ -206,6 +222,8 @@ enemy(-11.0, 31.0, 'skitter')
 enemy(-10.2, 59.4, 'guardian')
 chest('city_vault', -1.8, 36.3, 270, [1.0, 0.4, 0.5], "Un cuore di rame, ancora nella carta da imballo: salute massima +1.", bonus={'max_hp': 1})
 
+chest('city_paper', -3.2, 30.6, 270, [0.95, 0.92, 0.8], "La SAGOMA.\nUn foglio che, ritagliato, ti somiglia. Da lontano nessuno fa domande.", grants='decoy')
+
 # --- B2 + C2: la piazza ----------------------------------------------------------------------------------------
 zone('plaza', -14, 38, 14, 50, [0.6, 0.55, 0.48], [1.0, 0.9, 0.72], [0.08, 0.07, 0.05])
 shrine('city_plaza', -3.0, 40.4, -4.6, 41.6)
@@ -244,6 +262,7 @@ enemy(-16.5, 33.5, 'skitter')
 enemy(-17.8, 31.6, 'skitter')
 enemy(-25.5, 44.5, 'brute')
 enemy(-24.4, 41.4, 'sentinel')
+enemy(-17.0, 48.4, 'mimic', yaw=0)
 enemy(-16.5, 55.0, 'bomber')
 enemy(-25.0, 53.0, 'sentinel')
 enemy(-25.0, 57.6, 'shield')
@@ -268,6 +287,8 @@ wall('z', 22, 57.25, 61.75)
 gate('city_light', [24, 0, 57.25], [26.5, 2.0, 57.75], 'light', [25.2, 0, 56.2], "Una porta senza maniglia. Il cristallo accanto è spento.\nLa luce parte due stanze più a nord.", )
 chest('city_seal_light', 25.4, 60.3, 180, [1.0, 0.75, 0.3], "Il SIGILLO DELLA FIAMMA.\nFa luce senza scaldare, come i ricordi.", grants='s_light', requires='mb_light')
 chest('city_spring', 26.6, 36.4, 180, [0.7, 0.9, 1.0], "Una molla da orologio di precisione: stamina massima +30.", bonus={'max_stamina': 30})
+duo('duo_lights', [(18.0, 31.0), (22.0, 33.0)], "Le due lastre scendono insieme. Il forziere, contento, conta fino a due.")
+chest('city_duo', 16.2, 33.0, 90, [0.5, 0.95, 0.95], "Carta da imballo, di quella buona.", bonus={'decoy': 1}, requires='duo_lights', sealed=SEALED_DUO % 'due')
 shrine('city_lights', 26.0, 47.0, 24.2, 46.2)
 note('city_lights1', 15.8, 36.6, "Turno di notte",
      "Il primo accende, il secondo passa, il terzo riceve. Mai nella stessa stanza.\nCosì nessuno dei tre può dire di aver fatto luce da solo.")
@@ -303,7 +324,7 @@ note('city_bell3', -12.6, 64.0, "La giornata, ultima parte",
      "Quando suonava la fontana, i bambini tornavano a casa.\nDopo di lei non suonava più nessuno.")
 enemy(-9.5, 56.5, 'shield')
 enemy(-4.0, 57.0, 'skitter')
-enemy(-9.0, 68.0, 'sentinel')
+enemy(-9.0, 68.0, 'scribe')
 enemy(-5.0, 71.0, 'mender')
 enemy(-18.8, 71.2, 'ringer', grants='mb_bells', toast="L'ultimo rintocco del Campanaro resta nell'aria.\nPoi, finalmente, no.")
 enemy(-22.6, 67.0, 'skitter')
@@ -414,7 +435,8 @@ for x, z, k in ((20.0, 80.0, 'blot'), (24.5, 79.5, 'blot'), (22.0, 85.5, 'blot')
 enemy(-9.0, 81.0, 'blot')
 enemy(-12.4, 80.6, 'blot')
 enemy(-20.4, 81.0, 'blot')
-enemy(-24.5, 81.6, 'bomber')
+enemy(-24.5, 81.6, 'scribe')
+enemy(-26.6, 81.9, 'mimic', yaw=270)
 enemy(3.0, 102.0, 'eraser', grants='eraser', toast="La Gomma si consuma fino a sparire.\nDi tutto quello che ha cancellato, adesso resta il segno.")
 chest('city_inkwell', -26.6, 79.4, 90, [0.35, 0.4, 0.75], "Un calamaio ancora pieno: stamina massima +20, bombe massime +1.", bonus={'max_stamina': 20, 'max_bombs': 1})
 chest('city_folio', 25.6, 86.6, 270, [1.0, 0.5, 0.5], "Un cuore di carta, piegato bene: salute massima +1.", bonus={'max_hp': 1})

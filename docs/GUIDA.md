@@ -19,11 +19,13 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 13. **Chiuse** (ovest): leva a (-16, 28.4), poi zattere e leva a (-26.2, 48.2), poi zattere e leva a (-26.2, 60), infine il sigillo a (-26, 28.6). Ogni leva riempie la vasca di un'altra stanza.
 14. **Lanternai** (est): sette specchi in tre stanze, da nord a sud (soluzione nei dati: `beams`). **Campane** (sud-ovest): guardiano (-11.8, 72), fornaia (-1.8, 59.6), scriba (-26.2, 64), fontana in piazza (-9, 48); l'ordine si deduce da tre pagine.
 15. **Calchi** (sud-est): arena, colata col rampino, seconda arena. Con i quattro sigilli si apre la **Torre** a nord della piazza: l'altro Cartografo e poi l'**Atlante**, che non e' la fine: a (10, 27.5) si apre la pagina bianca verso il Porto.
-16. **Il Margine** (facoltativo; porta a sud dei Calchi, a (7, 74), dopo la seconda arena): tre disegni a un tratto disegnano i ponti; a est l'arena delle macchie; poi la Gomma (3, 102), che cancella il pavimento. La **penna del Primo** (3, 116.6) aggiunge una terza risposta davanti al tavolo del Primo.
-17. **Il Porto** (0, 152..182): terzo atto. Otto abitanti, quattro incarichi, i massi facoltativi a (4, 178) che aprono il forziere (-7.8, 167.4). Le quattro terre si fanno in qualunque ordine; ognuna da' un NOME.
-18. **Bosco di Rovi** (nord-ovest): massi a (-25, 175), radura con nemici, secondi massi a (-26, 160), poi il **Cervo di Rovi** (-20, 145.6): contro i tronchi si stordisce. **Crinale del Vento** (nord-est): lanterne a (22, 173), passerelle con le raffiche (si passa quando il vento cala), nove lanterne, la **Banderuola**.
-19. **Saline** (sud-ovest): sentiero da guardare e ricordare, i granchi, un secondo sentiero, la **Regina di Sale**. **Relitti** (sud-est): tre specchi (soluzione nei dati), quattro campane il cui ordine sta nelle pagine, il **Capitano**.
-20. **Il Bianco** (porta a sud del Porto, con i quattro nomi): l'ultimo disegno a un tratto, poi il **Bianco**, che cancella il pavimento, e il **tavolo del Primo** (0, 225.4): qui sta la scelta finale (due risposte, tre con la penna).
+16. **La Sagoma** (-3.2, 30.6), nella prima stanza della citta': si lascia dove si sta (tasto strumento) e i nemici comuni inseguono lei. Tiene premute le **lastre**: due nei Lanternai (18, 31) e (22, 33), due nelle Saline (-21.5, 192) e (-9, 189.5), tre nei Relitti (14.5, 205.5), (17.5, 203), (21, 209.5). Ogni forziere delle lastre la migliora; per le tre lastre servono due miglioramenti.
+17. **Forzieri falsi**: (-17, 48.4) nelle Chiuse, (-26.6, 81.9) nel Margine accanto a quello vero, (23.6, 191) nei Relitti. Non fanno luce e il coperchio ogni tanto si muove; battuti, danno una fiaschetta e le bombe.
+18. **Il Margine** (facoltativo; porta a sud dei Calchi, a (7, 74), dopo la seconda arena): tre disegni a un tratto disegnano i ponti; a est l'arena delle macchie; poi la Gomma (3, 102), che cancella il pavimento. La **penna del Primo** (3, 116.6) aggiunge una terza risposta davanti al tavolo del Primo.
+19. **Il Porto** (0, 152..182): terzo atto. Otto abitanti, quattro incarichi, i massi facoltativi a (4, 178) che aprono il forziere (-7.8, 167.4). Le quattro terre si fanno in qualunque ordine; ognuna da' un NOME.
+20. **Bosco di Rovi** (nord-ovest): massi a (-25, 175), radura con nemici, secondi massi a (-26, 160), poi il **Cervo di Rovi** (-20, 145.6): contro i tronchi si stordisce. **Crinale del Vento** (nord-est): lanterne a (22, 173), passerelle con le raffiche (si passa quando il vento cala), nove lanterne, la **Banderuola**.
+21. **Saline** (sud-ovest): sentiero da guardare e ricordare, i granchi, un secondo sentiero, la **Regina di Sale**. **Relitti** (sud-est): tre specchi (soluzione nei dati), quattro campane il cui ordine sta nelle pagine, il **Capitano**.
+22. **Il Bianco** (porta a sud del Porto, con i quattro nomi): l'ultimo disegno a un tratto, poi il **Bianco**, che cancella il pavimento, e il **tavolo del Primo** (0, 225.4): qui sta la scelta finale (due risposte, tre con la penna).
 
 ## Santuari (checkpoint)
 
@@ -74,10 +76,12 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | cache | Cortile e altopiano | (8.75, 12.8) | fiaschette +1, bombe +2 |
 | core | Archivio | (2, -42.6) | chiave: nucleo |
 | city_vault | Citta' Copiata (ingresso) | (-1.8, 36.3) | cuori +1 |
+| city_paper | Citta' Copiata (ingresso) | (-3.2, 30.6) | chiave: la Sagoma |
 | city_seal_water | Chiuse | (-26, 28.6) | chiave: sigillo della goccia |
 | city_vial | Chiuse | (-15.2, 60.4) | fiaschette +1 |
 | city_seal_light | Lanternai | (25.4, 60.3) | chiave: sigillo della fiamma |
 | city_spring | Lanternai | (26.6, 36.4) | stamina +30 |
+| city_duo | Lanternai | (16.2, 33) | Sagoma +1 |
 | city_seal_bells | Campane | (-25.2, 72.2) | chiave: sigillo della campana |
 | city_powder | Campane | (-1, 57.45) | bombe +2 |
 | city_seal_works | Calchi | (25.2, 72.2) | chiave: sigillo della mano |
@@ -92,8 +96,10 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 | isle_feather | Crinale del Vento | (26.8, 150.6) | fiaschette +1 |
 | isle_salt | Saline | (-26.2, 233) | chiave: nome del Sale |
 | isle_pearl | Saline | (-27, 185.75) | cuori +1 |
+| isle_duo_salt | Saline | (-26.2, 194.2) | Sagoma +1 |
 | isle_wreck | Relitti | (26.2, 226) | chiave: nome dei Relitti |
 | isle_rum | Relitti | (21.8, 186.4) | bombe +2 |
+| isle_duo_wreck | Relitti | (17, 211.2) | Sagoma +1 |
 | isle_page | Il Bianco | (0, 225.4) | chiave: il tavolo del Primo, finale |
 
 ## Porte e cancelli
@@ -184,20 +190,20 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 - **Osservatorio**: 2 sentinelle, 2 guardiani, 1 bruti, 3 scattanti
 - **Gallerie**: 2 guardiani, 2 scattanti, 1 bruti
 - **Citta' Copiata (ingresso)**: 1 scudieri, 1 scattanti
-- **Campane**: 1 guardiani, 1 scudieri, 2 scattanti, 1 sentinelle, 1 rammendatori, 1 Il Campanaro
+- **Campane**: 1 guardiani, 1 scudieri, 2 scattanti, 1 scriba, 1 rammendatori, 1 Il Campanaro
 - **Piazza**: 2 guardiani
-- **Chiuse**: 2 scattanti, 1 bruti, 2 sentinelle, 1 fuochisti, 1 scudieri, 1 La Diga
+- **Chiuse**: 2 scattanti, 1 bruti, 2 sentinelle, 1 forzieri falsi, 1 fuochisti, 1 scudieri, 1 La Diga
 - **Lanternai**: 1 fuochisti, 2 sentinelle, 1 scattanti, 1 rammendatori, 1 Il Faro
 - **Calchi**: 1 guardiani, 1 scudieri, 3 scattanti, 1 Calco Zero, 1 fuochisti, 1 rammendatori, 1 sentinelle
 - **Torre**: 1 altro Cartografo
-- **Margine**: 6 macchie, 1 scudieri, 1 rammendatori, 1 fuochisti, 1 La Gomma
+- **Margine**: 6 macchie, 1 scudieri, 1 rammendatori, 1 scriba, 1 forzieri falsi, 1 La Gomma
 - **Bosco di Rovi**: 3 rovi, 2 scattanti, 1 rammendatori, 1 Il Cervo di Rovi
-- **Crinale del Vento**: 4 gabbiani, 1 sentinelle, 1 La Banderuola
-- **Saline**: 3 granchi, 1 fuochisti, 1 sentinelle, 1 La Regina di Sale
-- **Relitti**: 3 annegati, 1 scudieri, 1 macchie, 1 Il Capitano
+- **Crinale del Vento**: 4 gabbiani, 1 scriba, 1 La Banderuola
+- **Saline**: 3 granchi, 1 fuochisti, 1 meduse, 1 La Regina di Sale
+- **Relitti**: 3 annegati, 2 meduse, 1 forzieri falsi, 1 Il Capitano
 - **Il Bianco**: 1 Il Bianco
 
-Totali: 22 santuari, 39 forzieri, 46 pagine, 22 porte, 111 nemici.
+Totali: 22 santuari, 43 forzieri, 46 pagine, 22 porte, 114 nemici.
 
 ## Opzioni utili per provare
 

@@ -114,8 +114,8 @@ fn guardian() -> String {
 }
 
 /// Tipi di nemico noti al gioco (`scripts/enemy.gd`).
-pub const ENEMY_KINDS: [&str; 24] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero", "blot", "eraser",
-    "thorn", "gull", "crab", "drowned", "stag", "vane", "queen", "captain", "blank"];
+pub const ENEMY_KINDS: [&str; 27] = ["guardian", "brute", "sentinel", "warden", "skitter", "double", "shield", "bomber", "mender", "dam", "beacon", "ringer", "zero", "blot", "eraser",
+    "thorn", "gull", "crab", "drowned", "stag", "vane", "queen", "captain", "blank", "scribe", "jelly", "mimic"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct EnemySpawn {
@@ -933,15 +933,15 @@ mod tests {
         assert_eq!(l.name, "slice");
         assert!(l.solids.len() > 15 && l.wedges.len() >= 7);
         let chests: Vec<&str> = l.props.chests.iter().map(|c| c.id.as_str()).collect();
-        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas", "city_inkwell", "city_folio", "city_quill",
-            "isle_port", "isle_wood", "isle_acorn", "isle_wind", "isle_feather", "isle_salt", "isle_pearl", "isle_wreck", "isle_rum", "isle_page"]);
-        assert_eq!(l.props.enemies.len(), 111);
+        assert_eq!(chests, ["lantern", "heart", "cog", "sigil", "well", "flask", "edge", "ember", "bloom", "seedpod", "lens", "star", "bombs", "hook", "vein", "cache", "core", "city_vault", "city_paper", "city_seal_water", "city_vial", "city_seal_light", "city_spring", "city_duo", "city_seal_bells", "city_powder", "city_seal_works", "city_atlas", "city_inkwell", "city_folio", "city_quill",
+            "isle_port", "isle_wood", "isle_acorn", "isle_wind", "isle_feather", "isle_salt", "isle_pearl", "isle_duo_salt", "isle_wreck", "isle_rum", "isle_duo_wreck", "isle_page"]);
+        assert_eq!(l.props.enemies.len(), 114);
         let kinds: Vec<&str> = l.props.enemies.iter().map(|e| e.kind.as_str()).collect();
         // I primi 5 non cambiano mai posizione nell'array: i test li indirizzano per indice.
         assert_eq!(kinds.iter().filter(|k| **k == "double").count(), 1);
         assert_eq!(
             kinds[..40],
-            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "sentinel", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter", "guardian", "skitter", "brute", "guardian", "skitter"]
+            ["guardian", "guardian", "guardian", "sentinel", "brute", "sentinel", "sentinel", "guardian", "guardian", "warden", "sentinel", "sentinel", "guardian", "brute", "guardian", "guardian", "sentinel", "skitter", "brute", "skitter", "skitter", "skitter", "skitter", "skitter", "sentinel", "brute", "guardian", "sentinel", "sentinel", "guardian", "guardian", "brute", "skitter", "skitter", "skitter", "guardian", "skitter", "brute", "guardian", "skitter"]
         );
         assert_eq!(l.props.shrines.len(), 22);
         assert_eq!(l.props.notes.len(), 46);
@@ -1531,6 +1531,19 @@ mod tests {
         let mut broken = slice();
         broken.props.portals[0].requires = "boh".into();
         assert!(broken.check_structure().unwrap_err().contains("passaggio"));
+    }
+
+    /// Le lastre doppie vogliono la Sagoma: la si trova prima, e nessuna apre qualcosa che serva a finire il gioco.
+    #[test]
+    fn the_paper_double_comes_before_its_plates_and_the_plates_are_optional() {
+        let l = slice();
+        let a = analyze(&l);
+        let at = |i: &str| a.first_stage_with(i).unwrap_or_else(|| panic!("{i} mai raggiunto"));
+        for (plate, chest) in [("duo_lights", "city_duo"), ("duo_salt", "isle_duo_salt"), ("duo_wreck", "isle_duo_wreck")] {
+            assert!(at("chest:city_paper") <= at(&format!("stroke:{plate}")), "{plate}");
+            assert_eq!(l.props.chests.iter().find(|c| c.id == chest).unwrap().requires.as_deref(), Some(plate));
+            assert!(l.props.gates.iter().all(|g| g.opened_by != plate) && l.props.bridges.iter().all(|b| b.requires != plate), "{plate} non deve bloccare la strada");
+        }
     }
 
     /// Fasi della Citta' Copiata (dopo il nucleo): vedi tools/make_city.py.

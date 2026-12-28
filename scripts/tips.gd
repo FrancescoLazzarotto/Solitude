@@ -11,6 +11,9 @@ const TIPS := {
 	"heal": {"text": "Ti resta un cuore. Usa {heal} per bere una fiaschetta e curarti:\nci vuole un attimo, meglio farlo lontano dai nemici.", "secs": 5.5},
 	"guard": {"text": "Lo scudo ferma i colpi da davanti: aggiralo, colpisci mentre recupera,\noppure tieni premuto {attack} e sfondalo.", "secs": 5.5},
 	"mender": {"text": "Quello piccolo ripara gli altri: conviene fermarlo per primo.\nIl rampino lo trascina fin da te.", "secs": 5.0},
+	"scribe": {"text": "Lo Scriba scrive in linea retta: scansati di lato.\nSe gli arrivi addosso si riscrive più in là, ma poi per un po' non può più farlo.", "secs": 5.5},
+	"jelly": {"text": "Quando la Medusa si accende non toccarla: scotta.\nAspetta che si spenga, o colpiscila col colpo caricato.", "secs": 5.0},
+	"decoy": {"text": "La Sagoma resta dove la lasci e i nemici inseguono lei. Si strappa presto.\nE pesa quanto te, se serve qualcuno che stia fermo in un posto.", "secs": 6.5},
 	"parry": {"text": "{parry} para i colpi, se premi un attimo prima che arrivino:\nil nemico resta stordito. Vale anche per i proiettili.", "secs": 6.0},
 	"map": {"text": "Usa {map} per aprire la mappa: si disegna da sola mentre esplori.\n{notebook} apre il taccuino con le pagine trovate.", "secs": 6.0},
 }
@@ -101,9 +104,13 @@ func update(hud: Node, player: Node, enemies: Array, now: float) -> void:
 			return
 		if str(e.get("kind")) == "mender" and int(e.get("state")) != int(e.State.IDLE) and show_once("mender", hud):
 			return
+		if str(e.get("kind")) in ["scribe", "jelly"] and int(e.get("state")) != int(e.State.IDLE) and show_once(str(e.get("kind")), hud):
+			return
 		if windup and show_once("dodge", hud):
 			return
 	if int(player.get("hp")) <= 1 and int(player.get("max_hp")) > 1 and int(player.get("flasks")) > 0 and show_once("heal", hud):
+		return
+	if str(player.call("current_tool")) == "decoy" and show_once("decoy", hud):
 		return
 	# La mappa: dopo un po' di esplorazione, una volta sola.
 	if now >= 90.0 and show_once("map", hud):

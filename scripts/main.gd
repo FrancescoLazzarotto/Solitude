@@ -32,6 +32,10 @@ const SeaShader := preload("res://shaders/sea.gdshader")
 const Profile := preload("res://scripts/profile.gd")
 const RushScript := preload("res://scripts/rush.gd")
 const GuideScript := preload("res://scripts/guide.gd")
+const DecoyScript := preload("res://scripts/decoy.gd")
+const DECOY_RECHARGE := 9.0
+const DECOY_SPLASH := 2.6
+const DECOY_BETTER := ["La Sagoma dura di più, e ci vogliono tre colpi per strapparla.", "Ora puoi lasciare due Sagome insieme.", "Quando si strappa, la Sagoma schizza inchiostro: ferisce e stordisce chi le sta addosso."]
 const GridPuzzle := preload("res://scripts/grid_puzzle.gd")
 const ISLES_Z := 135.0   ## da qui in giu' (z) comincia l'Arcipelago: mare al posto dell'abisso
 const SEA_Y := -1.6
@@ -50,7 +54,7 @@ const BLAST_SELF_RADIUS := 1.5   ## il robot si fa male solo se resta vicino
 const BLAST_DAMAGE := 3
 const CULL_RADIUS := 20.0        ## oltre questa distanza dal robot un oggetto e' di sicuro fuori schermo
 const PULL_RANGE := 6.5          ## portata del rampino sui nemici
-const TOOL_KEYS := ["bombs", "hook"]   ## chiavi che sono anche strumenti
+const TOOL_KEYS := ["bombs", "hook", "decoy"]   ## chiavi che sono anche strumenti
 const HOOK_LINE := 1.1                 ## altezza della fune: deve coincidere con HOOK_LINE in level.rs
 const WATER_LOW := -2.3
 const WATER_HIGH := -0.36
@@ -166,6 +170,10 @@ var _mirror_its: Array[Node3D] = []
 var _beams: Array[Dictionary] = []     ## {node, grants, its}
 var _bells: Array[Dictionary] = []     ## {grants, progress, bells}
 var _waters: Array[Dictionary] = []    ## {key, mesh}
+var decoys := 1                       ## Sagome pronte
+var _decoy_t := 0.0
+var fooled := 0                       ## nemici battuti mentre inseguivano una Sagoma
+var mimics := 0                       ## forzieri falsi smascherati
 var _strokes: Array[Dictionary] = []   ## {node, grants, data}
 var _erasable: Array[Dictionary] = []   ## lastre dell'arena: {body, col, mat, center, t}
 var _abyss: MeshInstance3D
@@ -1512,6 +1520,63 @@ func _on_tool_requested(tool: String) -> void:
 		throw_bomb()
 	elif tool == "hook":
 		fire_hook()
+	elif tool == "decoy":
+		place_decoy()
+
+
+# --- La Sagoma ---
+
+## Quante lastre doppie si sono aperte: ognuna migliora la Sagoma (decoy.gd).
+func decoy_level() -> int:
+	var n := 0
+	for id in chests_opened:
+		n += int((_chest_data[id].get("bonus", {}) as Dictionary).get("decoy", 0))
+	return mini(n, 3)
+
+
+func decoy_max() -> int:
+	return 2 if decoy_level() >= 2 else 1
+
+
+## Lascia un doppio di carta dove sta il robot. Non finiscono: si aspetta che il foglio nuovo si asciughi.
+func place_decoy() -> bool:
+	if decoys < 1:
+		hud.toast("Il foglio non è ancora asciutto: un momento.", 1.2)
+		return false
+	if not player.is_on_floor():
+		return false
+	decoys -= 1
+	var d: StaticBody3D = DecoyScript.new()
+	d.host = self
+	d.level = decoy_level()
+	d.position = player.global_position
+	d.torn.connect(_on_decoy_torn)
+	add_child(d)
+	_sync_hud()
+	return true
+
+
+func _on_decoy_torn(pos: Vector3) -> void:
+	if decoy_level() < 3:
+		return
+	Fx.burst(pos + Vector3(0, 0.5, 0), Color(0.16, 0.14, 0.26), 40, 1.8)
+	Fx.flash(pos, DECOY_SPLASH)
+	Audio.play(&"boom", pos, -5.0, 1.5)
+	for e in enemies:
+		if e.alive and e.global_position.distance_to(pos) < DECOY_SPLASH + 0.4:
+			e.take_damage(1, pos)
+			if e.kind not in e.BOSSES:
+				e.stun(1.3)
+
+
+func _tick_decoys(delta: float) -> void:
+	if not keys.has("decoy") or decoys >= decoy_max():
+		return
+	_decoy_t += delta
+	if _decoy_t >= DECOY_RECHARGE:
+		_decoy_t = 0.0
+		decoys += 1
+		_sync_hud()
 
 
 func throw_bomb() -> void:
@@ -1682,6 +1747,9 @@ func _build_player() -> void:
 func _build_enemies() -> void:
 	for e: Dictionary in _props["enemies"]:
 		var en := _spawn_enemy(LevelData.v3(e["pos"]), str(e.get("kind", "guardian")), str(e.get("grants", "")), str(e.get("group", "")))
+		if e.has("yaw"):
+			en.spawn_yaw = float(e["yaw"])
+			en._visual.rotation_degrees.y = en.spawn_yaw
 		if e.has("toast"):
 			en.set_meta("toast", str(e["toast"]))
 
@@ -2030,7 +2098,7 @@ func _sync_hud() -> void:
 	hud.set_hp(player.hp, player.max_hp)
 	hud.set_stamina(player.stamina, player.max_stamina)
 	hud.set_flasks(player.flasks, player.max_flasks)
-	hud.set_tool(player.current_tool(), player.bombs)
+	hud.set_tool(player.current_tool(), decoys if player.current_tool() == "decoy" else player.bombs)
 
 
 # ===========================================================================
@@ -2041,6 +2109,7 @@ func _process(delta: float) -> void:
 	_update_tint(delta)
 	if not ending_reached:
 		play_time += delta
+		_tick_decoys(delta)
 	if not ending_reached and not _dying and rush == null:   # nella sfida il titolo e' il nome del guardiano
 		_update_zone_title(delta)
 	_update_scenes(delta)
@@ -2180,6 +2249,15 @@ func reset_enemies() -> void:
 
 func _on_enemy_defeated(e: CharacterBody3D) -> void:
 	kills += 1
+	if e.has_meta("fooled"):
+		e.remove_meta("fooled")
+		fooled += 1
+	if e.kind == "mimic":
+		mimics += 1
+		player.flasks = mini(player.max_flasks, player.flasks + 1)
+		player.bombs = player.max_bombs
+		_sync_hud()
+		hud.toast("Dentro, dopotutto, qualcosa c'era: una fiaschetta e polvere per le bombe.", 4.0)
 	if not BOSS_NAMES.has(e.kind):
 		return
 	Profile.beat(e.kind)
@@ -2198,7 +2276,7 @@ func trophy_state() -> Dictionary:
 	var cracked := _gates.values().filter(func(g: Dictionary) -> bool: return g["crack"]).size()
 	return {"keys": keys, "flags": flags, "notes": Vector2i(notes_found.size(), _notes.size()), "chests": Vector2i(chests_opened.size(), chest_its.size()),
 		"quests": Vector2i(quests_done(), _quests.size()), "walls": Vector2i(walls_broken.size(), cracked), "map": map_view.percent() if map_view != null else 0,
-		"parries": player.parries, "kills": kills, "clean": clean_win, "deaths": deaths, "time": play_time, "plus": plus}
+		"parries": player.parries, "kills": kills, "fooled": fooled, "mimics": mimics, "clean": clean_win, "deaths": deaths, "time": play_time, "plus": plus}
 
 
 ## Confronta la partita con gli obiettivi e annuncia quelli nuovi. Si chiama a ogni salvataggio.
@@ -2298,7 +2376,12 @@ func open_chest(id: String) -> void:
 	_apply_bonus(bonus)
 	if c.get("grants") != null:
 		grant_key(str(c["grants"]))
-	hud.toast(str(c.get("toast", "")), 5.0)
+	var words := Lang.t(str(c.get("toast", "")))
+	if bonus.has("decoy"):   # i forzieri delle lastre si aprono in qualunque ordine: cosa migliora dipende da quanti sono
+		words += "\n" + Lang.t(DECOY_BETTER[clampi(decoy_level() - 1, 0, 2)])
+		decoys = decoy_max()
+		_sync_hud()
+	hud.toast(words, 5.0)
 	Audio.play(&"chest_open", it.global_position)
 	Audio.play(StringName(str(c.get("sfx", "item_get"))), player.global_position, -3.0)
 	_autosave()
@@ -2638,6 +2721,8 @@ func get_save_data() -> Dictionary:
 		"news": _news.keys(),
 		"plus": plus,
 		"kills": kills,
+		"fooled": fooled,
+		"mimics": mimics,
 		"parries": player.parries,
 		"clean": clean_win,
 	}
@@ -2744,6 +2829,8 @@ func apply_save_data(d: Dictionary) -> void:
 	var pt: Variant = d.get("play_time", 0.0)
 	play_time = clampf(float(pt), 0.0, 3600000.0) if ((pt is float or pt is int) and is_finite(float(pt))) else 0.0
 	kills = clampi(SaveGame._num(d, "kills", 0), 0, 999999)
+	fooled = clampi(SaveGame._num(d, "fooled", 0), 0, 999999)
+	mimics = clampi(SaveGame._num(d, "mimics", 0), 0, 999999)
 	player.parries = clampi(SaveGame._num(d, "parries", 0), 0, 999999)
 	clean_win = d.get("clean", false) is bool and bool(d.get("clean", false))
 	var chose := "end_finish" in flags or "end_leave" in flags or "end_share" in flags

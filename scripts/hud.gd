@@ -215,11 +215,14 @@ func set_tool(id: String, count: int) -> void:
 	_tool.visible = id != ""
 	if id == "":
 		return
-	_tool_icon.kind = "bomb" if id == "bombs" else "hook"
-	_tool_icon.color = Color(1.0, 0.55, 0.25) if id == "bombs" else Color(0.5, 1.0, 0.75)
-	_tool_icon.modulate.a = 0.4 if id == "bombs" and count <= 0 else 1.0
+	_tool_icon.kind = {"bombs": "bomb", "decoy": "decoy"}.get(id, "hook")
+	_tool_icon.color = {"bombs": Color(1.0, 0.55, 0.25), "decoy": Color(0.95, 0.92, 0.84)}.get(id, Color(0.5, 1.0, 0.75))
+	_tool_icon.modulate.a = 0.4 if id != "hook" and count <= 0 else 1.0
 	_tool_icon.queue_redraw()
-	_tool_text.text = "×%d" % count if id == "bombs" else Lang.t("Rampino")
+	match id:
+		"bombs": _tool_text.text = "×%d" % count
+		"decoy": _tool_text.text = Lang.t("Sagoma") + (" ×%d" % count if count > 1 else "")
+		_: _tool_text.text = Lang.t("Rampino")
 
 
 func set_stamina(current: float, maximum: float) -> void:

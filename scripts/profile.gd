@@ -28,6 +28,8 @@ const TROPHIES := [
 	["walls", "Pietre rimesse in fretta", "Abbatti tutti i muri crepati.", false],
 	["parry", "Un attimo prima", "Para 30 colpi in una partita.", false],
 	["kills", "Per educazione", "Sconfiggi 200 nemici in una partita.", false],
+	["fooled", "Un altro che non sei", "Batti 5 nemici mentre inseguono la tua Sagoma, in una partita.", false],
+	["mimics", "Non tutto si apre", "Smaschera tre forzieri falsi in una partita.", false],
 	["clean", "Senza una piega", "Batti un guardiano senza farti colpire.", false],
 	["steady", "Passo leggero", "Arriva in fondo con al massimo tre cadute.", false],
 	["swift", "So già la strada", "Arriva in fondo in meno di due ore.", false],
@@ -122,7 +124,7 @@ static func earned(s: Dictionary) -> Array[String]:
 		var c: Vector2i = s[f[1]]
 		if c.y > 0 and c.x >= c.y:
 			out.append(f[0])
-	for f: Array in [["map", int(s["map"]) >= 95], ["parry", int(s["parries"]) >= 30], ["kills", int(s["kills"]) >= 200], ["clean", bool(s["clean"])],
+	for f: Array in [["map", int(s["map"]) >= 95], ["parry", int(s["parries"]) >= 30], ["kills", int(s["kills"]) >= 200], ["fooled", int(s.get("fooled", 0)) >= 5], ["mimics", int(s.get("mimics", 0)) >= 3], ["clean", bool(s["clean"])],
 			["steady", done and int(s["deaths"]) <= 3], ["swift", done and float(s["time"]) < 7200.0], ["plus", done and int(s["plus"]) > 0]]:
 		if f[1]:
 			out.append(f[0])

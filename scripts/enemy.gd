@@ -158,6 +158,24 @@ const KINDS := {
 		"lunge_speed": 12.0, "lunge_time": 0.26, "recover": 1.15, "stagger": 0.15, "knockback": 1.0,
 		"hit_range": 2.1, "damage": 1, "scale": 1.5, "color": Color(0.34, 0.5, 0.58), "pitch": 0.5, "armor": true,
 	},
+	"scribe": {
+		# Scriba: scrive una riga di punte che corre verso il robot. Se gli si arriva addosso si cancella e si riscrive piu' in la'.
+		"hp": 3, "aggro": 10.0, "deaggro": 14.0, "speed": 2.2, "trigger": 7.5, "windup": 0.9,
+		"lunge_speed": 0.0, "lunge_time": 0.0, "recover": 1.9, "stagger": 0.45, "knockback": 5.0,
+		"hit_range": 1.0, "damage": 1, "scale": 1.0, "color": Color(0.34, 0.27, 0.42), "pitch": 1.25,
+	},
+	"jelly": {
+		# Medusa: va alla deriva, poi si accende. Da accesa non si tocca (scotta chi la colpisce); da spenta e' indifesa.
+		"hp": 3, "aggro": 8.5, "deaggro": 13.0, "speed": 1.8, "trigger": 2.9, "windup": 0.8,
+		"lunge_speed": 2.3, "lunge_time": 1.25, "recover": 1.7, "stagger": 0.4, "knockback": 5.0,
+		"hit_range": 1.55, "damage": 1, "scale": 1.05, "color": Color(0.5, 0.46, 0.72), "pitch": 1.8,
+	},
+	"mimic": {
+		# Forziere falso: sta fermo finche' non lo si sfiora. Indizi: non fa luce intorno, e il coperchio ogni tanto respira.
+		"hp": 5, "aggro": 1.9, "deaggro": 12.0, "speed": 3.5, "trigger": 2.5, "windup": 0.6,
+		"lunge_speed": 10.0, "lunge_time": 0.24, "recover": 1.15, "stagger": 0.3, "knockback": 4.0,
+		"hit_range": 1.5, "damage": 1, "scale": 1.0, "color": Color(0.17, 0.21, 0.28), "pitch": 0.75,
+	},
 	"blank": {
 		# Il Bianco: cancella, chiude in un cerchio, soffia via. Quando gli resta poco non prende piu' fiato tra una mossa e l'altra.
 		"hp": 24, "aggro": 12.0, "deaggro": 30.0, "speed": 3.2, "trigger": 3.0, "windup": 0.85,
@@ -173,6 +191,7 @@ const PLANS := {
 	"ringer": ["ring", "lunge", "rings"],
 	"zero": ["lunge", "bombs", "lunge", "ring"],
 	"bomber": ["bomb"],
+	"scribe": ["line", "line", "chase"],
 	"stag": ["charge", "roots", "lunge", "charge"],
 	"vane": ["lunge", "gust", "volley", "lunge", "spiral"],
 	"queen": ["lunge", "crown", "lunge", "ring", "crown"],
@@ -187,6 +206,8 @@ const PATTERN_CFG := {
 	"spiral": {"windup": 1.0, "recover": 2.6},
 	"bombs": {"windup": 0.9, "recover": 1.7},
 	"bomb": {"windup": 0.8, "recover": 2.0},
+	"line": {"windup": 0.9, "recover": 1.9},
+	"chase": {"windup": 0.9, "recover": 2.6},
 	"charge": {"windup": 1.0, "recover": 1.5, "lunge_speed": 14.0, "lunge_time": 0.6},
 	"roots": {"windup": 0.8, "recover": 2.3},
 	"crown": {"windup": 0.9, "recover": 2.0},
@@ -194,8 +215,10 @@ const PATTERN_CFG := {
 }
 const RANGED_TRIGGER := 6.5
 const BOSSES := ["warden", "double", "dam", "beacon", "ringer", "zero", "eraser", "stag", "vane", "queen", "captain", "blank"]
-const FLYERS := ["eraser", "gull", "blank"]   ## si librano: il vuoto non li riguarda
+const FLYERS := ["eraser", "gull", "blank", "jelly"]   ## si librano: il vuoto non li riguarda
 const HEAVY_KINDS := ["brute", "sentinel", "warden", "double", "dam", "beacon", "ringer", "zero", "eraser", "blot", "stag", "vane", "queen", "captain", "blank"]   # il rampino non li smuove
+const BLINK_DIST := 2.7       ## lo Scriba si riscrive altrove se il robot gli arriva cosi' vicino
+const BLINK_COOLDOWN := 4.5
 const DODGE_TIME := 0.26
 const DODGE_COOLDOWN := 3.4
 const LOOK_EVERY := 0.15    ## ogni quanto controlla se vede il robot
@@ -257,6 +280,10 @@ var _dodge_cd := 0.0
 var _dodge_dir := Vector3.ZERO
 var _rose := false        ## l'Annegato si e' gia' rialzato
 var _side := 1.0          ## verso in cui gira il gabbiano o si sposta il granchio
+var spawn_yaw := 0.0      ## il forziere falso guarda dalla parte giusta
+var _robot: Node3D        ## il bersaglio vero, mentre insegue una Sagoma
+var _lid: Node3D          ## coperchio del forziere falso
+var _blink_cd := 0.0
 var _spinner: Node3D      ## la freccia della Banderuola
 var _model: Node3D
 var _col: CollisionShape3D
@@ -286,6 +313,7 @@ func _ready() -> void:
 	add_child(_col)
 
 	_visual = Node3D.new()
+	_visual.rotation_degrees.y = spawn_yaw
 	add_child(_visual)
 	_model = Node3D.new()
 	_model.scale = Vector3.ONE * sc
@@ -345,6 +373,15 @@ func _build_walker_model() -> void:
 			_legs.append(_add_mesh(Fx.cached_mesh("enemy_legs_%d" % i, _leg_pair.bind(i)), _body_mat, Vector3(0, 0.42, 0)))
 	elif kind in ["guardian", "brute", "warden", "shield", "bomber", "dam", "zero"]:
 		_wheels = _add_mesh(Fx.cached_mesh("enemy_wheels", _wheel_pair), _body_mat, Vector3(0, 0.25, 0))
+	if kind == "mimic":
+		_lid = _add_mesh(Fx.cached_mesh("enemy_mimic_lid", _mimic_lid), _body_mat, Vector3(0, 0.5, 0.3))
+		var band := _add_mesh(Fx.cached_mesh("enemy_mimic_band", func() -> Mesh:
+			var k := MeshKit.new(true)
+			k.box(Vector3(0.12, 0.29, 0.68), 0.11, Vector3(0, 0.1, -0.3))
+			k.box(Vector3(0.2, 0.2, 0.08), 0.03, Vector3(0, -0.04, -0.63))
+			return k.mesh()), _eye_mat, Vector3.ZERO)
+		_model.remove_child(band)
+		_lid.add_child(band)
 	if kind == "vane":
 		_spinner = _add_mesh(Fx.cached_mesh("enemy_vane_arrow", func() -> Mesh:
 			var k := MeshKit.new(true)
@@ -539,6 +576,29 @@ static func _walker_body(k_kind: String) -> Mesh:
 			for sx: float in [-1.0, 1.0]:
 				k.frustum(0.1, 0.12, 0.46, 6, Vector3(0.4 * sx, 0.66, -0.02), dark, Basis(Vector3.RIGHT, -1.0) * Basis(Vector3.BACK, 0.3 * sx) * Basis(Vector3.RIGHT, PI * 0.8))
 				k.box(Vector3(0.24, 0.16, 0.36), 0.05, Vector3(0.17 * sx, 0.08, -0.04), dark)
+		"scribe":   # una tonaca di carta, un cappuccio, la penna piu' lunga di lui
+			k.frustum(0.44, 0.26, 0.7, 9, Vector3(0, 0.1, 0))
+			k.frustum(0.5, 0.42, 0.1, 9, Vector3(0, 0.04, 0), dark)
+			k.frustum(0.3, 0.16, 0.2, 9, Vector3(0, 0.8, 0), light)
+			k.frustum(0.24, 0.08, 0.4, 8, Vector3(0, 0.94, 0.02), light, Basis(Vector3.RIGHT, 0.25))
+			k.frustum(0.17, 0.17, 0.03, 8, Vector3(0, 1.08, -0.14), Color(0.1, 0.1, 0.12), Basis(Vector3.RIGHT, -PI * 0.5))
+			k.frustum(0.035, 0.02, 1.25, 5, Vector3(0.44, 0.12, -0.2), Color(2.2, 2.0, 1.5), Basis(Vector3.BACK, -0.16))
+			k.box(Vector3(0.2, 0.62, 0.03), 0.01, Vector3(0.7, 1.32, -0.2), Color(2.6, 2.6, 2.6), Basis(Vector3.BACK, -0.3))
+			k.box(Vector3(0.46, 0.34, 0.05), 0.02, Vector3(-0.32, 0.66, -0.34), Color(2.4, 2.3, 1.9), Basis(Vector3.RIGHT, -0.7))   # il foglio
+			for i in range(3):
+				k.box(Vector3(0.3, 0.02, 0.05), 0.0, Vector3(-0.32, 0.7 + 0.07 * (i - 1), -0.38 + 0.055 * (i - 1)), Color(0.3, 0.3, 0.4), Basis(Vector3.RIGHT, -0.7))
+		"jelly":   # una campana di vetro soffiato e sette fili
+			k.lathe(PackedVector2Array([Vector2(0.0, 0.62), Vector2(0.3, 0.6), Vector2(0.52, 0.54), Vector2(0.54, 0.68), Vector2(0.46, 0.9), Vector2(0.28, 1.06), Vector2(0, 1.12)]), 14, Vector3.ZERO, Color.WHITE, light)
+			for i in range(7):
+				var b := Basis(Vector3.UP, TAU * i / 7.0)
+				k.frustum(0.05, 0.012, 0.5 + 0.12 * (i % 2), 5, b * Vector3(0.34, 0.6, 0), light, b * Basis(Vector3.BACK, PI - 0.16))
+			k.frustum(0.14, 0.03, 0.42, 6, Vector3(0, 0.6, 0), dark, Basis(Vector3.BACK, PI))
+		"mimic":   # identico a un forziere vero; i denti, chiuso, non si vedono
+			k.box(Vector3(0.9, 0.46, 0.6), 0.05, Vector3(0, 0.25, 0))
+			for sx: float in [-0.38, 0.38]:
+				k.box(Vector3(0.14, 0.5, 0.66), 0.03, Vector3(sx, 0.25, 0), Color(0.65, 0.65, 0.65))
+			for i in range(5):
+				k.frustum(0.05, 0.0, 0.17, 4, Vector3(-0.3 + 0.15 * i, 0.44, -0.25), Color(4.5, 4.2, 3.4))
 		"stag":   # il cervo: corpo di radici, un palco enorme
 			k.box(Vector3(0.62, 0.56, 1.1), 0.16, Vector3(0, 0.78, 0.12))
 			k.box(Vector3(0.34, 0.56, 0.34), 0.1, Vector3(0, 1.1, -0.42), Color.WHITE, Basis(Vector3.RIGHT, 0.45))
@@ -638,6 +698,16 @@ static func _walker_eye(k_kind: String) -> Mesh:
 		"blank":
 			k.frustum(0.0, 0.11, 0.14, 6, Vector3(0, 0.62, -0.32))
 			k.frustum(0.11, 0.0, 0.14, 6, Vector3(0, 0.76, -0.32))
+		"scribe":
+			for sx: float in [-0.07, 0.07]:
+				k.box(Vector3(0.07, 0.07, 0.05), 0.02, Vector3(sx, 1.1, -0.2))
+		"jelly":   # il nucleo, e un orlo che si vede da ogni lato
+			k.frustum(0.0, 0.16, 0.16, 7, Vector3(0, 0.44, 0))
+			k.frustum(0.16, 0.0, 0.16, 7, Vector3(0, 0.6, 0))
+			k.frustum(0.57, 0.57, 0.04, 14, Vector3(0, 0.6, 0))
+		"mimic":   # gli occhi nel buio, sotto il coperchio
+			for sx: float in [-0.18, 0.18]:
+				k.box(Vector3(0.12, 0.08, 0.06), 0.02, Vector3(sx, 0.5, 0.05))
 		"dam":
 			for sx: float in [-0.13, 0.13]:
 				k.box(Vector3(0.13, 0.1, 0.08), 0.03, Vector3(sx, 1.14, -0.16))
@@ -660,6 +730,15 @@ static func _walker_eye(k_kind: String) -> Mesh:
 			k.box(Vector3(0.09, 0.26, 0.1), 0.03, Vector3(0, 0.98, -0.39))
 		_:
 			k.box(Vector3(0.5, 0.11, 0.1), 0.03, Vector3(0, 0.6, -0.52))
+	return k.mesh()
+
+
+## Il coperchio del forziere falso: l'origine e' il cardine (dietro), i denti pendono davanti.
+static func _mimic_lid() -> Mesh:
+	var k := MeshKit.new(true)
+	k.box(Vector3(0.94, 0.26, 0.64), 0.11, Vector3(0, 0.1, -0.3))
+	for i in range(4):
+		k.frustum(0.05, 0.0, 0.17, 4, Vector3(-0.23 + 0.153 * i, 0.02, -0.54), Color(4.5, 4.2, 3.4), Basis(Vector3.RIGHT, PI))
 	return k.mesh()
 
 
@@ -744,6 +823,20 @@ func _animate(delta: float) -> void:
 	elif kind == "gull":   # in quota mentre gira, rasoterra quando si butta o riprende fiato
 		var high := 0.75 if state in [State.IDLE, State.CHASE, State.WINDUP] else -0.45
 		_visual.position.y = lerpf(_visual.position.y, high + sin(_anim_t * 5.0) * 0.08, 1.0 - exp(-9.0 * delta))
+	elif kind == "jelly":
+		_visual.position.y = 0.12 + sin(_anim_t * 2.4) * 0.12
+		var pulse := sin(_anim_t * (16.0 if state in [State.WINDUP, State.ATTACK] else 3.4)) * 0.07
+		_model.scale = Vector3(1.0 + pulse, 1.0 - pulse, 1.0 + pulse) * sc * (1.15 if state == State.ATTACK else 1.0)
+	elif kind == "scribe":
+		_visual.position.y = 0.06 + sin(_anim_t * 3.0) * 0.05
+	elif kind == "mimic":
+		var gape := 0.0
+		match state:
+			State.IDLE: gape = maxf(0.0, sin(_anim_t * 0.9) - 0.93) * 1.6   # respira
+			State.WINDUP: gape = 1.25
+			State.ATTACK: gape = 0.0
+			_: gape = 0.35 + 0.3 * absf(sin(_anim_t * 9.0))
+		_lid.rotation.x = lerpf(_lid.rotation.x, gape, 1.0 - exp(-20.0 * delta))
 	elif kind == "blank":
 		_visual.position.y = 0.2 + sin(_anim_t * 1.7) * 0.15
 	if _spinner != null:
@@ -753,7 +846,7 @@ func _animate(delta: float) -> void:
 	var shiver := 0.0
 	match state:
 		State.IDLE:
-			yaw = sin(_anim_t * 0.7 + spawn_position.x) * 0.4
+			yaw = sin(_anim_t * 0.7 + spawn_position.x) * 0.4 if kind != "mimic" else 0.0
 		State.WINDUP:
 			var k := clampf(_t / float(_cfg["windup"]), 0.0, 1.0)
 			pitch = 0.2 * k if kind != "sentinel" else 0.0
@@ -778,6 +871,8 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < FALL_Y and kind not in FLYERS:
 		_die()   # spinto o caduto nel vuoto: il santuario lo ripristina come tutti gli altri
 		return
+	if _robot != null and (target == null or not is_instance_valid(target)):
+		target = _robot
 	if state == State.IDLE and target != null and (is_on_floor() or kind in FLYERS) and global_position.distance_squared_to(target.global_position) > SLEEP_DIST * SLEEP_DIST:
 		_model.visible = false
 		return
@@ -807,6 +902,10 @@ func _physics_process(delta: float) -> void:
 	if kind == "mender" and state in [State.CHASE, State.RECOVER]:
 		_tick_mender(delta, dir, dist)
 		return
+	if kind == "scribe":
+		_blink_cd -= delta
+		if state in [State.CHASE, State.RECOVER] and dist < BLINK_DIST and _blink_cd <= 0.0 and _blink(dir):
+			return
 	if kind == "double":
 		_dodge_cd -= delta
 		_dodge_t -= delta
@@ -855,7 +954,7 @@ func _physics_process(delta: float) -> void:
 					trigger = 0.0
 				if _next_pattern() not in ["", "lunge"]:
 					trigger = RANGED_TRIGGER   # onde e bombe partono anche da lontano
-				if kind == "bomber":   # tiene le distanze
+				if kind in ["bomber", "scribe"]:   # tiene le distanze
 					trigger = 8.0
 					if dist < 4.0:
 						velocity.x = -dir.x * float(_cfg["speed"])
@@ -981,6 +1080,15 @@ func _release_pattern() -> void:
 		"roots":   # spuntoni che inseguono il robot: ci si salva continuando a muoversi
 			for i in range(7 if enraged else 5):
 				_queue.append({"t": 0.3 * i, "do": func() -> void: _spike(target.global_position, 0.75)})
+		"line":   # una riga scritta in fretta: corre dritta, ci si salva di lato
+			var way := _aim_at_target()
+			var from := global_position
+			for i in range(6):
+				var at := from + way * (1.6 + 1.35 * i)
+				_queue.append({"t": 0.11 * i, "do": func() -> void: _spike(at, 0.7)})
+		"chase":
+			for i in range(3):
+				_queue.append({"t": 0.4 * i, "do": func() -> void: _spike(target.global_position, 0.8)})
 		"crown":   # un cerchio di spuntoni attorno al robot, poi uno al centro: bisogna uscire da un varco
 			var mid := target.global_position
 			var skip := randi() % 7
@@ -1022,12 +1130,65 @@ func _release_pattern() -> void:
 					_lob(Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.6, 1.6)) if i > 0 else Vector3.ZERO)})
 
 
+## Lo Scriba si cancella e ricompare a qualche passo, nella stessa stanza: dietro di se' o di lato, mai oltre un muro o nel vuoto.
+func _blink(dir: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.6, 0)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	for a: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.0, -2.0]:
+		var way := (-dir).rotated(Vector3.UP, a * side)
+		for far: float in [4.6, 3.2]:
+			var to := from + way * far
+			var q := PhysicsRayQueryParameters3D.create(from, to + way * 0.6)
+			q.exclude = [get_rid(), target.get_rid()]
+			if not space.intersect_ray(q).is_empty():
+				continue
+			var ok := true
+			for off: Vector3 in [Vector3.ZERO, Vector3(0.5, 0, 0), Vector3(-0.5, 0, 0), Vector3(0, 0, 0.5), Vector3(0, 0, -0.5)]:
+				var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(to + off, to + off + Vector3(0, -0.9, 0)))
+				ok = ok and not down.is_empty() and absf((down["position"] as Vector3).y - global_position.y) < 0.2
+			if not ok:
+				continue
+			_blink_cd = BLINK_COOLDOWN
+			Fx.burst(from, Color(0.25, 0.2, 0.35), 22, 1.0)
+			Audio.play(&"page_close", global_position, 0.0, 1.4)
+			global_position += way * far
+			velocity = Vector3.ZERO
+			reset_physics_interpolation()
+			Fx.burst(global_position + Vector3(0, 0.6, 0), Color(0.25, 0.2, 0.35), 22, 1.0)
+			_enter(State.CHASE)
+			return true
+	return false
+
+
+# --- La Sagoma (decoy.gd) ------------------------------------------------------------------------------------
+
+## Una Sagoma a portata: i nemici comuni la preferiscono al robot. I guardiani, e chi sta fermo da forziere, non ci cascano.
+func lure(paper: Node3D, reach: float) -> void:
+	if not alive or target == null or fooled() or kind in BOSSES or (kind == "mimic" and state == State.IDLE):
+		return
+	var d := paper.global_position - global_position
+	if absf(d.y) > LEVEL_DY or Vector2(d.x, d.z).length() > reach:
+		return
+	_robot = target
+	target = paper
+
+
+func forget(paper: Node3D) -> void:
+	if target == paper:
+		target = _robot
+
+
+func fooled() -> bool:
+	return target != null and target.is_in_group("decoys")
+
+
 func _spike(at: Vector3, delay: float) -> void:
 	var s := Node3D.new()
 	s.set_script(SpikeScript)
 	s.target = target
 	s.delay = delay
-	s.color = {"stag": Color(0.55, 0.9, 0.4), "queen": Color(1.0, 0.85, 0.9)}.get(kind, Color(0.95, 0.95, 1.0))
+	s.color = {"stag": Color(0.55, 0.9, 0.4), "queen": Color(1.0, 0.85, 0.9), "scribe": Color(0.3, 0.24, 0.42)}.get(kind, Color(0.95, 0.95, 1.0))
 	s.position = Vector3(at.x, spawn_position.y, at.z)
 	get_parent().add_child(s)
 
@@ -1151,6 +1312,8 @@ func submerged() -> bool:
 
 ## Lo scudo regge? Solo davanti, e non mentre recupera o e' stordito.
 func _guards(from_pos: Vector3) -> bool:
+	if kind == "jelly":
+		return state == State.ATTACK   # accesa: da ogni lato
 	if not bool(_cfg.get("guard", false)) or state in [State.STAGGER, State.RECOVER]:
 		return false
 	var d := from_pos - global_position
@@ -1211,7 +1374,7 @@ func _enter(new_state: State) -> void:
 	elif new_state == State.ATTACK:
 		Audio.play(&"enemy_lunge", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
 	if new_state != State.WINDUP:
-		_eye_mat.emission_energy_multiplier = 2.0
+		_eye_mat.emission_energy_multiplier = 8.0 if kind == "jelly" and new_state == State.ATTACK else 2.0
 		_visual.scale = Vector3.ONE
 
 
@@ -1345,6 +1508,9 @@ func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
 	if not heavy and _guards(from_pos):
 		Fx.burst(global_position + (from_pos - global_position).normalized() * 0.7 + Vector3(0, 0.8, 0), Color(0.9, 0.88, 0.75), 10, 0.8)
 		Audio.play(&"parry", global_position, -8.0, 0.6)
+		var hand := _robot if fooled() else target
+		if kind == "jelly" and hand != null and hand.global_position.distance_to(global_position) < 2.6:
+			hand.call("take_damage", 1, global_position)   # chi la tocca si scotta
 		return
 	if _exposed:
 		_exposed = false
@@ -1386,6 +1552,8 @@ func take_damage(amount: int, from_pos: Vector3, heavy := false) -> void:
 
 func _die() -> void:
 	alive = false
+	if fooled():
+		set_meta("fooled", true)
 	_queue.clear()
 	state = State.DEAD
 	Audio.play(&"enemy_die", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
@@ -1418,13 +1586,16 @@ func reset() -> void:
 	_stun = 0.0
 	_exposed = false
 	_attacks = 0
+	_blink_cd = 0.0
+	if _robot != null:
+		target = _robot
 	_cfg = KINDS.get(kind, KINDS["guardian"])
 	_eye_mat.albedo_color = Color(1.0, 0.65, 0.15) if kind == "warden" else Color(1.0, 0.25, 0.2)
 	_eye_mat.emission = _eye_mat.albedo_color
 	_warn.scale = Vector3.ONE
 	velocity = Vector3.ZERO
 	global_position = spawn_position
-	_visual.rotation = Vector3.ZERO
+	_visual.rotation = Vector3(0, deg_to_rad(spawn_yaw), 0)
 	_visual.scale = Vector3.ONE
 	_visual.visible = true
 	_warn.visible = false
