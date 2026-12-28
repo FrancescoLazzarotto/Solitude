@@ -13,7 +13,7 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
   cinque zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio, le Gallerie) e, dopo il nucleo, la **Citta' Copiata**: 16 riquadri di
   stanze, quattro quartieri con enigmi che attraversano piu' stanze, una torre e l'Atlante. Poi il terzo atto, **l'Arcipelago**: un porto, quattro terre sul mare
   (Bosco di Rovi, Crinale del Vento, Saline, Relitti) e il Bianco, con la scelta finale. Progressione a chiavi dimostrata dal validatore Rust (20 fasi).
-- **Ventiquattro tipi di nemico**, dodici dei quali boss (il Custode, quattro guardiani di quartiere, l'altro Cartografo, la Gomma, cinque nell'Arcipelago) con telegrafo e punti deboli.
+- **Ventisette tipi di nemico**, dodici dei quali boss (il Custode, quattro guardiani di quartiere, l'altro Cartografo, la Gomma, cinque nell'Arcipelago) con telegrafo e punti deboli.
 - **Combattimento**: fendente, colpo caricato (tieni premuto: rompe la corazza), parata a tempo (rimanda anche i proiettili), rotolo.
 - **Strumenti**: bombe (muri crepati, nemici corazzati) e rampino (anelli oltre il vuoto, trascina i nemici leggeri).
 - **Incarichi**: undici, con oggetti da cercare in tutto il mondo.
