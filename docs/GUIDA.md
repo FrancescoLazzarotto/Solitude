@@ -179,7 +179,7 @@ Non e' una soluzione da giocatore ma una mappa per chi prova il gioco: coordinat
 - **Cortile e altopiano**: 3 guardiani, 1 sentinelle, 1 bruti
 - **Archivio**: 2 sentinelle, 2 guardiani, 1 Custode
 - **Cisterna**: 2 sentinelle, 1 guardiani, 1 bruti, 1 scattanti
-- **Fonderia**: 2 guardiani, 2 sentinelle, 1 bruti, 2 scattanti
+- **Fonderia**: 2 guardiani, 1 sentinelle, 3 scattanti, 1 bruti
 - **Serra**: 2 scattanti, 1 sentinelle, 1 bruti, 1 guardiani
 - **Osservatorio**: 2 sentinelle, 2 guardiani, 1 bruti, 3 scattanti
 - **Gallerie**: 2 guardiani, 2 scattanti, 1 bruti

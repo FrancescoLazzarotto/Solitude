@@ -13,6 +13,7 @@ const STEPS := [
 	["IL CUSTODE", ["warden"], 5, 120, 3],
 	["fucina", ["guardian", "skitter", "skitter"], 5, 120, 3],
 	["fucina, brace", ["brute", "sentinel"], 5, 120, 3],
+	["fucina, tutti insieme", ["brute", "sentinel", "skitter", "guardian"], 5, 120, 3],
 	["cisterna", ["guardian", "skitter", "sentinel"], 5, 120, 3],
 	["gallerie", ["guardian", "skitter", "brute"], 6, 140, 4],
 	["citta', ingresso", ["shield", "skitter"], 6, 140, 4],
