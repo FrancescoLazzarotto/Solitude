@@ -48,7 +48,7 @@ func _initialize() -> void:
 		e.set_physics_process(false)
 
 	print("=== STRUTTURA ===")
-	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 10)
+	check("il livello ha il Custode", boss != null and boss.kind == "warden" and boss.grants == "warden" and boss.max_hp == 15)
 	check("ventidue santuari (cinque in citta', due sul Margine, nove nell'Arcipelago; cortile, sala, cisterna, fonderia, osservatorio, gallerie)", main._shrines.size() == 22 and main._shrines.has("mine") and main._shrines.has("obs") and main._shrines.has("hall") and main._shrines.has("cistern") and main._shrines.has("forge"))
 	check("quarantasei pagine di lore", main._notes.size() == 46)
 	check("quarantatre forzieri (undici in citta', tre sul Margine, dodici nell'Arcipelago; lanterna, cuore, ingranaggio, sigillo, pozzo, fiaschetta, camera dei segni, brace, fiore, baccello, lente, stella, bombe, rampino, vena, scorta, nucleo)", main.chest_its.size() == 43)
@@ -121,10 +121,11 @@ func _initialize() -> void:
 	boss.reset()
 	boss.global_position = Vector3(2, 0.05, -34)
 	var speed1: float = float(boss._cfg["speed"])
-	boss.take_damage(4, Vector3(2, 0, -28))
-	check("a 6/10 PV non e' ancora infuriato", not boss.enraged and boss.hp == 6)
+	var half: int = boss.max_hp / 2
+	boss.take_damage(boss.max_hp - half - 1, Vector3(2, 0, -28))
+	check("appena sopra meta' vita non e' ancora infuriato", not boss.enraged and boss.hp == half + 1)
 	boss.take_damage(1, Vector3(2, 0, -28))
-	check("a meta' vita si infuria", boss.enraged and boss.hp == 5)
+	check("a meta' vita si infuria", boss.enraged and boss.hp == half)
 	check("e diventa piu' veloce e piu' svelto a riprendersi", float(boss._cfg["speed"]) > speed1 * 1.25 and float(boss._cfg["recover"]) < 1.15)
 	boss.take_damage(0, Vector3(2, 0, -28))
 	check("non si infuria due volte", float(boss._cfg["speed"]) < speed1 * 1.4)

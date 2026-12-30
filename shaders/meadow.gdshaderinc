@@ -1,6 +1,15 @@
 // Il colore del prato, condiviso fra il terreno e i fili d'erba: cosi' l'erba nasce dal suo stesso colore.
 // `ground_map` (calcolata al caricamento da isle_art.gd): R = ombra di contatto sotto le cose, G = sentiero.
 
+// Le nuvole passano sull'Arcipelago (z > 135): ombre larghe che scorrono su terra e mare insieme.
+float cloud_shade(sampler2D noise, vec3 pos, float time) {
+	if (pos.z < 135.0) {
+		return 1.0;
+	}
+	float n = textureLod(noise, pos.xz * 0.0046 + vec2(0.0036, 0.0021) * time, 0.0).r;
+	return mix(1.0, 0.74, smoothstep(0.54, 0.7, n));
+}
+
 vec3 meadow_color(vec3 tint, vec2 p, sampler2D noise) {
 	float broad = textureLod(noise, p * 0.023, 0.0).r;
 	float fine = textureLod(noise, p * 0.16 + 0.3, 0.0).r;

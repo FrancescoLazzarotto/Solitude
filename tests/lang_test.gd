@@ -7,7 +7,7 @@ const Settings := preload("res://scripts/settings.gd")
 const Tips := preload("res://scripts/tips.gd")
 const FIELDS := ["toast", "hint_text", "title", "text", "name", "back", "sealed", "speaker", "lines"]
 ## Parole degli script che non arrivano al giocatore, o uguali in ogni lingua.
-const NOT_TEXT := ["Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "Español", "Français", "Deutsch", "The ", "A ", "El ", "La ", "Un ", "Una ", "Lingua / Language: ", "godot-rust (gdext)", "Mozilla Public License 2.0", "serde, serde_json", "MIT / Apache 2.0", "Steam",
+const NOT_TEXT := ["DirectionalLight3D", "Contact", "Depth", "Islet", "Shafts", "Master", "Music", "SFX", "CartoAudio", "CartoLevel", "Books", "LidPivot", "ChestLight", "LeverPivot", "Vignette", "LB", "RB", "Italiano", "English", "Español", "Français", "Deutsch", "The ", "A ", "El ", "La ", "Un ", "Una ", "Lingua / Language: ", "godot-rust (gdext)", "Mozilla Public License 2.0", "serde, serde_json", "MIT / Apache 2.0", "Steam",
 	"CaveArt", "Rocks", "Rails", "ForgeIron", "Spouts", "Lava", "LavaFall", "KilnFire", "Drip1", "Drip2", "Gems", "Library", "Light3D", " · demo"]   # gli ultimi: nomi di nodi
 
 var fails := 0

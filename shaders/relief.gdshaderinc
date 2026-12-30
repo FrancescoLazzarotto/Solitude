@@ -12,7 +12,9 @@ vec3 relief(vec3 n, vec3 vpos, float h) {
 	float det = dot(px, r1);
 	vec2 slope = clamp(vec2(dFdx(h), dFdy(h)), vec2(-0.008), vec2(0.008));   // ai bordi delle celle la quota salta: niente aghi di luce
 	vec3 g = sign(det) * (slope.x * r1 + slope.y * r2);
-	return normalize(abs(det) * n - g);
+	float most = 0.8 * abs(det);   // facce quasi di taglio: mai piu' storta di cosi'
+	float len = length(g);
+	return normalize(max(abs(det), 1e-9) * n - g * (len > most ? most / max(len, 1e-9) : 1.0));
 }
 
 // Da che parte cresce `q` sulla superficie (per superfici senza assi noti: gli arredi ruotati).

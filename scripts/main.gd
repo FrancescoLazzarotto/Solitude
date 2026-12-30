@@ -26,6 +26,7 @@ const NpcScript := preload("res://scripts/npc.gd")
 const DialogueScript := preload("res://scripts/dialogue.gd")
 const FurnitureScript := preload("res://scripts/furniture.gd")
 const ContactScript := preload("res://scripts/contact.gd")
+const DepthArt := preload("res://scripts/depth_art.gd")
 const FurnitureShader := preload("res://shaders/furniture.gdshader")
 const StrokePuzzle := preload("res://scripts/stroke_puzzle.gd")
 const AbyssShader := preload("res://shaders/abyss.gdshader")
@@ -182,6 +183,7 @@ var _erasable: Array[Dictionary] = []   ## lastre dell'arena: {body, col, mat, c
 var _abyss: MeshInstance3D
 var _abyss_mat: ShaderMaterial
 var _sea_mat: ShaderMaterial
+var depth: Node3D   ## rovine, nebbia, isolotti, raggi (depth_art.gd)
 var _isles: Array[Vector4] = []        ## rettangoli delle isole (la risacca)
 var _portals: Array[Dictionary] = []   ## {data, its, mats}
 var _winds: Array[Dictionary] = []     ## {rect, push, period, on, phase, fx}
@@ -489,6 +491,10 @@ func _build_props() -> void:
 	add_child(contact)
 	_build_items()
 	_dress_isles(paint)
+	if not OS.get_cmdline_user_args().has("--carto-nodepth"):   # (flag di misura)
+		depth = DepthArt.new()
+		add_child(depth)
+		depth.build(_noise, _isles, paint, SEA_Y)
 	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)
 		decor_nodes = DecorScript.build(self, (_level.get("decor", []) as Array).filter(func(q: Dictionary) -> bool: return str(q["kind"]) != "plant" or float(q["pos"][2]) < ISLES_Z), _mat)   # sulle isole il prato lo fa isle_art.gd
 	var shelves: Array = []
@@ -1841,10 +1847,22 @@ func _build_motes() -> void:
 	pm.scale_max = 1.2
 	motes.process_material = pm
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.07, 0.07)
+	quad.size = Vector2(0.11, 0.11)
 	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _mote_texture(false)
+	mat.vertex_color_use_as_albedo = true
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
+	pm.angular_velocity_min = -50.0
+	pm.angular_velocity_max = 50.0
+	var fade := Gradient.new()   # nascono e svaniscono piano
+	fade.offsets = PackedFloat32Array([0.0, 0.18, 0.8, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = fade
+	pm.color_ramp = ramp
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(0.7, 0.9, 1.0, 0.35)
 	mat.no_depth_test = false
@@ -1853,6 +1871,30 @@ func _build_motes() -> void:
 	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(motes)
 
+
+## Un granello tondo e sfumato, oppure una fogliolina a punta con la nervatura.
+static func _mote_texture(leaf: bool) -> ImageTexture:
+	const N := 32
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in range(N):
+		for x in range(N):
+			var p := Vector2(x + 0.5, y + 0.5) / N * 2.0 - Vector2.ONE
+			var a := 0.0
+			var tone := 1.0
+			if leaf:
+				var half := 0.42 * maxf(0.0, 1.0 - p.x * p.x) * (1.0 - 0.3 * p.x)
+				a = clampf((half - absf(p.y)) * 9.0, 0.0, 1.0)
+				tone = 0.7 if absf(p.y) < 0.06 else (1.0 if p.y < 0.0 else 0.88)
+			else:
+				a = pow(clampf(1.0 - p.length(), 0.0, 1.0), 1.4)
+			img.set_pixel(x, y, Color(tone, tone, tone, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## Dove nell'aria ci sono foglie, non polvere: [colore, grandezza].
+const LEAVES := {"": [Color(0.62, 0.78, 0.35, 0.9), 2.0], "serra": [Color(0.7, 0.9, 0.4, 0.95), 2.1], "plaza": [Color(0.85, 0.72, 0.35, 0.9), 2.0], "isles": [Color(1.0, 0.82, 0.88, 0.95), 1.7],
+	"wood": [Color(0.72, 0.88, 0.38, 0.95), 2.4], "wind": [Color(0.95, 0.9, 0.6, 0.9), 2.0], "city": [Color(0.85, 0.72, 0.35, 0.9), 1.8]}
 
 ## Che cosa fluttua nell'aria, zona per zona: [colore, dimensione, spinta verticale, vento laterale, velocita'].
 const AIR := {
@@ -1878,6 +1920,7 @@ const AIR := {
 	"beyond": [Color(1.0, 1.0, 1.0, 0.8), 1.5, -0.08, 0.05, 0.2],          # pezzetti di carta che cadono come neve
 }
 var _air := "-"
+var _mote_tex: Array = []
 
 func _update_motes(id: String) -> void:
 	if motes == null or id == _air:
@@ -1885,10 +1928,16 @@ func _update_motes(id: String) -> void:
 	_air = id
 	var a: Array = AIR.get(id, AIR[""])
 	var pm := motes.process_material as ParticleProcessMaterial
-	(motes.draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color = a[0]
-	pm.scale_min = 0.5 * a[1]
-	pm.scale_max = 1.3 * a[1]
-	pm.gravity = Vector3(a[3], a[2], a[3] * 0.4)
+	if _mote_tex.is_empty():
+		_mote_tex = [_mote_texture(false), _mote_texture(true)]
+	var leafy := LEAVES.has(id)
+	var mat := motes.draw_pass_1.surface_get_material(0) as StandardMaterial3D
+	mat.albedo_texture = _mote_tex[1 if leafy else 0]
+	mat.albedo_color = LEAVES[id][0] if leafy else a[0]
+	var size: float = LEAVES[id][1] if leafy else a[1]
+	pm.scale_min = 0.6 * size
+	pm.scale_max = 1.3 * size
+	pm.gravity = Vector3(maxf(a[3], 0.1), -0.09, 0.05) if leafy else Vector3(a[3], a[2], a[3] * 0.4)
 	pm.initial_velocity_max = a[4]
 
 
@@ -1997,6 +2046,10 @@ func _update_tint(delta: float, instant := false) -> void:
 		var at_sea := player.global_position.z > ISLES_Z
 		_abyss.global_position = Vector3(player.global_position.x, SEA_Y if at_sea else -13.0, player.global_position.z)
 		_abyss.material_override = _sea_mat if at_sea else _abyss_mat
+		if depth != null:
+			var haze: Color = _tint_now["fog"]
+			var white := smoothstep(0.2, 0.38, haze.get_luminance())
+			depth.follow(player.global_position, at_sea, (haze * 1.7 + (_tint_now["ambient"] as Color) * 0.09).lerp(Color(0.5, 0.56, 0.66), white), (haze * 1.5 + (_tint_now["ambient"] as Color) * 0.42).lerp(Color(0.74, 0.77, 0.82), white), _tint_now["sun"])
 		if at_sea:
 			var pale := smoothstep(182.0, 204.0, player.global_position.z) * (1.0 - smoothstep(8.0, 14.0, absf(player.global_position.x))) * (0.35 if keys.has("blank") else 1.0)
 			_sea_mat.set_shader_parameter("deep", Color(0.04, 0.17, 0.26).lerp(_tint_now["fog"], 0.35))

@@ -15,6 +15,7 @@ const UP_AFTER := 5.0         ## e prima di risalire (piu' prudente: niente va e
 
 var step := 0
 var lean := false
+var ultra := false
 var _slow := 0.0
 var _fast := 0.0
 var _avg := 0.0
@@ -27,6 +28,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var quality := str(Settings.get_value("quality"))
 	set_lean(quality == "min" or (quality == "auto" and step >= LEAN_FROM))
+	set_ultra(quality == "ultra")
 	if quality != "auto":
 		return
 	var ms := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
@@ -39,11 +41,24 @@ func set_lean(on: bool) -> void:
 	if on == lean or get_parent() == null:
 		return
 	lean = on
+	var depth: Variant = get_parent().get("depth")
+	if depth is Node3D:
+		(depth as Node3D).call("set_lean", on)
 	for l: Node in get_parent().find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D:
 			(l as DirectionalLight3D).shadow_enabled = not on
 		else:
 			(l as Light3D).light_cull_mask = 0 if on else 0xFFFFF
+
+
+## Per schede video dedicate: le ombre arrivano fin dove arriva lo sguardo (il resto di "Ultra" sta in settings.gd).
+## (La sfocatura di profondita' e' stata provata: con il renderer mobile appanna anche il robot.)
+func set_ultra(on: bool) -> void:
+	if on == ultra or get_parent() == null:
+		return
+	ultra = on
+	for l: Node in get_parent().find_children("*", "DirectionalLight3D", true, false):
+		(l as DirectionalLight3D).directional_shadow_max_distance = 44.0 if on else 32.0
 
 
 ## Un fotogramma da `ms`. Ritorna true se la risoluzione va cambiata. (Logica separata dal motore: la prova un test.)

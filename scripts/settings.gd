@@ -12,9 +12,9 @@ const DEFAULTS := {"master": 1.0, "music": 1.0, "sfx": 1.0, "fullscreen": false,
 const DIFFICULTIES := ["easy", "normal", "hard"]
 const DIFFICULTY_NAMES := {"easy": "Facile", "normal": "Normale", "hard": "Difficile"}
 ## Risoluzione del 3D (l'interfaccia resta nitida): la leva piu' efficace su una GPU integrata.
-const QUALITIES := ["auto", "high", "medium", "low", "min"]
-const QUALITY_NAMES := {"auto": "Automatica", "high": "Alta", "medium": "Media", "low": "Bassa", "min": "Minima (senza ombre)"}
-const QUALITY_SCALE := {"auto": 1.0, "high": 1.0, "medium": 0.8, "low": 0.62, "min": 0.5}
+const QUALITIES := ["auto", "ultra", "high", "medium", "low", "min"]
+const QUALITY_NAMES := {"auto": "Automatica", "ultra": "Ultra (PC potenti)", "high": "Alta", "medium": "Media", "low": "Bassa", "min": "Minima (senza ombre)"}
+const QUALITY_SCALE := {"auto": 1.0, "ultra": 1.35, "high": 1.0, "medium": 0.8, "low": 0.62, "min": 0.5}
 ## Accessibilita'. Interruttori semplici, e due scale con pochi valori fissi.
 const SWITCHES := ["signals", "puzzle_help", "invincible", "endless_stamina"]
 const UI_SCALES := [1.0, 1.15, 1.3]
@@ -162,7 +162,9 @@ static func apply() -> void:
 			_applied_quality = current["quality"]
 			tree.root.scaling_3d_scale = float(QUALITY_SCALE[_applied_quality])
 			# Ombre piu' fitte solo con "Alta": costano il 6% del fotogramma e la differenza si vede poco.
-			RenderingServer.directional_shadow_atlas_set_size(4096 if _applied_quality == "high" else 2048, true)
+			RenderingServer.directional_shadow_atlas_set_size(8192 if _applied_quality == "ultra" else (4096 if _applied_quality == "high" else 2048), true)
+			# "Ultra": bordi lisci e disegno a risoluzione piu' alta dello schermo; le ombre lontane le mette auto_quality.gd.
+			tree.root.msaa_3d = Viewport.MSAA_4X if _applied_quality == "ultra" else Viewport.MSAA_DISABLED
 	if not Paths.is_test() and DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(current["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:

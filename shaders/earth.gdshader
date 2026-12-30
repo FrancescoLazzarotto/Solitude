@@ -125,12 +125,12 @@ void fragment() {
 		vec2 es = rim(UV, UV2, 0.08, 0.03);
 		s += abs(wn.y) > 0.6 || abs(wn.x) > abs(wn.z) ? es.yx : es;
 	}
-	h *= smoothstep(0.0, 0.2, abs(wn.y - 0.5));   // fra il prato e la roccia il disegno cambia: li' niente rilievo
 	vec3 flat_n = NORMAL;
 	float sharp = 1.0 - smoothstep(0.03, 0.07, fw);   // da lontano il disegno si spiana
 	NORMAL = tilted(relief(flat_n, VERTEX, h * sharp), wnrm, s * sharp, VIEW_MATRIX);
+	NORMAL = normalize(mix(flat_n, NORMAL, smoothstep(0.15, 0.4, abs(wn.y - 0.5))));   // sull'orlo fra prato e roccia il disegno cambia: li' niente rilievo
 	col *= relief_light(flat_n, NORMAL, VIEW_MATRIX);
-	ALBEDO = col;
+	ALBEDO = col * cloud_shade(noise_tex, wpos, TIME);
 	ROUGHNESS = kind == 1 ? 0.55 : 0.92;
 	SPECULAR = kind == 1 ? 0.4 : 0.15;
 }

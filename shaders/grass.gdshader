@@ -30,6 +30,7 @@ void vertex() {
 	vec2 touch = textureLod(ground_map, (root - ground_rect.xy) / ground_rect.zw, 0.0).rg;
 	vec3 base = ground_touch(meadow_color(tint, root, noise_tex), root, noise_tex, vec2(touch.r, touch.g * paths));
 	col = base * mix(vec3(0.92), vec3(1.34, 1.26, 1.0), COLOR.r) * (1.0 + (gust - 0.5) * 0.25 * COLOR.r);
+	col *= cloud_shade(noise_tex, w, TIME);
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 }
 

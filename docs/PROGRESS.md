@@ -218,6 +218,12 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
     - **Tesori** (`extras.gd`, `map_view.gd` `_draw_scrap`): quattro ritagli disegnati dalla mappa vera, senza nomi e girati; uno manda in un posto di due atti prima.
     - **Barili** (`barrel.gd`), senza collisione: colpiti rotolano e scoppiano, camminandoci contro si spostano. **Agguati**: nemici gia' esistenti che aspettano piegati a terra; colpirli prima conviene. I nemici corazzati travolgono i loro compagni.
     - Tutto facoltativo, nessun nemico in piu'. `extras_test.gd`. Il bot usa la catena ma non parata, timbri a scelta, barili o tesori.
+  - [x] **Grafica: rilievo e profondita'**
+    - **Rilievo** (`shaders/relief.gdshaderinc`): lastre, mattoni, assi e tegole hanno bordi in pendenza calcolati per formula (con le derivate comparivano scalette). Il materiale di ogni pezzo sta nell'alfa del colore dei vertici, la venatura nelle UV: **chi aggiunge vertici in `mesh_kit.gd` deve sempre dare anche le UV**.
+    - **Ombre di contatto**: la mappa del terreno ha ora tre canali (contatto, erba/sentiero, vicinanza dei muri) piu' `contact.gd` per chi si muove. Niente SSAO: il renderer Mobile non lo ha. `blend_mul` sul Mobile scurisce male: usare la trasparenza normale.
+    - **Profondita'** (`depth_art.gd`): ruderi e nebbia sotto le stanze, isolotti al largo, raggi di luce, ombre di nuvole. Mare con fondale sabbioso e spuma irregolare; foglie e polvere al posto dei quadratini.
+    - **Ultra** (Opzioni): disegno al 135%, MSAA 4x, ombre piu' lontane. **Mai provata su una scheda potente**: qui gira a 17-31 ms. La sfocatura di profondita' e' stata provata e tolta: col Mobile appanna anche il robot.
+    - Costo rispetto a prima: circa 1-2 ms di GPU a 720p; la Minima spegne raggi e nebbia.
   - [ ] **Ancora da fare**: una persona che lo giochi, prova su telefono e con pad veri, le quattro traduzioni lette da madrelingua, Steam vero, versioni Linux e Mac.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 
