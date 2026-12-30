@@ -6,3 +6,7 @@ reloadable = false
 [libraries]
 windows.debug.x86_64 = "res://bin/carto.dll"
 windows.release.x86_64 = "res://bin/carto.dll"
+linux.debug.x86_64 = "res://bin/libcarto.so"
+linux.release.x86_64 = "res://bin/libcarto.so"
+macos.debug = "res://bin/libcarto.dylib"
+macos.release = "res://bin/libcarto.dylib"

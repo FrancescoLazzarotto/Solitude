@@ -7,6 +7,9 @@ param([ValidateSet('fast', 'release')][string]$Profile = 'fast')
 Push-Location $script:Native
 try {
     $env:CARGO_TARGET_DIR = $script:TargetDir
+    # I percorsi di questo computer (nome utente compreso) non devono finire nella DLL che si distribuisce.
+    $env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$env:USERPROFILE\.cargo=cargo", "--remap-path-prefix=$env:USERPROFILE\.rustup=rustup",
+        "--remap-path-prefix=$($script:TargetDir)=target", "--remap-path-prefix=$($script:Native)=src", '-Clink-arg=/PDBALTPATH:carto.pdb') -join [char]0x1f
     cargo build --profile $Profile -p carto_gd
     if ($LASTEXITCODE -ne 0) { throw "cargo build fallito" }
 } finally { Pop-Location }

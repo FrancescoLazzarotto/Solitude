@@ -43,6 +43,9 @@ validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 .\tools\test.ps1 -SkipNative         # solo Godot (se il Rust non e' cambiato)
 .\tools\bench.ps1                    # benchmark (mediana su 3 giri)
 .\tools\export.ps1                   # esporta la versione Windows in build\ (servono i template di Godot)
+bash tools/build_cross.sh            # parte nativa per Linux e macOS, da Windows
+.\tools\export.ps1 -Target Linux     # oppure Mac; con -Demo la demo
+python tools/pack.py                 # archivi pronti da distribuire in build\pronti\
 godot --path .                       # avvia il gioco
 ```
 La cartella di build di Cargo sta fuori dal progetto (`%LOCALAPPDATA%\cartografo-build`): niente migliaia di file
@@ -59,6 +62,7 @@ da sincronizzare su OneDrive. Chiudi Godot prima di ricompilare: Windows blocca 
 | `tests/` | Suite headless (`*_test.gd`): logica, livello, salvataggio, input, **partita simulata a piedi**, **duelli simulati**; piu' `bench.gd` e `shots.gd` (schermate) |
 | `tools/` | Script di build, test, benchmark ed export |
 | `docs/PROGRESS.md` | Stato del lavoro, numeri, lezioni imparate, prossimi passi |
+| `docs/PIATTAFORME.md` | Stato di Windows, Linux, Mac e che cosa serve per Xbox e PS5 |
 | `docs/GUIDA.md` | Percorso di prova con le posizioni di santuari, forzieri, porte, pagine e nemici (si rigenera con `python tools/make_guide.py`) |
 
 ## Controlli

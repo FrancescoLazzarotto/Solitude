@@ -66,6 +66,30 @@ func fight(foes: Array, secs: float) -> void:
 	Input.action_release("attack")
 
 
+## Cammina sul foglio fino al punto (x, z) della striscia i.
+func pace(i: int, x: float, z: float, secs: float) -> void:
+	for t in range(int(secs * 60.0)):
+		await step()
+		bot.release_all()
+		var to: Vector3 = main.folds.world(i, x, z) - p.global_position
+		to.y = 0.0
+		if to.length() > 0.3 and p.is_physics_processing():
+			bot.steer(to.normalized())
+	bot.release_all()
+
+
+## Alza lo sguardo, sceglie la striscia i, piega, e torna giu'.
+func bend(i: int, look := 0.75) -> void:
+	var f: Node3D = main.folds
+	f.open_view()
+	await pace(0, 0, 0, look)
+	f.pick = i
+	await pace(0, 0, 0, 0.35)
+	f.confirm()
+	while f.folding >= 0.0 or f.view > 0.02:
+		await step()
+
+
 func clip(name: String, action: Callable) -> void:
 	var a := Engine.get_process_frames()
 	await action.call()
@@ -136,14 +160,81 @@ func _initialize() -> void:
 			await walk([], 0.8)
 			await fight(crabs, 3.0)],
 	}
+	var fogli := {
+		"piega": ["fold1", 0, 3.4, 0.4, func() -> void:
+			await pace(0, 4.4, 0.0, 0.7)
+			await bend(1)
+			await pace(2, 4.5, 0.0, 2.4)],
+		"meta": ["fold2", 0, 3.4, 1.4, func() -> void:
+			await bend(1, 0.5)
+			await pace(0, 4.6, 1.6, 0.5)
+			await pace(2, 3.5, 0.0, 2.2)],
+		"inchiostro": ["fold3", 0, 4.0, -2.5, func() -> void:
+			main.folds.fold(1)
+			await pace(0, 4.0, -2.5, 1.5)
+			main.folds.fold(1)
+			await pace(0, 4.0, -2.5, 1.2)
+			await pace(1, 5.5, -2.5, 1.6)],
+		"schiaccia": ["fold3", 2, 4.4, 0.0, func() -> void:
+			for e: Node3D in main.folds._foes:
+				e.set_physics_process(true)
+			await pace(2, 4.4, 0.0, 1.0)
+			await bend(3, 0.45)
+			await pace(4, 2.0, 0.0, 1.4)],
+		"forbici": ["fold4", 3, 2.5, 1.0, func() -> void:
+			var f: Node3D = main.folds
+			var sh: Node3D = f.shears
+			for t in range(60 * 10):
+				await step()
+				p.hp = p.max_hp
+				bot.release_all()
+				Input.action_release("attack")
+				if f.busy() or not p.is_physics_processing():
+					continue
+				var hero: int = f.strip_at(p.global_position)
+				var to: Vector3 = sh.global_position - p.global_position
+				to.y = 0.0
+				if sh.state in [sh.State.AIM, sh.State.CUT]:
+					if hero == sh.strip:
+						bot.steer((f.world(hero - 1 if hero > 1 else hero + 1, 2.5, 0.0) - p.global_position).normalized())
+					elif sh.state == sh.State.CUT:
+						f.fold(sh.strip)
+				elif sh.state == sh.State.STUN:
+					bot.steer(to.normalized() * (1.0 if to.length() > 1.6 else 0.01))
+					if to.length() <= 1.6:
+						bot._frame += 1
+						bot.tap("attack")],
+		"lettera": ["fold4", 6, 3.4, 0.0, func() -> void: await pace(8, 2.0, 0.0, 6.0)],
+	}
+	for id: String in fogli:
+		shots[id] = [Vector3.ZERO, [], fogli[id][4]]
 	for b: Array in [["custode", "warden", Vector3(2, 0.05, -29.5)], ["faro", "beacon", Vector3(20.6, 0.05, 61.5)], ["zero", "zero", Vector3(21.5, 0.05, 68.5)], ["cervo", "stag", Vector3(-20, 0.05, 149.5)],
 			["regina", "queen", Vector3(-20, 0.05, 226.2)], ["capitano", "captain", Vector3(20, 0.05, 219.0)], ["bianco", "blank", Vector3(0, 0.05, 204.5)]]:
 		shots[b[0]] = [b[2], [], func() -> void: await fight(main.enemies.filter(func(e: Node3D) -> bool: return e.kind == b[1]), 7.0)]
 	for id: String in shots:
+		var s: Array = shots[id]
+		grant(s[1])   # anche per le inquadrature saltate: il mondo dev'essere com'era a quel punto
 		if not only.is_empty() and id not in only:
 			continue
-		var s: Array = shots[id]
-		grant(s[1])
+		if fogli.has(id):
+			var g: Array = fogli[id]
+			main.keys.erase("fold4")
+			if id == "lettera":
+				main.keys.append("fold4")
+			main.folds.build(g[0])
+			p.teleport_to(main.folds.world(g[1], g[2], g[3]))
+			for e: Node3D in main.folds._foes:
+				e.set_physics_process(false)
+			main._snap_camera()
+			main.camera.reset_physics_interpolation()
+			for i in range(50):
+				await step()
+				if i == 25:   # lo slancio della scena di prima e' finito: si riparte dal segno
+					p.velocity = Vector3.ZERO
+					p.teleport_to(main.folds.world(g[1], g[2], g[3]))
+			await clip(id, s[2])
+			main.folds.clear()
+			continue
 		calm(id not in ["archivio", "custode", "faro", "zero", "cervo", "regina", "capitano", "bianco"])
 		put(s[0])
 		for g: String in ["projectiles", "shockwaves", "bombs", "spikes"]:
@@ -153,6 +244,9 @@ func _initialize() -> void:
 			await step()
 			p.hp = p.max_hp
 		await clip(id, s[2])
+	if not only.is_empty() and "titolo" not in only:
+		quit()
+		return
 	main.free()
 	var menu: Control = load("res://scenes/menu.tscn").instantiate()   # il pianeta del titolo, senza le voci
 	root.add_child(menu)

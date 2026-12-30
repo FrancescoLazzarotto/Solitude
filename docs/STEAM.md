@@ -18,37 +18,98 @@ Niente di questo e' stato pubblicato. Le parti tra [quadre] le decide chi pubbli
 
 **Italiano**
 
-Qualcuno apre gli occhi in un cortile. Non ricorda il proprio nome, ma ricorda come si traccia una linea.
+**Piega la mappa, e due posti lontani si toccano.**
 
-*Il Cartografo* è un'avventura d'azione su un piccolo robot che deve completare una mappa, e su chi aveva cominciato a disegnarla.
+Un piccolo robot si sveglia in un cortile. Non ricorda il proprio nome, ma ricorda come si traccia una linea. Intorno a lui il mondo è carta e china, e prende colore solo dove passa.
 
-- **Piega la mappa.** Dentro i Fogli guardi il mondo dall'alto, scegli una striscia e la chiudi: i due bordi si toccano, i disegni a metà tornano interi, l'inchiostro fresco si stampa dall'altra parte. E chi stava lì in mezzo, peggio per lui.
-- **Un mondo che si disegna.** Tutto è carta e china finché non ci passi.
-- **Un mondo che si richiude su se stesso.** Scorciatoie, muri crepati, ponti che esistono solo se li illumini. La mappa si disegna da sola dove passi.
-- **Combattimento leale.** Ogni colpo si vede arrivare. Tre colpi in fila, un salto addosso a chi hai appena parato, una schivata all'ultimo istante. Lascia un doppio di carta a farsi inseguire al posto tuo. Ventisette tipi di avversari, dodici dei quali sono guardiani.
-- **Dodici timbri che cambiano come giochi.** Un'onda quando pari, inchiostro che ferisce quando rotoli, più forza in cambio di fragilità. Ne porti pochi: scegli tu.
-- **Tesori senza indirizzo.** Solo un ritaglio di mappa, girato chissà come, e una croce. Il posto devi riconoscerlo.
-- **Enigmi che non stanno in una stanza sola.** Tiri una leva qui, succede di là. C'è un taccuino vero su cui scrivere e disegnare.
-- **Tre atti.** Le rovine, la Città Copiata con i suoi quattro quartieri, e l'Arcipelago: il posto che qualcuno aveva copiato così bene da non tornarci più.
-- **Undici favori, quarantasei pagine, tre finali.**
-- **Si gioca come si vuole.** Tre difficoltà, velocità regolabile, stamina infinita, invulnerabilità, aiuto negli enigmi, segnali evidenti, scritte più grandi. Nessuna di queste blocca finali o obiettivi.
+*Il Cartografo* è un'avventura d'azione isometrica su una mappa da finire, e su chi aveva cominciato a disegnarla.
+
+- **Piega il mondo.** Nei Fogli guardi il terreno dall'alto, scegli una striscia e la chiudi. I due bordi si toccano, i disegni a metà tornano interi, l'inchiostro fresco si stampa dall'altra parte. E chi stava sulla piega, peggio per lui.
+- **Dai colore a tutto.** Ogni stanza è uno schizzo finché non ci entri. La mappa si disegna da sola, un passo alla volta.
+- **Combatti con calma.** Ogni colpo si vede arrivare. Para, contrattacca in salto, schiva all'ultimo istante, lascia un doppio di carta a farsi inseguire al posto tuo.
+- **Affronta tredici guardiani.** Uno di loro è un paio di forbici: la spada non le ferisce, la mappa sì.
+- **Scegli come giocare.** Dodici timbri cambiano il tuo modo di combattere, e ne porti pochi alla volta.
+- **Cerca quello che nessuno ti indica.** Tesori trovati solo con un ritaglio di mappa, senza nomi. Enigmi che attraversano più stanze. Un taccuino vero, su cui scrivere e disegnare. E un segreto che il gioco si limita ad accennare.
+- **Conosci Grinza.** Una gru di carta che ti aiuta a ogni foglio, e a ogni foglio dimentica qualcosa.
+- **Decidi tu la fine.** Tre atti, tre finali, e un ultimo foglio ancora bianco.
+
+Tre livelli di difficoltà, velocità regolabile, invulnerabilità, aiuto negli enigmi, scritte più grandi: puoi cambiarli quando vuoi, e nessuno blocca finali o obiettivi.
 
 **English**
 
-Someone opens their eyes in a courtyard. They don't remember their own name, but they remember how to draw a line.
+**Fold the map, and two distant places touch.**
 
-*The Cartographer* is an action adventure about a small robot with a map to complete, and about whoever started drawing it.
+A small robot wakes in a courtyard. They don't remember their own name, but they remember how to draw a line. The world around them is paper and ink, and only takes on colour where they walk.
 
-- **Fold the map.** Inside the Sheets you look at the world from above, pick a strip and close it: the two edges touch, half drawings become whole, fresh ink prints itself on the other side. And whoever was standing in between, too bad for them.
-- **A world that draws itself.** Everything is paper and ink until you walk through it.
-- **A world that loops back on itself.** Shortcuts, cracked walls, bridges that only exist when you light them. The map draws itself where you walk.
-- **Fair combat.** You can see every blow coming. Chain three blows, leap at whoever you just parried, dodge at the very last instant. Leave a paper double to be chased in your place. Twenty-seven kinds of opponent, twelve of them guardians.
-- **Twelve stamps that change how you play.** A wave when you parry, ink that burns when you roll, more strength in exchange for fragility. You can only wear a few: you choose.
-- **Treasure without an address.** Just a scrap of map, turned who knows which way, and a cross. Recognising the place is up to you.
-- **Puzzles that don't fit in one room.** Pull a lever here, something happens over there. There's a real notebook to write and sketch in.
-- **Three acts.** The ruins, the Copied City with its four quarters, and the Archipelago: the place someone copied so well that they never went back.
-- **Eleven errands, forty-six pages, three endings.**
-- **Play it your way.** Three difficulties, adjustable speed, endless stamina, invulnerability, puzzle help, bold signals, larger text. None of them locks endings or achievements.
+*The Cartographer* is an isometric action adventure about a map to finish, and about whoever started drawing it.
+
+- **Fold the world.** Inside the Sheets you look at the ground from above, pick a strip and close it. The two edges touch, half drawings become whole, fresh ink prints itself on the other side. As for whoever was standing on the crease, too bad for them.
+- **Bring colour to everything.** Every room is a sketch until you step inside. The map draws itself, one step at a time.
+- **Fight with patience.** You can see every blow coming. Parry, leap into a counterattack, dodge at the last instant, leave a paper double to be chased in your place.
+- **Face thirteen guardians.** One of them is a pair of scissors: your sword can't hurt it, but your map can.
+- **Choose how you play.** Twelve stamps change the way you fight, and you can only wear a few.
+- **Look for what nobody points out.** Treasures found with nothing but an unlabelled scrap of map. Puzzles that span several rooms. A real notebook to write and sketch in. And a secret the game only hints at.
+- **Meet Crinkle.** A paper crane who helps you through every sheet, and forgets something with each one.
+- **The ending is yours.** Three acts, three endings, and one last page still blank.
+
+Three difficulty levels, adjustable speed, invulnerability, puzzle help and larger text: change them whenever you like. None of them locks endings or achievements.
+
+**Español**
+
+**Pliega el mapa y dos lugares lejanos se tocan.**
+
+Un pequeño robot despierta en un patio. No recuerda su nombre, pero recuerda cómo se traza una línea. A su alrededor el mundo es papel y tinta, y solo cobra color por donde pasa.
+
+*El Cartógrafo* es una aventura de acción isométrica sobre un mapa por terminar, y sobre quien empezó a dibujarlo.
+
+- **Pliega el mundo.** En las Hojas miras el terreno desde arriba, eliges una franja y la cierras. Los dos bordes se tocan, los dibujos a medias quedan enteros, la tinta fresca se imprime al otro lado. Y quien estaba en el pliegue, peor para él.
+- **Dale color a todo.** Cada sala es un boceto hasta que entras.
+- **Combate con calma.** Cada golpe se ve venir. Para, contraataca de un salto, esquiva en el último instante.
+- **Enfréntate a trece guardianes.** Uno de ellos es un par de tijeras: la espada no las hiere, el mapa sí.
+- **Elige cómo jugar.** Doce sellos cambian tu forma de combatir.
+- **Busca lo que nadie te señala.** Tesoros con solo un recorte de mapa sin nombres, enigmas que atraviesan varias salas, un cuaderno de verdad y un secreto que el juego apenas insinúa.
+- **Conoce a Arruga.** Una grulla de papel que te ayuda en cada hoja, y en cada hoja olvida algo.
+- **Tú decides el final.** Tres actos, tres finales y una última hoja aún en blanco.
+
+Tres dificultades, velocidad ajustable, invulnerabilidad, ayuda en los enigmas y textos más grandes. Nada de esto bloquea finales ni logros.
+
+**Français**
+
+**Plie la carte, et deux lieux éloignés se touchent.**
+
+Un petit robot se réveille dans une cour. Il ne se rappelle pas son nom, mais il se rappelle comment on trace une ligne. Autour de lui, le monde est de papier et d'encre, et ne prend des couleurs que là où il passe.
+
+*Le Cartographe* est une aventure d'action isométrique sur une carte à terminer, et sur la personne qui avait commencé à la dessiner.
+
+- **Plie le monde.** Dans les Feuilles, tu regardes le terrain d'en haut, tu choisis une bande et tu la refermes. Les deux bords se touchent, les dessins à moitié faits redeviennent entiers, l'encre fraîche s'imprime de l'autre côté. Et tant pis pour qui se tenait sur le pli.
+- **Donne des couleurs à tout.** Chaque pièce est une esquisse tant que tu n'y entres pas.
+- **Combats avec patience.** Chaque coup se voit venir. Pare, contre-attaque d'un bond, esquive au dernier instant.
+- **Affronte treize gardiens.** L'un d'eux est une paire de ciseaux : l'épée ne les blesse pas, la carte si.
+- **Choisis ta façon de jouer.** Douze tampons changent ta manière de combattre.
+- **Cherche ce que personne ne t'indique.** Des trésors avec pour seul indice un bout de carte sans noms, des énigmes qui traversent plusieurs pièces, un vrai carnet, et un secret que le jeu évoque à peine.
+- **Rencontre Froisse.** Une grue de papier qui t'aide à chaque feuille, et qui à chaque feuille oublie quelque chose.
+- **À toi de choisir la fin.** Trois actes, trois fins, et une dernière feuille encore blanche.
+
+Trois niveaux de difficulté, vitesse réglable, invulnérabilité, aide pour les énigmes et textes agrandis. Rien de tout cela ne bloque les fins ni les succès.
+
+**Deutsch**
+
+**Falte die Karte, und zwei ferne Orte berühren sich.**
+
+Ein kleiner Roboter erwacht in einem Hof. Seinen Namen weiß er nicht mehr, aber er weiß noch, wie man eine Linie zieht. Die Welt um ihn ist Papier und Tinte und nimmt nur dort Farbe an, wo er geht.
+
+*Der Kartograf* ist ein isometrisches Action-Adventure über eine Karte, die fertig werden will, und über den Menschen, der sie begonnen hat.
+
+- **Falte die Welt.** In den Blättern siehst du den Boden von oben, wählst einen Streifen und klappst ihn zu. Die Ränder berühren sich, halbe Zeichnungen werden ganz, frische Tinte druckt sich auf die andere Seite. Und wer auf dem Falz stand, hat Pech gehabt.
+- **Gib allem Farbe.** Jeder Raum ist eine Skizze, bis du ihn betrittst.
+- **Kämpfe mit Ruhe.** Jeder Schlag kündigt sich an. Pariere, kontere im Sprung, weiche im letzten Moment aus.
+- **Stell dich dreizehn Wächtern.** Einer davon ist eine Schere: Das Schwert verletzt sie nicht, die Karte schon.
+- **Spiel auf deine Art.** Zwölf Stempel verändern deinen Kampfstil.
+- **Such, was dir niemand zeigt.** Schätze, zu denen nur ein Kartenschnipsel ohne Namen führt, Rätsel über mehrere Räume, ein echtes Notizbuch und ein Geheimnis, das das Spiel nur andeutet.
+- **Triff Knitter.** Ein Papierkranich, der dir auf jedem Blatt hilft und auf jedem Blatt etwas vergisst.
+- **Das Ende bestimmst du.** Drei Akte, drei Enden und ein letztes, noch weißes Blatt.
+
+Drei Schwierigkeitsgrade, einstellbares Tempo, Unverwundbarkeit, Rätselhilfe und größere Schrift. Nichts davon sperrt Enden oder Erfolge.
 
 ## Etichette proposte
 
@@ -71,15 +132,15 @@ Azione, Avventura, Esplorazione, Enigmi, Isometrico, Atmosferico, Low-poly, Narr
 
 ## Immagini e filmato
 
-**Da rifare:** filmato e schermate sono di prima dei Fogli e del mondo che si colora, cioè di prima dell'idea più riconoscibile del gioco.
+Filmato e schermate rifatti il 30 dicembre 2026, con i Fogli e il mondo che si colora. Le copertine sono ancora quelle di prima.
 
 Tutto sta in `build/` (non versionato) e si rifà da capo:
 
 | Cosa | Dove | Come si rifà |
 |---|---|---|
 | Copertine (header 920x430, small 462x174, main 1232x706, vertical 748x896) e libreria (capsule 600x900, header 920x430, hero 3840x1240, logo trasparente), con titolo italiano e inglese | `build/steam/{it,en}/` | `tests/cover.gd`, poi `tools/make_covers.py` |
-| Dieci schermate 1920x1080 | `build/steam/schermate/` | `tools/make_trailer.py ... --solo-schermate` |
-| Filmato di 61 secondi, 1920x1080 a 60 fotogrammi, H.264 e AAC a 48 kHz | `build/trailer/trailer_{it,en}.mp4` | `tools/make_trailer.py` (serve ffmpeg; girare richiede circa 20 minuti) |
+| Dodici schermate 1920x1080 | `build/steam/schermate/` | `tools/make_trailer.py ... --solo-schermate` |
+| Filmato di 58 secondi, 1920x1080 a 60 fotogrammi, H.264 e AAC a 48 kHz | `build/trailer/trailer_{it,en}.mp4` | `tools/make_trailer.py` (serve ffmpeg; girare: 6 gruppi da 2-3 minuti, montare: 8 minuti per lingua) |
 
 Regole di Steam lette a dicembre 2026 (ricontrollarle prima di caricare): sulle copertine solo il titolo del gioco, nessuno slogan né premi; almeno cinque schermate 16:9 di gioco vero; filmato in inglese come base e gli altri per lingua.
 - https://partner.steamgames.com/doc/store/assets/standard
@@ -87,6 +148,10 @@ Regole di Steam lette a dicembre 2026 (ricontrollarle prima di caricare): sulle 
 - https://partner.steamgames.com/doc/store/trailer
 
 Il pianeta delle copertine è quello del menu del gioco: funziona, ma un illustratore farebbe di meglio.
+
+## Pacchetti
+
+`python tools/pack.py` mette in `build/pronti/` gioco e demo per Windows, Linux e Mac. Stato di ogni sistema e delle console: `docs/PIATTAFORME.md`.
 
 ## Cosa manca prima di pubblicare
 

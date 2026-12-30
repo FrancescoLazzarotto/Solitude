@@ -232,7 +232,8 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
     - **Il mondo si disegna** (`drawn.gd`, `drawn.gdshaderinc`): parametri globali degli shader, stessa griglia dell'esplorato della mappa. Un shader nuovo per il mondo deve passare il colore da `undrawn()`. Nemici, casse e porte restano colorati apposta: si leggono sulla carta.
     - I nemici sconfitti si appallottolano (`Fx.wad`).
     - Difetti trovati dal test (`folds_test.gd`, cammina davvero): cadendo oltre meta' del vuoto si veniva rimessi dall'altra parte, e un nemico in movimento scappava alla piega.
-  - [ ] **Ancora da fare**: filmato e schermate nuovi, una persona che lo giochi, prova su telefono e con pad veri, le quattro traduzioni lette da madrelingua, Steam vero, versioni Linux e Mac.
+  - [x] **Contorno**: filmato di 58 s (si apre sulla piega), dodici schermate, descrizioni in cinque lingue (`docs/STEAM.md`), pacchetti Windows, Linux e Mac (`docs/PIATTAFORME.md`). Riprese a gruppi e montaggio a pezzi: tutto insieme non stava in memoria.
+  - [ ] **Ancora da fare**: avviare le versioni Linux e Mac su macchine vere, una persona che lo giochi, prova su telefono e con pad veri, le quattro traduzioni lette da madrelingua, Steam vero.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 
 ## Note tecniche

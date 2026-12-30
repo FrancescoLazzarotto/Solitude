@@ -1,5 +1,5 @@
 """Disegna l'icona del gioco: il Cartografo (testa bianca, visiera scura, occhi accesi, sciarpa) davanti a una mappa.
-  python tools/make_icon.py   ->  icon.png (256) e icon.ico (16..256; le misure piccole hanno meno dettagli)
+  python tools/make_icon.py   ->  icon_1024.png (macOS), icon.png (256) e icon.ico (16..256; le misure piccole hanno meno dettagli)
 """
 import math
 import os
@@ -73,6 +73,7 @@ def draw(small):
 
 if __name__ == '__main__':
     big, small = draw(False), draw(True)
+    big.save(os.path.join(ROOT, 'icon_1024.png'))   # per macOS
     big.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, 'icon.png'))
     sizes = [16, 24, 32, 48, 64, 128, 256]
     ims = [(small if s <= 48 else big).resize((s, s), Image.LANCZOS) for s in sizes]
