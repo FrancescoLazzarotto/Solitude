@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Il prato: ciuffi bassi, a migliaia, dello stesso colore del terreno alla base e piu' chiari in punta. COLOR.r = altezza lungo il filo.
 #include "res://shaders/meadow.gdshaderinc"
 
+#include "res://shaders/drawn.gdshaderinc"
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.4, 0.55, 0.3);
@@ -31,6 +32,8 @@ void vertex() {
 	vec3 base = ground_touch(meadow_color(tint, root, noise_tex), root, noise_tex, vec2(touch.r, touch.g * paths));
 	col = base * mix(vec3(0.92), vec3(1.34, 1.26, 1.0), COLOR.r) * (1.0 + (gust - 0.5) * 0.25 * COLOR.r);
 	col *= cloud_shade(noise_tex, w, TIME);
+	float hue = smoothstep(0.42, 0.56, drawn_at(root) + (textureLod(noise_tex, root * 0.21, 0.0).r - 0.5) * 0.3);
+	col = mix(mix(vec3(0.3, 0.29, 0.3), vec3(0.62, 0.585, 0.5), COLOR.r), col, hue);
 	NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
 }
 

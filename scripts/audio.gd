@@ -38,6 +38,7 @@ const SPACES := {
 	"hall": {"room": 0.8, "damp": 0.4, "wet": 0.2, "cutoff": 20500.0},
 	"forge": {"room": 0.45, "damp": 0.65, "wet": 0.1, "cutoff": 20500.0},
 	"cistern": {"room": 0.92, "damp": 0.3, "wet": 0.32, "cutoff": 6500.0},
+	"fold": {"room": 0.7, "damp": 0.5, "wet": 0.18, "cutoff": 20500.0},
 	"vault": {"room": 0.6, "damp": 0.5, "wet": 0.15, "cutoff": 20500.0},
 	"city": {"room": 0.5, "damp": 0.5, "wet": 0.12, "cutoff": 20500.0},
 	"plaza": {"room": 0.55, "damp": 0.45, "wet": 0.13, "cutoff": 20500.0},
@@ -58,7 +59,7 @@ const SPACES := {
 	"obs": {"room": 0.85, "damp": 0.35, "wet": 0.25, "cutoff": 20500.0},
 }
 ## Tema di ogni zona. Cortile, altopiano e corridoi (zona "") tengono la musica d'ambiente: e' casa.
-const ZONE_THEME := {"hall": "hall", "forge": "forge", "cistern": "cistern", "serra": "serra", "obs": "obs", "mine": "mine", "vault": "vault", "margin": "margin",
+const ZONE_THEME := {"hall": "hall", "forge": "forge", "cistern": "cistern", "serra": "serra", "obs": "obs", "mine": "mine", "vault": "vault", "margin": "margin", "fold": "margin",
 	"isles": "port", "wood": "wood", "wind": "wind", "salt": "salt", "wreck": "wreck", "beyond": "margin",
 	"city": "plaza", "plaza": "plaza", "locks": "locks", "lights": "lights", "bells": "bells", "works": "works", "tower": "tower"}
 const BOSS_THEMES := ["warden", "double", "eraser", "blank"]

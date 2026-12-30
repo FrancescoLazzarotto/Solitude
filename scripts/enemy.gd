@@ -1578,13 +1578,24 @@ func _die() -> void:
 	_queue.clear()
 	state = State.DEAD
 	Audio.play(&"enemy_die", global_position, 0.0, 0.8 if kind == "brute" else 1.0)
-	Fx.burst(global_position + Vector3(0, 0.6, 0), Color(1.0, 0.35, 0.25), 26, 1.3)
+	Audio.play(&"page_close", global_position, 0.0, 0.7)
+	Fx.burst(global_position + Vector3(0, 0.6, 0), Color(0.95, 0.9, 0.8), 26, 1.3)
 	Fx.add_trauma(0.35)
 	_warn.visible = false
 	_col.set_deferred("disabled", true)
 	var tw := create_tween()
-	tw.tween_property(_visual, "scale", Vector3(0.01, 0.01, 0.01), 0.35)
-	tw.tween_callback(func() -> void: _visual.visible = false)
+	# Si accartoccia: prima da una parte, poi dall'altra, poi e' una pallina.
+	var ball := clampf((_col.shape as CapsuleShape3D).radius * 0.75, 0.22, 0.6) if _col.shape is CapsuleShape3D else 0.34
+	var away := (global_position - target.global_position) if is_instance_valid(target) else Vector3.ZERO
+	away.y = 0.0
+	away = away.normalized()
+	tw.tween_property(_visual, "scale", Vector3(0.5, 0.75, 1.15), 0.07)
+	tw.tween_property(_visual, "scale", Vector3(0.75, 0.4, 0.45), 0.07)
+	tw.tween_property(_visual, "scale", Vector3(0.35, 0.35, 0.35), 0.06)
+	tw.tween_callback(func() -> void:
+		_visual.visible = false
+		if not alive:
+			Fx.wad(global_position, _body_color, ball, away))
 	defeated.emit()
 
 

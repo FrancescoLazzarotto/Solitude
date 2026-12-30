@@ -114,6 +114,13 @@ for tid, a, b in re.findall(r'"id": "(\w+)", "scrap": Vector3\(([^)]*)\), "at": 
     fa, fb = [[float(v) for v in t.split(',')] for t in (a, b)]
     w("| %s | %s %s | %s %s |" % (tid, NAMES.get(region(fa[0], fa[2]), '?'), at(fa), NAMES.get(region(fb[0], fb[2]), '?'), at(fb)))
 w("")
+w("## I Fogli (fold_data.gd)\n")
+w("Pagine blu in piedi; ognuna compare finita la precedente: cortile (-4.3, 6.9), archivio (1.4, -23.6), cisterna (-16.6, 5), piazza (-6.6, 42.6). Tasto mappa: guarda dall'alto e scegli la striscia (contate da 1).\n")
+w("1. **Il Foglio Strappato**: piega la 2, attraversa; piega la 4. Da qui in poi, accanto a un santuario la mappa si piega verso gli altri gia' usati.")
+w("2. **Le Due Meta'**: piega la 3 (la stella disegna un forziere sulla prima striscia: cuore), poi la 2 (il cerchio apre la porta), passa, piega la 4.")
+w("3. **Inchiostro Fresco**: piega la 2 e riaprila: l'inchiostro ora e' anche di la'. Leva, porta, poi piega la 4 per schiacciare i nemici.")
+w("4. **Le Forbici**: quando si fermano e tagliano, spostati e piega la loro striscia; poi spada. Alla fine Grinza fa da ponte.")
+w("5. **Segreto di Grinza**: tornata nel cortile ha quattro colori addosso. Rientrare nel quarto foglio e piegare di fila verde (5), sabbia (2 o 6), blu (3), rosa (4): dall'ultima piega aperta alla prima.\n")
 w("## Opzioni utili per provare\n")
 w("- Opzioni > **Difficolta' Facile**: colpi da 1 cuore al massimo, nemici piu' fragili.")
 w("- Avvio con `-- --carto-play --carto-new-game` salta il menu e riparte da zero.")

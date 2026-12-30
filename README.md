@@ -5,10 +5,14 @@ combattimento leale con rotolo e stamina, mondo connesso con scorciatoie e segre
 oggetti che aprono nuove strade, un taccuino per annotare indizi e una **mappa che si disegna da sola**
 mentre esplori. Atmosfera rilassata e misteriosa.
 
+**L'idea del gioco: la mappa si piega.** Dentro i Fogli si guarda il mondo dall'alto, si sceglie una striscia e la si chiude:
+due posti lontani si toccano davvero. Fuori, il mondo e' carta e china finche' non ci si passa, e prende colore intorno al robot.
+
 Motore: **Godot 4.7** (renderer Mobile). Logica pesante in **Rust** (GDExtension): audio procedurale,
 validatore del livello (raggiungibilita' e progressione) e griglia di altezze.
 
 ## Il gioco in breve
+- **I Fogli** (`scripts/folds.gd`, dati in `fold_data.gd`): quattro pagine in cui si piega il terreno, con Grinza, una gru di carta che si apre un po' a ogni foglio, e un boss (le Forbici) che si batte piegandogli la mappa addosso. Finito il primo, da un santuario si piega la mappa vera per raggiungerne un altro.
 - **Quattro zone sul percorso principale** (cortile, altopiano e corridoio, archivio con il Custode, fonderia) piu'
   cinque zone opzionali (la Cisterna, la camera dei tre segni, la Serra, l'Osservatorio, le Gallerie) e, dopo il nucleo, la **Citta' Copiata**: 16 riquadri di
   stanze, quattro quartieri con enigmi che attraversano piu' stanze, una torre e l'Atlante. Poi il terzo atto, **l'Arcipelago**: un porto, quattro terre sul mare

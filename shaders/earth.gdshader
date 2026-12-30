@@ -4,6 +4,7 @@ shader_type spatial;
 #include "res://shaders/meadow.gdshaderinc"
 #include "res://shaders/relief.gdshaderinc"
 
+#include "res://shaders/drawn.gdshaderinc"
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.5);
@@ -130,7 +131,7 @@ void fragment() {
 	NORMAL = tilted(relief(flat_n, VERTEX, h * sharp), wnrm, s * sharp, VIEW_MATRIX);
 	NORMAL = normalize(mix(flat_n, NORMAL, smoothstep(0.15, 0.4, abs(wn.y - 0.5))));   // sull'orlo fra prato e roccia il disegno cambia: li' niente rilievo
 	col *= relief_light(flat_n, NORMAL, VIEW_MATRIX);
-	ALBEDO = col * cloud_shade(noise_tex, wpos, TIME);
+	ALBEDO = undrawn(col * cloud_shade(noise_tex, wpos, TIME), wpos, texture(noise_tex, wpos.xz * 0.21).r);
 	ROUGHNESS = kind == 1 ? 0.55 : 0.92;
 	SPECULAR = kind == 1 ? 0.4 : 0.15;
 }

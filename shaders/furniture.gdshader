@@ -4,6 +4,7 @@ shader_type spatial;
 
 #include "res://shaders/relief.gdshaderinc"
 
+#include "res://shaders/drawn.gdshaderinc"
 uniform vec3 hero = vec3(0.0, -1000.0, 0.0);
 
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -75,6 +76,8 @@ void fragment() {
 		float stripe = abs(fract((wpos.x + wpos.z * 0.6 + wpos.y * 1.4) * 5.0) - 0.5) * 2.0;
 		float hatch = smoothstep(lum * 1.5 - 0.12, lum * 1.5 + 0.12, stripe);
 		ALBEDO = mix(vec3(0.8, 0.77, 0.7), vec3(0.11, 0.11, 0.17), hatch * 0.8);
+	} else {
+		ALBEDO = undrawn(ALBEDO, wpos, texture(noise_tex, wpos.xz * 0.21).r);
 	}
 	ROUGHNESS = rough;
 	SPECULAR = shine;

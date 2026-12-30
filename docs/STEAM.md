@@ -4,15 +4,15 @@ Niente di questo e' stato pubblicato. Le parti tra [quadre] le decide chi pubbli
 
 ## Descrizione breve (massimo 300 caratteri)
 
-**Italiano** — Ti svegli in un cortile con una mappa bianca sulla schiena. Esplora un mondo copiato casa per casa, combatti con calma, risolvi enigmi che attraversano più stanze e disegna l'ultimo foglio. O lascialo bianco. Un'avventura d'azione isometrica, senza parole di troppo.
+**Italiano** — Piega la mappa, e due posti lontani si toccano. Un'avventura d'azione isometrica in un mondo di carta e china che prende colore dove passi. Esplora, combatti con calma, piega il terreno sotto i piedi dei nemici e decidi se disegnare l'ultimo foglio, o lasciarlo bianco.
 
-**English** — You wake in a courtyard with a blank map on your back. Explore a world copied house by house, fight with patience, solve puzzles that span several rooms, and draw the last page. Or leave it blank. An isometric action adventure that trusts you to pay attention.
+**English** — Fold the map, and two distant places touch. An isometric action adventure in a world of paper and ink that takes on colour wherever you walk. Explore, fight with patience, fold the ground from under your enemies, and choose whether to draw the last page or leave it blank.
 
-**Español** — Despiertas en un patio con un mapa en blanco a la espalda. Explora un mundo copiado casa por casa, combate con calma, resuelve enigmas que atraviesan varias salas y dibuja la última hoja. O déjala en blanco. Una aventura de acción isométrica que confía en tu atención.
+**Español** — Pliega el mapa y dos lugares lejanos se tocan. Una aventura de acción isométrica en un mundo de papel y tinta que cobra color por donde pasas. Explora, combate con calma, pliega el suelo bajo tus enemigos y decide si dibujar la última hoja o dejarla en blanco.
 
-**Français** — Tu te réveilles dans une cour, une carte blanche sur le dos. Explore un monde copié maison par maison, combats avec patience, résous des énigmes qui traversent plusieurs salles et dessine la dernière feuille. Ou laisse-la blanche. Une aventure d'action isométrique qui te fait confiance.
+**Français** — Plie la carte, et deux lieux éloignés se touchent. Une aventure d'action isométrique dans un monde de papier et d'encre qui prend des couleurs là où tu passes. Explore, combats avec patience, plie le sol sous tes ennemis, et dessine la dernière feuille ou laisse-la blanche.
 
-**Deutsch** — Du erwachst in einem Hof, mit einer leeren Karte auf dem Rücken. Erkunde eine Welt, die Haus für Haus kopiert wurde, kämpfe mit Ruhe, löse Rätsel, die sich über mehrere Räume ziehen, und zeichne das letzte Blatt. Oder lass es weiß. Ein isometrisches Action-Adventure, das dir vertraut.
+**Deutsch** — Falte die Karte, und zwei ferne Orte berühren sich. Ein isometrisches Action-Adventure in einer Welt aus Papier und Tinte, die Farbe annimmt, wo du gehst. Erkunde, kämpfe mit Ruhe, falte Gegnern den Boden weg und zeichne das letzte Blatt, oder lass es weiß.
 
 ## Descrizione lunga
 
@@ -22,6 +22,8 @@ Qualcuno apre gli occhi in un cortile. Non ricorda il proprio nome, ma ricorda c
 
 *Il Cartografo* è un'avventura d'azione su un piccolo robot che deve completare una mappa, e su chi aveva cominciato a disegnarla.
 
+- **Piega la mappa.** Dentro i Fogli guardi il mondo dall'alto, scegli una striscia e la chiudi: i due bordi si toccano, i disegni a metà tornano interi, l'inchiostro fresco si stampa dall'altra parte. E chi stava lì in mezzo, peggio per lui.
+- **Un mondo che si disegna.** Tutto è carta e china finché non ci passi.
 - **Un mondo che si richiude su se stesso.** Scorciatoie, muri crepati, ponti che esistono solo se li illumini. La mappa si disegna da sola dove passi.
 - **Combattimento leale.** Ogni colpo si vede arrivare. Tre colpi in fila, un salto addosso a chi hai appena parato, una schivata all'ultimo istante. Lascia un doppio di carta a farsi inseguire al posto tuo. Ventisette tipi di avversari, dodici dei quali sono guardiani.
 - **Dodici timbri che cambiano come giochi.** Un'onda quando pari, inchiostro che ferisce quando rotoli, più forza in cambio di fragilità. Ne porti pochi: scegli tu.
@@ -37,7 +39,9 @@ Someone opens their eyes in a courtyard. They don't remember their own name, but
 
 *The Cartographer* is an action adventure about a small robot with a map to complete, and about whoever started drawing it.
 
-- **A world that folds back on itself.** Shortcuts, cracked walls, bridges that only exist when you light them. The map draws itself where you walk.
+- **Fold the map.** Inside the Sheets you look at the world from above, pick a strip and close it: the two edges touch, half drawings become whole, fresh ink prints itself on the other side. And whoever was standing in between, too bad for them.
+- **A world that draws itself.** Everything is paper and ink until you walk through it.
+- **A world that loops back on itself.** Shortcuts, cracked walls, bridges that only exist when you light them. The map draws itself where you walk.
 - **Fair combat.** You can see every blow coming. Chain three blows, leap at whoever you just parried, dodge at the very last instant. Leave a paper double to be chased in your place. Twenty-seven kinds of opponent, twelve of them guardians.
 - **Twelve stamps that change how you play.** A wave when you parry, ink that burns when you roll, more strength in exchange for fragility. You can only wear a few: you choose.
 - **Treasure without an address.** Just a scrap of map, turned who knows which way, and a cross. Recognising the place is up to you.
@@ -63,9 +67,11 @@ Azione, Avventura, Esplorazione, Enigmi, Isometrico, Atmosferico, Low-poly, Narr
 
 ## Obiettivi
 
-27, elencati in `scripts/profile.gd` (`TROPHIES`): usare gli stessi id nel pannello di Steamworks. Titoli e descrizioni nelle altre lingue sono in `levels/{en,es,fr,de}.json`.
+29, elencati in `scripts/profile.gd` (`TROPHIES`): usare gli stessi id nel pannello di Steamworks. Titoli e descrizioni nelle altre lingue sono in `levels/{en,es,fr,de}.json`.
 
 ## Immagini e filmato
+
+**Da rifare:** filmato e schermate sono di prima dei Fogli e del mondo che si colora, cioè di prima dell'idea più riconoscibile del gioco.
 
 Tutto sta in `build/` (non versionato) e si rifà da capo:
 

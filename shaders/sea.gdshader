@@ -5,6 +5,7 @@ render_mode unshaded, shadows_disabled, depth_draw_never;
 
 #include "res://shaders/meadow.gdshaderinc"
 
+#include "res://shaders/drawn.gdshaderinc"
 uniform vec3 deep : source_color = vec3(0.05, 0.16, 0.24);
 uniform vec3 shallow : source_color = vec3(0.13, 0.46, 0.5);
 uniform vec3 bed : source_color = vec3(0.62, 0.66, 0.5);      // la sabbia vista attraverso un palmo d'acqua
@@ -55,5 +56,5 @@ void fragment() {
 	col *= cloud_shade(noise_tex, wpos, TIME);
 	float grey = dot(col, vec3(0.3, 0.6, 0.1));
 	col = mix(col, vec3(0.72, 0.73, 0.76) + (grey - 0.3) * 0.35, blank);
-	ALBEDO = col;
+	ALBEDO = undrawn(col, wpos, texture(noise_tex, wpos.xz * 0.21).r);
 }

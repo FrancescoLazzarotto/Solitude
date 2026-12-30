@@ -6,6 +6,7 @@ shader_type spatial;
 #include "res://shaders/meadow.gdshaderinc"
 #include "res://shaders/relief.gdshaderinc"
 
+#include "res://shaders/drawn.gdshaderinc"
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;   // R = ombra di contatto, G = erba che si riprende il pavimento
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec3 tint : source_color = vec3(0.6);
@@ -117,7 +118,7 @@ void fragment() {
 	float sharp = 1.0 - smoothstep(0.03, 0.07, fw);   // da lontano il disegno si spiana
 	NORMAL = tilted(relief(flat_n, VERTEX, h * sharp), wnrm, s * sharp, VIEW_MATRIX);
 	col *= relief_light(flat_n, NORMAL, VIEW_MATRIX);
-	ALBEDO = col;
+	ALBEDO = undrawn(col, wpos, texture(noise_tex, wpos.xz * 0.21).r);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.25;
 }

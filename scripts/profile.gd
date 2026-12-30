@@ -21,6 +21,8 @@ const TROPHIES := [
 	["end_finish", "Bellissimo, esatto, in silenzio", "Disegna l'ultimo foglio.", true],
 	["end_leave", "Coi propri piedi", "Lascia bianco l'ultimo foglio.", true],
 	["end_share", "Così sbagliata, così grande", "Passa la penna agli altri.", true],
+	["fold", "Un foglio che ci passi sopra", "Arriva dove finiscono i Fogli.", true],
+	["crane", "Stavolta me lo ricordo", "Ripiega un ricordo.", true],
 	["quests", "Undici favori", "Porta a termine tutti gli incarichi.", false],
 	["pages", "Una calligrafia nota", "Trova tutte le pagine.", false],
 	["chests", "Niente è rimasto chiuso", "Apri tutti i forzieri.", false],
@@ -115,6 +117,10 @@ static func earned(s: Dictionary) -> Array[String]:
 	for k: String in ["lantern", "warden", "core", "tower", "double", "quill", "page", "names", "blank"]:
 		if keys.has(k):
 			out.append(k)
+	if keys.has("fold4"):
+		out.append("fold")
+	if (s["flags"] as Array).has("fold_name"):
+		out.append("crane")
 	var done := false
 	for e: String in ["end_finish", "end_leave", "end_share"]:
 		if (s["flags"] as Array).has(e):

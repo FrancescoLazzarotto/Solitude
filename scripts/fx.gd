@@ -80,6 +80,53 @@ func flash(pos: Vector3, radius: float) -> void:
 	tw.chain().tween_callback(give_back.bind("flash", mi))
 
 
+## Chi e' fatto di carta finisce appallottolato: una pallina che salta, rotola e resta un attimo a terra. `away` = da che parte.
+func wad(pos: Vector3, color: Color, size: float, away: Vector3) -> void:
+	var mi := borrow("wad")
+	(mi.material_override as StandardMaterial3D).albedo_color = color.lerp(Color(0.93, 0.89, 0.8), 0.6)
+	mi.scale = Vector3.ONE * size * 1.5
+	mi.global_position = pos + Vector3(0, size * 1.6, 0)
+	mi.rotation = Vector3(pos.x, pos.z, 0.0)
+	var axis := Vector3.UP.cross(away) if away.length() > 0.1 else Vector3.RIGHT
+	var from := mi.position
+	var turn := mi.basis.orthonormalized()
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var hop := absf(sin(minf(t, 1.0) * PI * 1.5 + PI * 0.5)) * (1.0 - t) * size * 1.2   # cade, rimbalza, si ferma
+		mi.position = Vector3(from.x + away.x * t * 0.9, pos.y + size * 0.85 + hop, from.z + away.z * t * 0.9)
+		mi.basis = (Basis(axis.normalized(), t * 5.0) * turn).scaled(Vector3.ONE * size * lerpf(1.5, 1.0, minf(1.0, t * 4.0))), 0.0, 1.0, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_interval(1.1)
+	tw.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.25)
+	tw.tween_callback(give_back.bind("wad", mi))
+
+
+func _wad_mesh() -> ArrayMesh:
+	var ico := SphereMesh.new()
+	ico.radius = 1.0
+	ico.height = 2.0
+	ico.radial_segments = 9
+	ico.rings = 5
+	var a := ico.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, idx.size(), 3):
+		var p: Array[Vector3] = []
+		for k in range(3):
+			var q := v[idx[i + k]].snapped(Vector3.ONE * 0.001)
+			p.append(q * (0.86 + 0.2 * sin(q.x * 9.1 + q.y * 14.3 + q.z * 6.7)))   # grinze: stesso punto, stesso scarto
+		var n := (p[2] - p[0]).cross(p[1] - p[0])
+		if n.length() < 0.0001:
+			continue
+		var shade := 0.82 + 0.18 * absf(sin(i * 2.7))
+		for q: Vector3 in p:
+			st.set_normal(n.normalized())
+			st.set_color(Color(shade, shade, shade))
+			st.add_vertex(q)
+	return st.commit()
+
+
 ## Aggiunge "trauma" (0..1) allo scuotimento della camera.
 func add_trauma(amount: float) -> void:
 	trauma = minf(1.0, trauma + amount)
@@ -164,6 +211,10 @@ func _make_piece(key: String) -> MeshInstance3D:
 			mi.mesh = sp
 			m.emission_enabled = true
 			m.emission_energy_multiplier = 3.5
+		"wad":
+			mi.mesh = _wad_mesh()
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.95
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -173,7 +224,7 @@ func _make_piece(key: String) -> MeshInstance3D:
 
 ## Prepara in anticipo i pezzi di un combattimento (all'avvio, dietro la dissolvenza dal nero).
 func warm_up() -> void:
-	for entry: Array in [["flash", 3], ["wave", 4], ["disc", 5], ["bomb", 5], ["shot", 16]]:
+	for entry: Array in [["flash", 3], ["wave", 4], ["disc", 5], ["bomb", 5], ["shot", 16], ["wad", 4]]:
 		var got: Array = []
 		for i in range(entry[1]):
 			got.append(borrow(entry[0]))

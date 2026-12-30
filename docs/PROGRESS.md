@@ -224,7 +224,15 @@ Il portatile e' termicamente rumoroso (146-197 fps tra giri): **confrontare semp
     - **Profondita'** (`depth_art.gd`): ruderi e nebbia sotto le stanze, isolotti al largo, raggi di luce, ombre di nuvole. Mare con fondale sabbioso e spuma irregolare; foglie e polvere al posto dei quadratini.
     - **Ultra** (Opzioni): disegno al 135%, MSAA 4x, ombre piu' lontane. **Mai provata su una scheda potente**: qui gira a 17-31 ms. La sfocatura di profondita' e' stata provata e tolta: col Mobile appanna anche il robot.
     - Costo rispetto a prima: circa 1-2 ms di GPU a 720p; la Minima spegne raggi e nebbia.
-  - [ ] **Ancora da fare**: una persona che lo giochi, prova su telefono e con pad veri, le quattro traduzioni lette da madrelingua, Steam vero, versioni Linux e Mac.
+  - [x] **La mappa che si piega** (l'idea su cui poggia il gioco)
+    - **I Fogli** (`folds.gd`, `fold_data.gd`, `paper_kit.gd`, `sheet.gdshader`): quattro pagine a x = 220, fuori da `slice.json` (validatore, mappa e arredo non le conoscono). Il tasto mappa alza lo sguardo, si sceglie una striscia, si piega; una alla volta. Meta' di disegni che combaciano, inchiostro che si stampa a specchio, nemici schiacciati. Ognuno si apre dopo il precedente: cortile, archivio, cisterna, piazza. Facoltativi.
+    - **Le Forbici** (`shears.gd`): la spada non le ferisce; si piega la striscia su cui stanno tagliando. Il bot le batte in 20-25 s.
+    - **Grinza** (`crane.gd`): perde una piega e un ricordo a foglio. Segreto senza indicazioni a schermo: `_remember` in `folds.gd` (soluzione in GUIDA.md).
+    - **Viaggio tra santuari**: con la chiave `fold1`, la mappa aperta accanto a un santuario fa scegliere un altro santuario gia' usato (`sh_<id>` nei flag) e si piega fino a toccarlo.
+    - **Il mondo si disegna** (`drawn.gd`, `drawn.gdshaderinc`): parametri globali degli shader, stessa griglia dell'esplorato della mappa. Un shader nuovo per il mondo deve passare il colore da `undrawn()`. Nemici, casse e porte restano colorati apposta: si leggono sulla carta.
+    - I nemici sconfitti si appallottolano (`Fx.wad`).
+    - Difetti trovati dal test (`folds_test.gd`, cammina davvero): cadendo oltre meta' del vuoto si veniva rimessi dall'altra parte, e un nemico in movimento scappava alla piega.
+  - [ ] **Ancora da fare**: filmato e schermate nuovi, una persona che lo giochi, prova su telefono e con pad veri, le quattro traduzioni lette da madrelingua, Steam vero, versioni Linux e Mac.
   - Test: 17 suite Godot + 48 test Rust + shutdown stress, tutti verdi. L'ultima corsa Godot e' stata fatta con `-SkipNative` per memoria (una corsa completa precedente era stata terminata dal sistema); i test Rust erano stati eseguiti a parte, sul codice Rust identico.
 
 ## Note tecniche

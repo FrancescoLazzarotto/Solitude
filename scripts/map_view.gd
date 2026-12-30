@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal opened
 signal closed
+signal fold_to(id: String)   ## la mappa e' stata piegata fino a far toccare questo santuario
 
 const Lang := preload("res://scripts/lang.gd")
 const Bindings := preload("res://scripts/bindings.gd")
@@ -40,6 +41,11 @@ var _canvas: Control
 var scraps: Callable = func() -> Array: return []     ## ritagli trovati: {id, at, turn, done}
 var _scrap := -1                                      ## quale si sta guardando (-1 = la mappa)
 var _title: Label
+var fold_targets: Callable = func() -> Array: return []   ## da un santuario, chi ha imparato la piega: gli altri santuari {id, pos}
+var _folds: Array = []
+var _fold_i := 0
+var _fold_t := -1.0                                   ## >= 0: si sta piegando
+const FOLD_SECS := 0.9
 
 
 static func _make_b64_re() -> RegEx:
@@ -264,6 +270,27 @@ func percent() -> int:
 	return 0 if walkable == 0 else int(round(100.0 * seen / walkable))
 
 
+## Un punto del mondo (x, z) sulla mappa, in celle. Mentre si piega, la parte in mezzo si accorcia fino a sparire.
+func _warp(x: float, z: float) -> Vector2:
+	var v := Vector2(x - x0, z - z0) / CELL
+	if _fold_t < 0.0 or player == null:
+		return v
+	var a := Vector2(player.global_position.x - x0, player.global_position.z - z0) / CELL
+	var b := Vector2(_folds[_fold_i]["pos"].x - x0, _folds[_fold_i]["pos"].z - z0) / CELL
+	var ax := 0 if absf(a.x - b.x) > absf(a.y - b.y) else 1
+	var lo := minf(a[ax], b[ax]) + 1.5
+	var hi := maxf(a[ax], b[ax]) - 1.5
+	if hi > lo:
+		var k := smoothstep(0.0, 1.0, _fold_t)
+		v[ax] -= (clampf(v[ax], lo, hi) - lo) * k
+	return v
+
+
+func _rect(r: Rect2, o: Vector2, px: float) -> Rect2:
+	var p := _warp(r.position.x, r.position.y)
+	return Rect2(o + p * px, (_warp(r.end.x, r.end.y) - p) * px)
+
+
 func _layout() -> Dictionary:
 	var vp := get_viewport().get_visible_rect().size
 	var px := minf((vp.y - 90.0) / maxf(rows, 1), (vp.x - 40.0) / maxf(cols, 1))
@@ -278,11 +305,23 @@ func _layout() -> Dictionary:
 				var top := 20.0 if ax == 0 else 64.0
 				origin[ax] = clampf(top + area[ax] * 0.5 - at[ax] - _pan[ax], top + area[ax] - size[ax], top)
 				_pan[ax] = top + area[ax] * 0.5 - at[ax] - origin[ax]
+	if not _folds.is_empty():   # si guarda il santuario scelto
+		var t: Vector3 = _folds[_fold_i]["pos"]
+		origin = vp * 0.5 - _warp(t.x, t.z) * px
 	return {"px": px, "origin": origin}
 
 
 func _process(delta: float) -> void:
 	if not visible or not InputMap.has_action("move_left"):
+		return
+	if not _folds.is_empty():
+		if _fold_t >= 0.0:
+			_fold_t += delta / FOLD_SECS
+			_canvas.queue_redraw()
+			if _fold_t >= 1.0:
+				var id := str(_folds[_fold_i]["id"])
+				close()
+				fold_to.emit(id)
 		return
 	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if v != Vector2.ZERO:
@@ -314,11 +353,16 @@ func _draw_map() -> void:
 		else:
 			col = Color(0.36, 0.44, 0.52)             # pianura
 		var cell := Rect2(o + Vector2(i % cols, i / cols) * px, Vector2(px, px))
+		if _fold_t >= 0.0:
+			cell = _rect(Rect2(x0 + (i % cols) * CELL, z0 + (i / cols) * CELL, CELL, CELL), o, px)
+			if cell.size.x < 0.4 or cell.size.y < 0.4:
+				continue
+			col = col.darkened(0.35 * (1.0 - minf(cell.size.x, cell.size.y) / px))   # la parte che si piega va in ombra
 		_canvas.draw_rect(cell, col, true)
 	for w: Dictionary in _walls:
 		if _seen(w["cells"]):
 			var r: Rect2 = w["rect"]
-			_canvas.draw_rect(Rect2(o + (r.position - Vector2(x0, z0)) / CELL * px, r.size / CELL * px), Color(0.13, 0.16, 0.22), true)
+			_canvas.draw_rect(_rect(r, o, px), Color(0.13, 0.16, 0.22), true)
 	for g: Dictionary in gates.call():
 		var r: Rect2 = g["rect"]
 		var ci := cell_index(Vector3(r.get_center().x, 0, r.get_center().y))
@@ -326,13 +370,13 @@ func _draw_map() -> void:
 			var along_x := r.size.x >= r.size.y
 			var c := r.get_center()
 			var bar := Vector2(maxf(r.size.x, 1.0), 0.45) if along_x else Vector2(0.45, maxf(r.size.y, 1.0))
-			_canvas.draw_rect(Rect2(o + (c - bar * 0.5 - Vector2(x0, z0)) / CELL * px, bar / CELL * px), g["color"], true)
+			_canvas.draw_rect(_rect(Rect2(c - bar * 0.5, bar), o, px), g["color"], true)
 	var font := ThemeDB.fallback_font
 	for pl: Dictionary in places:
 		var ci := cell_index(pl["pos"])
 		if ci == -1 or explored[ci] == 0:
 			continue
-		var at := o + Vector2((pl["pos"].x - x0) / CELL, (pl["pos"].z - z0) / CELL) * px
+		var at := o + _warp(pl["pos"].x, pl["pos"].z) * px
 		var label := Lang.t(pl["name"])
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		_canvas.draw_string_outline(font, at + Vector2(-w * 0.5, 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0.05, 0.07, 0.11, 0.8))
@@ -342,7 +386,7 @@ func _draw_map() -> void:
 		var idx := cell_index(pos)
 		if idx == -1 or explored[idx] == 0:
 			continue
-		var c := o + Vector2((pos.x - x0) / CELL, (pos.z - z0) / CELL) * px
+		var c := o + _warp(pos.x, pos.z) * px
 		match str(m["kind"]):
 			"shrine":
 				_canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -px * 1.1), c + Vector2(px * 0.8, 0), c + Vector2(0, px * 1.1), c + Vector2(-px * 0.8, 0)]), Color(0.4, 1.0, 0.9))
@@ -364,9 +408,13 @@ func _draw_map() -> void:
 				_canvas.draw_rect(Rect2(c - Vector2(px * 0.5, px * 0.5), Vector2(px, px)), Color(0.45, 0.4, 0.3), false, 1.5)
 	if player != null:
 		var pp := player.global_position
-		var pc := o + Vector2((pp.x - x0) / CELL, (pp.z - z0) / CELL) * px
+		var pc := o + _warp(pp.x, pp.z) * px
 		_canvas.draw_circle(pc, px * 1.0 + 1.0, Color(1, 1, 1))
 		_canvas.draw_circle(pc, px * 0.6 + 1.0, Color(0.2, 0.85, 1.0))
+	if not _folds.is_empty():
+		var t: Vector3 = _folds[_fold_i]["pos"]
+		var tc := o + _warp(t.x, t.z) * px
+		_canvas.draw_arc(tc, px * 2.2, 0.0, TAU, 40, Color(1.0, 0.8, 0.35), 3.0, true)
 
 
 # ---------------------------------------------------------------------------
@@ -381,6 +429,31 @@ func _input(event: InputEvent) -> void:
 			else:
 				open()
 		get_viewport().set_input_as_handled()
+	elif visible and not _folds.is_empty():
+		if _fold_t < 0.0:
+			if event.is_action_pressed("move_right") or event.is_action_pressed("move_down"):
+				_choose(1)
+			elif event.is_action_pressed("move_left") or event.is_action_pressed("move_up"):
+				_choose(-1)
+			elif event.is_action_pressed("ui_cancel"):
+				close()
+			elif event is InputEventMouseButton or event is InputEventScreenTouch:   # clic o tocco su un santuario
+				if event.is_pressed():
+					var lay := _layout()
+					for i in range(_folds.size()):
+						var at: Vector2 = lay["origin"] + _warp(_folds[i]["pos"].x, _folds[i]["pos"].z) * float(lay["px"])
+						if at.distance_to(event.position) < 26.0:
+							if i == _fold_i:
+								_fold_t = 0.0
+								Audio.play(&"page_open", null, 0.0, 0.6)
+							else:
+								_choose(i - _fold_i)
+							break
+			elif event.is_action_pressed("interact") or event.is_action_pressed("attack") or event.is_action_pressed("ui_accept"):
+				_fold_t = 0.0
+				Audio.play(&"page_open", null, 0.0, 0.6)
+		if event.is_pressed():
+			get_viewport().set_input_as_handled()
 	elif visible and ((InputMap.has_action("interact") and event.is_action_pressed("interact")) or (event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT)):
 		var n: int = (scraps.call() as Array).size()
 		if n > 0:   # mappa, poi i ritagli a uno a uno
@@ -394,12 +467,21 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _choose(step: int) -> void:
+	_fold_i = posmod(_fold_i + step, _folds.size())
+	Audio.play(&"blip", null, -10.0)
+	_canvas.queue_redraw()
+
+
 func open(scrap_id := "") -> void:
 	if visible or get_tree().paused or cols == 0:
 		return   # gia' aperta, o il gioco e' in pausa per un altro menu
 	compute_heights()
 	_pan = Vector2.ZERO
 	_scrap = -1
+	_folds = fold_targets.call() if scrap_id == "" else []
+	_fold_i = 0
+	_fold_t = -1.0
 	var found: Array = scraps.call()
 	for i in range(found.size()):
 		if str(found[i]["id"]) == scrap_id:
@@ -414,7 +496,9 @@ func open(scrap_id := "") -> void:
 
 func _retitle() -> void:
 	var found: Array = scraps.call()
-	if _scrap >= 0:
+	if not _folds.is_empty():
+		_title.text = Lang.t("Quale santuario vuoi far toccare?   (movimento: scegli   [%s] piega)") % _key()
+	elif _scrap >= 0:
 		_title.text = Lang.t("Ritaglio %d di %d   ([%s] avanti)") % [_scrap + 1, found.size(), _key()]
 		if bool(found[_scrap]["done"]):
 			_title.text += "   ·   " + Lang.t("già scavato")

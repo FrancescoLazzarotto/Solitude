@@ -44,6 +44,8 @@ const ISLES_Z := 135.0   ## da qui in giu' (z) comincia l'Arcipelago: mare al po
 const SEA_Y := -1.6
 const MeshBake := preload("res://scripts/mesh_bake.gd")
 const AutoQuality := preload("res://scripts/auto_quality.gd")
+const FoldsScript := preload("res://scripts/folds.gd")
+const DrawnScript := preload("res://scripts/drawn.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Bindings := preload("res://scripts/bindings.gd")
 
@@ -184,6 +186,9 @@ var _abyss: MeshInstance3D
 var _abyss_mat: ShaderMaterial
 var _sea_mat: ShaderMaterial
 var depth: Node3D   ## rovine, nebbia, isolotti, raggi (depth_art.gd)
+var drawn: Node               ## il mondo prende colore dove si passa (drawn.gd)
+var folds: Node3D             ## i Fogli (folds.gd)
+var _cam_basis := Basis.IDENTITY
 var _isles: Array[Vector4] = []        ## rettangoli delle isole (la risacca)
 var _portals: Array[Dictionary] = []   ## {data, its, mats}
 var _winds: Array[Dictionary] = []     ## {rect, push, period, on, phase, fx}
@@ -249,6 +254,11 @@ func _ready() -> void:
 	perks.setup(foes.is_empty())
 	map_view.scraps = perks.scrap_list
 	pause_menu.perks = perks
+	folds = FoldsScript.new()
+	add_child(folds)
+	folds.setup(self)
+	map_view.fold_targets = _fold_targets
+	map_view.fold_to.connect(fold_travel)
 	if not foes.is_empty():
 		scenes_auto = false
 		rush = RushScript.new()
@@ -256,6 +266,10 @@ func _ready() -> void:
 		_start_rush.call_deferred(foes)
 		return
 	_load_game()
+	map_view.mark(player.global_position)
+	drawn = DrawnScript.new()
+	add_child(drawn)
+	drawn.setup(map_view)
 	review_trophies()
 	if keys.is_empty() and play_time < 1.0:
 		queue_scene("intro", 1.6)
@@ -1821,6 +1835,7 @@ func _build_camera() -> void:
 	# La camera si muove in _process: niente interpolazione fisica su di lei.
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
+	_cam_basis = camera.basis
 	camera.make_current()
 	_build_motes()
 	_snap_camera()
@@ -2126,7 +2141,7 @@ func _build_ui() -> void:
 	pause_menu = CanvasLayer.new()
 	pause_menu.set_script(PauseMenuScript)
 	pause_menu.can_open = func() -> bool:
-		return not dialogue.visible and not notebook.visible and not map_view.visible and not ending_reached and not _dying and not bool(player.call("is_dead"))
+		return not dialogue.visible and not notebook.visible and not map_view.visible and not folds.busy() and not ending_reached and not _dying and not bool(player.call("is_dead"))
 	pause_menu.objective_text = func() -> String:
 		if rush != null:
 			return ""
@@ -2193,10 +2208,13 @@ func _process(delta: float) -> void:
 	_map_t -= delta
 	if _map_t <= 0.0 and map_view != null:
 		_map_t = 0.2
-		map_view.mark(player.global_position)
+		if map_view.mark(player.global_position) and drawn != null:
+			drawn.note()
 	var target_pos := player.get_global_transform_interpolated().origin + Vector3(0, 0.8, 0)
 	_cam_focus = _cam_focus.lerp(target_pos, 1.0 - exp(-CAMERA_FOLLOW * delta))
 	camera.global_position = _cam_focus + _cam_offset + Fx.shake_offset()
+	if folds.active() or camera.basis != _cam_basis:
+		folds.aim(camera)
 	if motes != null:
 		motes.global_position = _cam_focus + Vector3(0, 1.0, 0)
 	Audio.set_listener(player.global_position + Vector3(0, 1.0, 0), deg_to_rad(CAMERA_YAW_DEG))
@@ -2218,6 +2236,10 @@ func _process(delta: float) -> void:
 
 ## La barra della vita del Custode compare quando ti nota e sparisce se cade o torna a riposo.
 func _update_boss_bar() -> void:
+	if folds.shears != null:
+		hud.set_boss("Le Forbici", folds.shears.ratio())
+		Audio.set_music("", "warden")
+		return
 	for b in _bosses:
 		if b.alive and b.state != b.State.IDLE and not _dying:
 			if not _fights.has(b.kind):
@@ -2254,6 +2276,9 @@ func _interact_label() -> String:
 func _update_interaction() -> void:
 	var previous := _nearest
 	_nearest = null
+	if folds.busy():
+		hud.set_prompt(folds.prompt())
+		return
 	if not _dying and not bool(player.call("is_dead")):
 		var best := INF
 		for n: Node in get_tree().get_nodes_in_group("interactables"):
@@ -2288,11 +2313,17 @@ func _on_player_died() -> void:
 
 func respawn_at_checkpoint() -> void:
 	reset_enemies()
+	if folds.active():
+		folds.restart()
+		return
 	player.revive(checkpoint_pos)
 	_snap_camera()
 
 
 func _on_player_fell() -> void:
+	if folds.active():
+		folds.recover()
+		return
 	restore_floor()   # nell'arena della Gomma l'ultimo punto sicuro potrebbe essere stato cancellato
 	for st: Dictionary in _strokes:
 		if st.has("grid") and st["node"].owns(player.global_position):
@@ -2418,7 +2449,12 @@ func use_shrine(id: String) -> void:
 	checkpoint_pos = sh["spawn"]
 	reset_enemies()
 	player.heal_full()
-	hud.toast("Santuario: salute ripristinata.\nI nemici sono tornati. Se cadi, ripartirai da qui.", 4.5)
+	if "sh_" + id not in flags:
+		flags.append("sh_" + id)
+	if _fold_targets().is_empty():
+		hud.toast("Santuario: salute ripristinata.\nI nemici sono tornati. Se cadi, ripartirai da qui.", 4.5)
+	else:
+		hud.toast(Lang.t("Santuario: salute ripristinata.\n[%s] piega la mappa verso un altro santuario.") % folds._key(), 5.0)
 	_autosave()
 	var pos: Vector3 = sh["pos"]
 	Audio.play(&"shrine_rest", pos)
@@ -2428,6 +2464,41 @@ func use_shrine(id: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(light, "light_energy", 5.0, 0.2)
 	tw.tween_property(light, "light_energy", 1.6, 0.8)
+
+
+## Imparata la piega, da un santuario si puo' far toccare un altro in cui si e' gia' riposato: {id, pos}, da nord a sud.
+func _fold_targets() -> Array:
+	var out: Array = []
+	if folds == null or folds.active() or rush != null or not keys.has("fold1"):
+		return out
+	var here := ""
+	for id: String in _shrines:
+		if player.global_position.distance_to(_shrines[id]["pos"]) < 3.4:
+			here = id
+	if here == "":
+		return out
+	for id: String in _shrines:
+		if id != here and "sh_" + id in flags:
+			out.append({"id": id, "pos": _shrines[id]["pos"]})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pos"].z < b["pos"].z)
+	return out
+
+
+func fold_travel(id: String) -> void:
+	if _travelling or _dying or not _shrines.has(id):
+		return
+	_travelling = true
+	Audio.play(&"page_close", null, 2.0, 0.6)
+	await hud.fade(1.0, 0.25)
+	player.teleport_to(_shrines[id]["spawn"])
+	checkpoint_id = id
+	checkpoint_pos = _shrines[id]["spawn"]
+	_snap_camera()
+	_cull_far()
+	_autosave()
+	Fx.burst(_shrines[id]["pos"] + Vector3(0, 1.9, 0), Color(1.0, 0.85, 0.5), 24, 1.0)
+	await hud.fade(0.0, 0.6)
+	_travelling = false
 
 
 func boss_of(kind: String) -> CharacterBody3D:
@@ -2776,6 +2847,8 @@ func _known_keys() -> Array[String]:
 			known.append(str(e["group"]))
 	for p: Dictionary in _portals:
 		known.append(str(p["data"]["requires"]))
+	for s: Dictionary in FoldsScript.Data.SHEETS:
+		known.append(str(s["id"]))
 	return known
 
 
@@ -2873,8 +2946,10 @@ func apply_save_data(d: Dictionary) -> void:
 		known_flags["it_" + iid] = true
 	for sid: String in _scenes:
 		known_flags["scene_" + sid] = true
-	for f: String in ["end_finish", "end_leave", "end_share"]:
+	for f: String in ["end_finish", "end_leave", "end_share", "fold_star", "fold_name"]:
 		known_flags[f] = true
+	for sid: String in _shrines:
+		known_flags["sh_" + sid] = true
 	for t: Dictionary in PerksScript.Extras.TREASURES:
 		known_flags["sc_" + str(t["id"])] = true
 		known_flags["tr_" + str(t["id"])] = true
@@ -2899,6 +2974,8 @@ func apply_save_data(d: Dictionary) -> void:
 			_mark_note_collected(str(id))
 	_sync_notebook()
 	map_view.deserialize(d.get("explored", ""))
+	if drawn != null:
+		drawn.refresh()
 	tips.deserialize(d.get("tips", []))
 	_news.clear()
 	var fresh: Variant = d.get("news", [])
@@ -2928,6 +3005,9 @@ func apply_save_data(d: Dictionary) -> void:
 		queue_scene("last_choice", 1.5)   # gioco chiuso proprio davanti alla scelta: la si ripropone
 	else:
 		ending_reached = true   # la fine l'hai gia' vista: niente replay al caricamento
+	if "sh_" + checkpoint_id not in flags:
+		flags.append("sh_" + checkpoint_id)
+	folds.refresh()
 	player.heal_full()
 	player.teleport_to(checkpoint_pos)
 	_snap_camera()

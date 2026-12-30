@@ -44,7 +44,7 @@ func _initialize() -> void:
 	check("quattro cadute e tre ore non bastano", Profile.earned(state({"flags": ["end_share"], "time": 11000.0, "deaths": 4})) == (["end_share"] as Array[String]))
 	check("tutto trovato", ["pages", "chests", "quests", "walls", "map"].all(func(x: String) -> bool: return x in Profile.earned(state({"notes": Vector2i(46, 46), "chests": Vector2i(39, 39), "quests": Vector2i(11, 11), "walls": Vector2i(3, 3), "map": 97}))))
 	var ids := Profile.TROPHIES.map(func(t: Array) -> String: return t[0])
-	var everything := Profile.earned(state({"keys": ["lantern", "warden", "core", "tower", "double", "quill", "page", "names", "blank"], "flags": ["end_finish", "end_leave", "end_share"], "notes": Vector2i(1, 1),
+	var everything := Profile.earned(state({"keys": ["lantern", "warden", "core", "tower", "double", "quill", "page", "names", "blank", "fold4"], "flags": ["end_finish", "end_leave", "end_share", "fold_name"], "notes": Vector2i(1, 1),
 		"chests": Vector2i(1, 1), "quests": Vector2i(1, 1), "walls": Vector2i(1, 1), "map": 100, "parries": 30, "kills": 200, "fooled": 5, "mimics": 3, "clean": true, "time": 1.0, "plus": 1}))
 	check("ogni obiettivo si puo' raggiungere (gli ultimi due sono della sfida)", ids.filter(func(x: String) -> bool: return x not in everything) == ["rush", "rush_clean"], str(ids.size()))
 	var seen := {}
