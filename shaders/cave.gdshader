@@ -6,6 +6,7 @@ shader_type spatial;
 // Stesse convenzioni di stone.gdshader: UV/UV2 = posizione e misura della faccia (UV2 = 0: pavimento o roccia scolpita).
 
 #include "res://shaders/meadow.gdshaderinc"
+#include "res://shaders/relief.gdshaderinc"
 
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -34,29 +35,32 @@ float bayer(vec2 px) {
 }
 
 // Celle irregolari: x = distanza dal centro, y = distanza dal bordo, z = sorte della cella.
-vec3 cells(vec2 g) {
+vec3 cells(vec2 g, out vec2 rise) {
 	vec2 ip = floor(g);
 	vec2 f = fract(g);
 	float d1 = 8.0;
 	float d2 = 8.0;
 	float id = 0.0;
+	vec2 r1 = vec2(1.0);
+	vec2 r2 = vec2(1.0);
 	for (int y = -1; y <= 1; y++) {
 		for (int x = -1; x <= 1; x++) {
 			vec2 o = vec2(float(x), float(y));
 			vec2 r = o + vec2(hash(ip + o + 3.1), hash(ip + o + 7.7)) * 0.8 + 0.1 - f;
 			float d = dot(r, r);
-			if (d < d1) { d2 = d1; d1 = d; id = hash(ip + o + 21.3); } else if (d < d2) { d2 = d; }
+			if (d < d1) { d2 = d1; r2 = r1; d1 = d; r1 = r; id = hash(ip + o + 21.3); } else if (d < d2) { d2 = d; r2 = r; }
 		}
 	}
+	rise = normalize(r1) - normalize(r2);   // da che parte ci si allontana dal bordo
 	return vec3(sqrt(d1), sqrt(d2) - sqrt(d1), id);
 }
 
-// Mattoni sfalsati: x = distanza dalla fuga, y = sorte del mattone.
-vec2 bricks(vec2 p, vec2 size) {
+// Mattoni sfalsati: x = distanza dalla fuga, y = sorte del mattone, zw = pendenza del bordo (vedi rim).
+vec4 bricks(vec2 p, vec2 size) {
 	vec2 cell = p / size;
 	cell.x += 0.5 * mod(floor(cell.y), 2.0);
 	vec2 f = fract(cell) * size;
-	return vec2(min(min(f.x, size.x - f.x), min(f.y, size.y - f.y)), hash(floor(cell) + 5.0));
+	return vec4(min(min(f.x, size.x - f.x), min(f.y, size.y - f.y)), hash(floor(cell) + 5.0), rim(f, size, min(0.09, size.y * 0.2), 0.025));
 }
 
 float segment(vec2 p, vec2 a, vec2 b) {
@@ -94,6 +98,9 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	float rough = 0.92;
 	float shine = 0.15;
+	float h = fine * 0.02 + broad * 0.05;   // la quota del disegno: la legge relief()
+	vec2 s = vec2(0.0);                      // e la pendenza esatta dei bordi: la legge tilted()
+	vec2 rise;
 
 	if (kind == 0) {
 		vec3 earth = vec3(0.25, 0.18, 0.17);
@@ -103,16 +110,18 @@ void fragment() {
 			col = earth * mix(0.72, 1.0, smoothstep(0.4, 0.45, n));
 			col = mix(col, earth * vec3(1.34, 1.24, 1.18), smoothstep(0.58, 0.63, n));
 			// Sassi mezzo sepolti: uno ogni tanto, con un filo d'ombra attorno.
-			vec3 c = cells(p * 1.5 + (fine - 0.5) * 0.5);
+			vec3 c = cells(p * 1.5 + (fine - 0.5) * 0.5, rise);
 			float r = 0.08 + 0.26 * fract(c.z * 7.3);
 			float here = step(0.66, c.z) * step(0.5, texture(noise_tex, p * 0.06 + 0.4).r);   // a manciate, non a pois
 			col *= 1.0 - 0.4 * here * (1.0 - smoothstep(r, r + 0.12, c.x));
 			col = mix(col, rock * (0.95 + 0.4 * fract(c.z * 31.0)), here * (1.0 - smoothstep(r - 0.03, r + fw, c.x)));
+			h = n * 0.09 + fine * 0.03 + here * 0.07 * (1.0 - smoothstep(0.0, r + 0.02, c.x));
 		} else {
 			float wob = texture(noise_tex, vec2(p.x * 0.05, wpos.y * 0.08)).r;
 			float layer = fract(wpos.y * 0.9 + wob * 2.4);
 			col = rock * (0.72 + 0.4 * smoothstep(0.1, 0.45, layer) * (1.0 - smoothstep(0.88, 1.0, layer)) + 0.35 * broad);
 			col = mix(col, earth * 1.1, smoothstep(0.55, 0.7, fine) * 0.35);
+			h = 0.05 * smoothstep(0.0, 0.3, layer) * (1.0 - smoothstep(0.8, 1.0, layer)) + 0.05 * fine;
 			if (is_floor) {
 				col *= 1.35;
 			} else {
@@ -129,11 +138,13 @@ void fragment() {
 		float heat = 1.0 - smoothstep(0.0, 2.6, length(away));
 		float pulse = 0.8 + 0.2 * sin(TIME * 1.1 + wpos.x * 0.7 + wpos.z * 0.4);
 		if (is_floor && wpos.y < 0.5) {
-			vec3 c = cells(p * 0.72 + (fine - 0.5) * 0.12);
+			vec3 c = cells(p * 0.72 + (fine - 0.5) * 0.12, rise);
 			col = basalt * mix(0.95, 1.55, c.z) * (0.86 + 0.28 * smoothstep(0.42, 0.52, fine));
 			float crack = 1.0 - smoothstep(0.025, 0.06 + fw, c.y);
 			col = mix(col, col * 1.35, (1.0 - smoothstep(0.06, 0.16, c.y)) * (1.0 - crack));   // spigolo levigato
 			col = mix(col, vec3(0.03, 0.02, 0.02), crack);
+			s = rise * 0.4 * smoothstep(0.24, 0.0, c.y) + (vec2(c.z, fract(c.z * 7.0)) - 0.5) * 0.1;
+			h = fine * 0.02;
 			float alive = max(heat, smoothstep(0.7, 0.8, broad) * 0.3);
 			glow = vec3(1.0, 0.25, 0.04) * crack * alive * 1.3 * pulse;
 			col = mix(col, vec3(0.24, 0.22, 0.23), smoothstep(0.62, 0.72, texture(noise_tex, p * 0.075 + 0.6).r) * 0.35 * (1.0 - crack));   // cenere
@@ -145,6 +156,8 @@ void fragment() {
 			vec2 f = fract(cell) * size;
 			float d = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
 			col = basalt * mix(1.15, 1.7, hash(floor(cell) + 5.0)) * (0.86 + 0.3 * smoothstep(0.45, 0.52, fine));
+			s = rim(f + (fine - 0.5) * 0.04, size, 0.12, 0.05);
+			h = fine * 0.03;
 			if (is_floor) {
 				col *= 1.25;
 			} else {
@@ -163,8 +176,11 @@ void fragment() {
 			float side = mod(floor(lane), 2.0) * 2.0 - 1.0;
 			float run = (p.y + side * (fract(lane) - 0.5) * 0.62) / 0.2;
 			float lot = hash(vec2(floor(lane) + 31.0, floor(run) + 200.0));
-			col = wood * mix(0.8, 1.5, lot) * (0.9 + 0.2 * texture(noise_tex, vec2(run * 0.4, lane * 0.07)).r);
+			float grain = texture(noise_tex, vec2(run * 0.23 + lot * 5.0, lane * 0.11)).r;
+			col = wood * mix(0.9, 1.5, lot) * (0.88 + 0.24 * smoothstep(0.2, 0.75, grain));
 			float gap = min(min(fract(run), 1.0 - fract(run)) * 0.2, min(fract(lane), 1.0 - fract(lane)) * 0.62);
+			s = vec2(side, 1.0) * (rim(vec2(fract(run) * 0.2), vec2(0.2), 0.04, 0.006).x + (lot - 0.5) * 0.1);
+			h = broad * 0.03;
 			col *= 1.0 - 0.55 * (1.0 - smoothstep(0.004, 0.016 + fw, gap));
 			rough = mix(0.42, 0.7, smoothstep(0.45, 0.6, broad));   // cera, consumata dove si passa
 			shine = 0.35;
@@ -179,6 +195,8 @@ void fragment() {
 				col *= mix(0.6, 1.0, smoothstep(0.0, 0.05, medallion.z - w));
 				rough = 0.95;
 				shine = 0.05;
+				s = vec2(-sign(p.x - medallion.x) * 0.5 * smoothstep(0.08, 0.0, medallion.z - w), 0.0);
+				h = fine * 0.03;
 			}
 		} else if (!is_floor && wpos.y < 2.2 && wpos.y > -0.05 && !(abs(p.x) < 100.0 && an.z > an.x && wpos.z < -39.0)) {
 			// Boiserie: specchiature di legno con una cornice in cima (gli scaffali sono dello stesso legno).
@@ -188,14 +206,22 @@ void fragment() {
 			col *= mix(1.0, 0.72, 1.0 - smoothstep(-fw, fw, box));
 			col = mix(col, wood * 2.1, (1.0 - smoothstep(0.02, 0.03 + fw, abs(box))) * (0.45 + 0.55 * step(0.0, q.y)));
 			col = mix(col, wood * 2.4, smoothstep(2.03, 2.05, wpos.y));
+			vec2 k = abs(q) - vec2(0.4, 0.78);
+			float in_rim = 1.0 - smoothstep(0.0, 0.05, abs(box + 0.02));
+			s = in_rim * 0.7 * (k.x > k.y ? vec2(sign(q.x), 0.0) : vec2(0.0, sign(q.y)));   // lo specchio sta indietro
+			h = 0.0;
 		} else {
-			vec2 b = bricks(p, vec2(1.3, 0.6));
+			vec4 b = bricks(p, vec2(1.3, 0.6));
 			col = plaster * mix(0.9, 1.12, b.y * smoothstep(0.5, 0.6, broad)) * (0.92 + 0.16 * smoothstep(0.42, 0.52, fine));
 			col *= 1.0 - 0.35 * (1.0 - smoothstep(0.012, 0.03 + fw, b.x)) * smoothstep(0.5, 0.6, broad);
+			s = b.zw * smoothstep(0.45, 0.6, broad);
+			h = fine * 0.015;
 			if (is_floor) {
 				col = vec3(0.3, 0.27, 0.38) * mix(0.92, 1.08, hash(floor(p) + 3.0));
 				vec2 f = abs(fract(p) - 0.5);
 				col *= 1.0 - 0.35 * smoothstep(0.478, 0.49, max(f.x, f.y));
+				s = rim(fract(p), vec2(1.0), 0.08, 0.025) + (vec2(hash(floor(p)), hash(floor(p) + 4.0)) - 0.5) * 0.06;
+				h = fine * 0.015;
 			} else if (wpos.y > 2.2) {   // damasco a losanghe, appena piu' chiaro
 				vec2 d = abs(fract(vec2(p.x, wpos.y) * vec2(1.25, 0.9)) - 0.5);
 				col = mix(col, plaster * 1.7, (1.0 - smoothstep(0.02, 0.03 + fw * 2.0, abs(d.x + d.y - 0.32))) * 0.6);
@@ -206,15 +232,18 @@ void fragment() {
 		vec3 gold = vec3(0.6, 0.42, 0.16);
 		if (is_floor && wpos.y < 0.6) {
 			vec2 q = p / 1.15;   // esagoni
-			vec2 s = vec2(1.0, 1.7320508);
-			vec4 hc = floor(vec4(q, q - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
-			vec4 h = vec4(q - hc.xy * s, q - (hc.zw + 0.5) * s);
-			vec4 hx = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, hc.xy) : vec4(h.zw, hc.zw + 9.73);
+			vec2 s6 = vec2(1.0, 1.7320508);
+			vec4 hc = floor(vec4(q, q - vec2(0.5, 1.0)) / s6.xyxy) + 0.5;
+			vec4 near_ = vec4(q - hc.xy * s6, q - (hc.zw + 0.5) * s6);
+			vec4 hx = dot(near_.xy, near_.xy) < dot(near_.zw, near_.zw) ? vec4(near_.xy, hc.xy) : vec4(near_.zw, hc.zw + 9.73);
 			vec2 a = abs(hx.xy);
-			float edge = 0.5 - max(dot(a, s * 0.5), a.x);
+			float edge = 0.5 - max(dot(a, s6 * 0.5), a.x);
 			float veins = abs(texture(noise_tex, p * 0.05 + texture(noise_tex, p * 0.11).r * 0.08).r - 0.5);
 			col = marble * mix(0.85, 1.55, hash(hx.zw)) + vec3(0.09, 0.11, 0.17) * (1.0 - smoothstep(0.0, 0.03, veins)) * 0.6;
 			col *= 1.0 - 0.5 * (1.0 - smoothstep(0.006, 0.02 + fw, edge));
+			vec2 facing = dot(a, s6 * 0.5) > a.x ? s6 * 0.5 * sign(hx.xy) : vec2(sign(hx.x), 0.0);
+			s = -facing * 0.45 * smoothstep(0.07, 0.0, edge) + (vec2(hash(hx.zw + 1.0), hash(hx.zw + 2.0)) - 0.5) * 0.08;
+			h = 0.0;
 			// La carta: orbite graduate attorno alla pedana, stelle e costellazioni.
 			vec2 m = p - medallion.xy;
 			float r = length(m);
@@ -253,15 +282,17 @@ void fragment() {
 			rough = 0.3;
 			shine = 0.45;
 		} else {
-			vec2 b = bricks(p, vec2(1.2, 0.6));
+			vec4 b = bricks(p, vec2(1.2, 0.6));
 			col = marble * mix(1.25, 1.6, b.y) * (0.9 + 0.2 * smoothstep(0.42, 0.52, fine));
 			col *= 1.0 - 0.4 * (1.0 - smoothstep(0.012, 0.03 + fw, b.x)) * smoothstep(0.42, 0.55, broad);
+			s = b.zw * smoothstep(0.4, 0.55, broad);
+			h = fine * 0.015;
 			if (!is_floor && wpos.y > 1.35) {   // stelle dipinte
 				vec2 c = floor(p / 0.55);
 				vec2 k = abs(fract(p / 0.55) - 0.3 - 0.4 * vec2(hash(c), hash(c + 6.0)));
-				float s = step(0.7, hash(c + 2.0)) * (1.0 - smoothstep(0.05, 0.08 + fw * 2.0, min(k.x, k.y) * 5.0 + max(k.x, k.y)));
-				col = mix(col, gold * 1.2, s);
-				glow = gold * s * 0.35;
+				float spot = step(0.7, hash(c + 2.0)) * (1.0 - smoothstep(0.05, 0.08 + fw * 2.0, min(k.x, k.y) * 5.0 + max(k.x, k.y)));
+				col = mix(col, gold * 1.2, spot);
+				glow = gold * spot * 0.35;
 			}
 			if (!is_floor) {
 				float band = min(abs(wpos.y - 1.2), abs(wpos.y - 1.35));
@@ -281,6 +312,8 @@ void fragment() {
 			col = clay * mix(0.85, 1.3, lot) * (0.88 + 0.24 * smoothstep(0.42, 0.52, fine));
 			col = mix(col, vec3(0.42, 0.36, 0.28), smoothstep(0.86, 0.9, lot) * 0.5);
 			col = mix(col, vec3(0.13, 0.13, 0.07), (1.0 - smoothstep(0.006, 0.02 + fw, gap)) * 0.75);
+			s = vec2(side, 1.0) * (rim(vec2(fract(run) * 0.17), vec2(0.17), 0.05, 0.01).x + (lot - 0.5) * 0.14);
+			h = broad * 0.05;
 			col = mix(col, vec3(0.2, 0.15, 0.085), smoothstep(0.56, 0.62, broad + (fine - 0.5) * 0.15) * 0.85);   // terra dove i mattoni mancano
 		} else if (!is_floor && wpos.y > 0.9 && an.z > an.x && UV2.x > 4.0) {
 			// La vetrata: campate con arco, vetri vecchi che lasciano passare il verde.
@@ -297,12 +330,15 @@ void fragment() {
 			col = mix(frame * 0.62, glass, is_glass);
 			col = mix(col, frame, (1.0 - smoothstep(0.04, 0.05 + fw, abs(arch - 0.03))));
 			glow = glass * is_glass * 0.24;
+			h = 0.0;
 			rough = mix(0.8, 0.25, is_glass);
 			shine = 0.4;
 		} else {
-			vec2 b = bricks(p, vec2(0.7, 0.32));
+			vec4 b = bricks(p, vec2(0.7, 0.32));
 			col = mix(clay * 1.05, frame * 0.72, step(0.62, wpos.y)) * mix(0.85, 1.2, b.y) * (0.9 + 0.2 * smoothstep(0.42, 0.52, fine));
 			col *= 1.0 - 0.4 * (1.0 - smoothstep(0.012, 0.028 + fw, b.x));
+			s = b.zw;
+			h = fine * 0.015;
 		}
 		col = mix(col, COLOR.rgb * COLOR.rgb * (0.7 + 0.6 * fine), COLOR.a * (is_floor ? 0.25 : 0.75) * smoothstep(0.55, 0.72, broad) * step(rough, 0.85 + float(is_floor)));
 	} else if (kind == 6) {
@@ -312,6 +348,8 @@ void fragment() {
 			vec2 f = abs(fract(p / 1.5) - 0.5) * 1.5;
 			col = sand * mix(0.88, 1.12, hash(floor(p / 1.5) + 7.0)) * (0.9 + 0.2 * smoothstep(0.42, 0.5, fine));
 			col *= 1.0 - 0.45 * smoothstep(0.73, 0.74, max(f.x, f.y));
+			s = rim(fract(p / 1.5) * 1.5 + (fine - 0.5) * 0.05, vec2(1.5), 0.11, 0.035) + (vec2(hash(floor(p / 1.5)), hash(floor(p / 1.5) + 4.0)) - 0.5) * 0.06;
+			h = fine * 0.03 + broad * 0.04;
 			vec2 m = p - medallion.xy;
 			float r = length(m);
 			// Il labirinto: anelli interrotti e qualche parete tra l'uno e l'altro.
@@ -331,9 +369,11 @@ void fragment() {
 				rough = mix(0.85, 0.35, line);
 			}
 		} else {
-			vec2 b = bricks(p, vec2(1.6, 0.75));
+			vec4 b = bricks(p, vec2(1.6, 0.75));
 			col = sand * mix(0.8, 1.0, b.y) * (0.9 + 0.2 * smoothstep(0.42, 0.52, fine));
 			col *= 1.0 - 0.5 * (1.0 - smoothstep(0.015, 0.035 + fw, b.x));
+			s = b.zw * 1.6;
+			h = fine * 0.03;
 			if (!is_floor) {   // il fregio: anello, triangolo, rombo, e da capo
 				vec2 q = vec2(mod(p.x, 0.9) - 0.45, wpos.y - 1.75);
 				float which = mod(floor(p.x / 0.9), 3.0);
@@ -341,6 +381,7 @@ void fragment() {
 				float band = max(abs(q.y) - 0.42, 0.0) > 0.0 ? 1.0 : 0.0;
 				col = mix(col * 0.72, col, band);
 				col = mix(col, gold, (1.0 - smoothstep(0.028, 0.038 + fw, abs(shape))) * (1.0 - band));
+				s = mix(vec2(0.0, sign(q.y) * 0.8 * (1.0 - smoothstep(0.0, 0.07, abs(abs(q.y) - 0.42)))), s, band);
 				col = mix(col, gold * 0.8, 1.0 - smoothstep(0.02, 0.03 + fw, abs(abs(q.y) - 0.42)));
 			}
 		}
@@ -373,6 +414,8 @@ void fragment() {
 				col = mix(col, tile * 0.95, smoothstep(0.6, 0.68, texture(noise_tex, p * 0.09 + 0.2).r) * 0.75);   // dove le tessere mancano
 			}
 			col *= 1.0 - 0.45 * gap;
+			s = block || length(p - medallion.xy) > medallion.z ? rim(fract(q) * 0.5, vec2(0.5), 0.05, 0.013) + (vec2(lot, fract(lot * 7.0)) - 0.5) * 0.07 : vec2(0.0);
+			h = broad * 0.03;
 			// Pozze: scure e lucide, col bordo umido; i cerchi partono da dove gocciola.
 			float da = min(length(p - drip_a), length(p - drip_b));
 			float low = texture(noise_tex, p * 0.041 + 0.77).r + (fine - 0.5) * 0.08 + 0.4 * (1.0 - smoothstep(0.5, 1.9, da));
@@ -385,6 +428,8 @@ void fragment() {
 				vec3 water = mix(vec3(0.02, 0.12, 0.16), vec3(0.16, 0.42, 0.46), smoothstep(-0.2, 0.9, ripple));
 				col = mix(col, mix(col * 0.55, water, 0.7), pool);
 				col += vec3(0.16, 0.26, 0.26) * pool * (1.0 - smoothstep(0.0, 0.018, low - 0.632));   // il pelo dell'acqua sul bordo
+				s *= 1.0 - pool;
+				h = mix(h, ripple * 0.02, pool);
 				glow = vec3(0.05, 0.2, 0.22) * pool * smoothstep(0.5, 0.95, ripple);
 				rough = mix(mix(0.8, 0.45, damp), 0.08, pool);
 				shine = mix(0.2, 0.6, pool);
@@ -397,6 +442,8 @@ void fragment() {
 			float d = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
 			float gap = (1.0 - smoothstep(0.012, 0.03 + fw, d)) * smoothstep(0.42, 0.55, broad);
 			col = tile * mix(0.78, 0.98, hash(floor(cell) + 2.0)) * (1.0 - 0.4 * gap);
+			s = rim(f + (fine - 0.5) * 0.03, size, 0.08, 0.028) * smoothstep(0.38, 0.55, broad);
+			h = fine * 0.02;
 			if (!is_floor) {
 				if (UV2.x > 6.0 || UV2.y > 6.0) {   // solo i muri lunghi: archi ciechi, una campata ogni tre metri
 					vec2 b = vec2(mod(p.x + 1.0, 3.0) - 1.5, wpos.y);
@@ -405,6 +452,7 @@ void fragment() {
 					float rim = 1.0 - smoothstep(0.17, 0.17 + fw * 2.0, abs(shape - 0.1));
 					col = mix(col, col * vec3(0.5, 0.58, 0.64) * mix(0.8, 1.25, smoothstep(-0.9, 0.9, b.x)), inside);
 					col = mix(col, tile * 1.35, rim * step(0.0, shape));
+					s = mix(s, vec2(0.0), inside);
 				}
 				// Fin dove arrivava l'acqua: righe di calcare, sotto e' tutto alga.
 				float y = wpos.y + (fine - 0.5) * 0.12;
@@ -431,6 +479,8 @@ void fragment() {
 			float w = touch.g + (grime - 0.5) * 0.4;
 			col = mix(col, meadow_color(COLOR.rgb * COLOR.rgb * 1.25, wpos.xz, noise_tex), smoothstep(0.42, 0.48, w));
 			rough = mix(rough, 0.92, smoothstep(0.42, 0.48, w));
+			s *= 1.0 - smoothstep(0.4, 0.5, w);
+			h *= 1.0 - smoothstep(0.3, 0.5, w);
 		}
 		col *= mix(vec3(1.0), vec3(0.4, 0.46, 0.62), touch.r);
 	}
@@ -438,7 +488,16 @@ void fragment() {
 		vec2 e = min(UV, UV2 - UV);
 		float worn = 1.0 - smoothstep(0.015, 0.05 + fw, min(e.x, e.y) + 0.05 * fine - 0.02);
 		col = mix(col, col * 1.9 + 0.03, worn * 0.6);
+		vec2 es = rim(UV, UV2, 0.1, 0.05);
+		s += is_floor || an.x > an.z ? es.yx : es;
 	}
+	if (!is_floor && wpos.y > -0.05) {
+		col *= corner_shade(ground_map, ground_rect, wpos, wnrm);
+	}
+	vec3 flat_n = NORMAL;
+	float sharp = 1.0 - smoothstep(0.03, 0.07, fw);   // da lontano il disegno si spiana
+	NORMAL = tilted(relief(flat_n, VERTEX, h * sharp), wnrm, s * sharp, VIEW_MATRIX);
+	col *= relief_light(flat_n, NORMAL, VIEW_MATRIX);
 	ALBEDO = col;
 	EMISSION = glow;
 	ROUGHNESS = rough;

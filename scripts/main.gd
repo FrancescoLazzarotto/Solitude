@@ -25,6 +25,7 @@ const BeamPuzzleScript := preload("res://scripts/beam_puzzle.gd")
 const NpcScript := preload("res://scripts/npc.gd")
 const DialogueScript := preload("res://scripts/dialogue.gd")
 const FurnitureScript := preload("res://scripts/furniture.gd")
+const ContactScript := preload("res://scripts/contact.gd")
 const FurnitureShader := preload("res://shaders/furniture.gdshader")
 const StrokePuzzle := preload("res://scripts/stroke_puzzle.gd")
 const AbyssShader := preload("res://shaders/abyss.gdshader")
@@ -478,9 +479,14 @@ func _build_props() -> void:
 	_build_abyss()
 	var paint := ShaderMaterial.new()
 	paint.shader = FurnitureShader
+	paint.set_shader_parameter("noise_tex", _noise)
 	_stone_mats.append(paint)   # anche gli arredi si aprono quando coprono il robot
 	_lamps = FurnitureScript.build(self, _props.get("furniture", []), paint)
 	_build_npcs()
+	var contact := MultiMeshInstance3D.new()   # le ombre di contatto di chi si muove
+	contact.set_script(ContactScript)
+	contact.main = self
+	add_child(contact)
 	_build_items()
 	_dress_isles(paint)
 	if not OS.get_cmdline_user_args().has("--carto-nodecor"):   # (flag di misura)

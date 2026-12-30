@@ -146,8 +146,8 @@ func _build_push() -> void:
 		_piece(self, pad_mesh, m, spot(g) + Vector3(0, 0.02, 0))
 	var stone := preload("res://scripts/level_art.gd").painted(Color(0.5, 0.5, 0.53))
 	var rock := MeshKit.new()
-	rock.frustum(r * 0.98, r * 0.78, 0.55, 7)
-	rock.frustum(r * 0.78, r * 0.35, 0.4, 7, Vector3(0, 0.55, 0), Color(1.15, 1.2, 1.05))
+	rock.boulder(r * 1.05, Vector3.ZERO, Color(0.95, 0.96, 0.98), 5, 0.98, 0.9, Color(0.62, 0.82, 0.42))
+	rock.boulder(r * 0.34, Vector3(r * 0.72, 0, r * 0.55), Color(0.9, 0.9, 0.94), 11)
 	var rock_mesh := rock.mesh()
 	for c: Vector2i in rocks:
 		var body := _solid_box(Vector3(r * 1.9, 1.1, r * 1.9), spot(c))

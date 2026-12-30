@@ -14,13 +14,14 @@ const PAPER_Z := 74.0                             # dal Margine in giu' e' carta
 ## Quanto l'erba si e' ripresa ogni zona (0 = niente). Il colore e' quello della patina della zona.
 const WILD := {"": 0.7, "serra": 0.76, "plaza": 0.6, "city": 0.54, "bells": 0.36, "locks": 0.34, "lights": 0.3, "cistern": 0.36, "obs": 0.34, "vault": 0.3, "tower": 0.3}
 const IVY := ["", "serra", "plaza", "city", "bells", "cistern"]
-const PPM := 4.0                                  # punti per metro
+const PPM := 8.0                                  # punti per metro
+const CH := 3                                     # R = ombra di contatto, G = erba o sentiero, B = quanto muro c'e' attorno
 const GREEN := ["grass", "moor"]
 const COAST := ["grass", "moor", "sand", "salt", "pale"]
 const PETALS := [Color(0.98, 0.94, 0.86), Color(1.0, 0.78, 0.32), Color(0.78, 0.62, 0.98), Color(1.0, 0.55, 0.5)]
 
 const BAKED := "res://levels/dress.bin"
-const VERSION := 3   ## da alzare quando cambia questo file: invalida dress.bin
+const VERSION := 4   ## da alzare quando cambia questo file: invalida dress.bin
 
 var data := {"coasts": [], "groups": []}      ## cio' che si salva: coste (vertici, normali) e gruppi di istanze
 var ground: ImageTexture
@@ -62,7 +63,7 @@ func save_baked(path := BAKED) -> bool:
 
 
 func _make_ground() -> void:
-	ground = ImageTexture.create_from_image(Image.create_from_data(_w, _h, false, Image.FORMAT_RG8, _px))
+	ground = ImageTexture.create_from_image(Image.create_from_data(_w, _h, false, Image.FORMAT_RGB8, _px))
 
 
 ## Costruisce i nodi da `data`.
@@ -108,7 +109,7 @@ func raise(parent: Node3D, mats: Dictionary, noise: Texture2D, paint: Material) 
 
 
 func _init() -> void:
-	_px.resize(_w * _h * 2)
+	_px.resize(_w * _h * CH)
 	_noise.seed = 7
 	_noise.frequency = 0.16
 
@@ -118,11 +119,12 @@ func bake(level: Dictionary, things: Array) -> void:
 	for sd: Dictionary in level["solids"]:
 		if str(sd["mat"]) not in ["prop", "rock", "wall", "stone"] and not str(sd["id"]).begins_with("city_vterr") or float(sd["max"][1]) < 0.15:
 			continue
-		_stamp(0, Vector2(sd["min"][0], sd["min"][2]), Vector2(sd["max"][0], sd["max"][2]), 0.0, 0.75, 0.85, not str(sd["id"]).begins_with("city_vterr"))
+		_stamp(Vector2(sd["min"][0], sd["min"][2]), Vector2(sd["max"][0], sd["max"][2]), 0.0, 0.75, 0.85, not str(sd["id"]).begins_with("city_vterr"))
 	for t: Array in things:
 		var p := Vector2(t[0].x, t[0].z)
-		_stamp(0, p, p, float(t[1]), 0.6, 0.8)
+		_stamp(p, p, float(t[1]), 0.6, 0.8)
 	_overgrow(level)
+	_corners(level)
 	for way: Array in level.get("paths", []):
 		for i in range(way.size() - 1):
 			_segment(Vector2(way[i][0], way[i][1]), Vector2(way[i + 1][0], way[i + 1][1]), 0.55)
@@ -151,12 +153,12 @@ func _overgrow(level: Dictionary) -> void:
 				var p := RECT.position + Vector2(ix + 0.5, iz + 0.5) / PPM
 				var wild := float(WILD.get(_zone(level, p.x, p.y), 0.0))
 				if wild > 0.0 and not clear.any(func(r: Rect2) -> bool: return r.has_point(p)):
-					var shade := _px[(iz * _w + ix) * 2] / 255.0
+					var shade := _px[(iz * _w + ix) * CH] / 255.0
 					_put(1, ix, iz, clampf((_noise.get_noise_2d(p.x * 0.9, p.y * 0.9) + 0.45 * shade - 0.72 + wild) * 2.6, 0.0, 1.0))
 
 
-## Sfuma nel canale `ch` attorno al rettangolo lo-hi (raggio `r` di pieno, `soft` metri di sfumatura).
-func _stamp(ch: int, lo: Vector2, hi: Vector2, r: float, soft: float, top: float, foot := true) -> void:
+## Ombra di contatto attorno al rettangolo lo-hi (raggio `r` di pieno, `soft` metri di sfumatura).
+func _stamp(lo: Vector2, hi: Vector2, r: float, soft: float, top: float, foot := true) -> void:
 	var m := r + soft
 	for iz in range(maxi(0, int((lo.y - m - RECT.position.y) * PPM)), mini(_h, int((hi.y + m - RECT.position.y) * PPM) + 1)):
 		for ix in range(maxi(0, int((lo.x - m - RECT.position.x) * PPM)), mini(_w, int((hi.x + m - RECT.position.x) * PPM) + 1)):
@@ -167,7 +169,7 @@ func _stamp(ch: int, lo: Vector2, hi: Vector2, r: float, soft: float, top: float
 			if d <= 0.0 and minf(minf(p.x - lo.x, hi.x - p.x), minf(p.y - lo.y, hi.y - p.y)) > 0.4:
 				continue   # il piano di sopra non e' in ombra: solo il piede
 			var k := 1.0 - clampf((d - r) / soft, 0.0, 1.0)
-			_put(ch, ix, iz, k * k * top)
+			_shade(ix, iz, (0.55 * k * k + 0.45 * pow(k, 5.0)) * top)   # un alone largo e, a contatto, una riga scura
 
 
 func _segment(a: Vector2, b: Vector2, r: float) -> void:
@@ -182,8 +184,49 @@ func _segment(a: Vector2, b: Vector2, r: float) -> void:
 
 
 func _put(ch: int, ix: int, iz: int, v: float) -> void:
-	var i := (iz * _w + ix) * 2 + ch
+	var i := (iz * _w + ix) * CH + ch
 	_px[i] = maxi(_px[i], int(clampf(v, 0.0, 1.0) * 255.0))
+
+
+## Come _put, ma due ombre vicine si sommano: fra due casse, o fra la cassa e il muro, e' piu' buio.
+func _shade(ix: int, iz: int, v: float) -> void:
+	var i := (iz * _w + ix) * CH
+	_px[i] = int(255.0 * (1.0 - (1.0 - _px[i] / 255.0) * (1.0 - clampf(v, 0.0, 1.0))))
+
+
+## Canale B: i solidi alti, sfocati di circa mezzo metro (tre medie mobili di fila = una campana). Negli shader dice dove
+## due muri si incontrano (piu' buio) e dove uno spigolo sporge (piu' chiaro).
+func _corners(level: Dictionary) -> void:
+	var a := PackedFloat32Array()
+	a.resize(_w * _h)
+	for sd: Dictionary in level["solids"]:
+		if str(sd["mat"]) in ["ground", "void", "inlay"] or float(sd["max"][1]) < 1.0 or float(sd["min"][1]) > 0.6 or not bool(sd.get("collide", true)):
+			continue
+		for iz in range(maxi(0, roundi((float(sd["min"][2]) - RECT.position.y) * PPM)), mini(_h, roundi((float(sd["max"][2]) - RECT.position.y) * PPM))):
+			for ix in range(maxi(0, roundi((float(sd["min"][0]) - RECT.position.x) * PPM)), mini(_w, roundi((float(sd["max"][0]) - RECT.position.x) * PPM))):
+				a[iz * _w + ix] = 1.0
+	const R := 3
+	for pass_i in range(3):
+		for axis in range(2):
+			var b := PackedFloat32Array()
+			b.resize(a.size())
+			var n := _w if axis == 0 else _h
+			var lines := _h if axis == 0 else _w
+			var step := 1 if axis == 0 else _w
+			var jump := _w if axis == 0 else 1
+			for l in range(lines):
+				var at := l * jump
+				var sum := 0.0
+				for i in range(-R, n):
+					if i + R < n:
+						sum += a[at + (i + R) * step]
+					if i - R - 1 >= 0:
+						sum -= a[at + (i - R - 1) * step]
+					if i >= 0:
+						b[at + i * step] = sum / (2.0 * R + 1.0)
+			a = b
+	for i in range(a.size()):
+		_px[i * CH + 2] = int(clampf(a[i], 0.0, 1.0) * 255.0)
 
 
 func _read(ch: int, x: float, z: float) -> float:
@@ -191,7 +234,7 @@ func _read(ch: int, x: float, z: float) -> float:
 	var iz := int((z - RECT.position.y) * PPM)
 	if ix < 0 or iz < 0 or ix >= _w or iz >= _h:
 		return 0.0
-	return _px[(iz * _w + ix) * 2 + ch] / 255.0
+	return _px[(iz * _w + ix) * CH + ch] / 255.0
 
 
 func setup(mat: ShaderMaterial) -> void:

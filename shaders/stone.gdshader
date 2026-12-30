@@ -4,6 +4,7 @@ shader_type spatial;
 // metri, per consumare gli spigoli (UV2 = 0: faccia senza spigoli, come il pavimento).
 
 #include "res://shaders/meadow.gdshaderinc"
+#include "res://shaders/relief.gdshaderinc"
 
 uniform sampler2D ground_map : filter_linear, repeat_disable, hint_default_black;   // R = ombra di contatto, G = erba che si riprende il pavimento
 uniform vec4 ground_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -61,7 +62,8 @@ void fragment() {
 		cell.x += 0.5 * mod(floor(cell.y), 2.0);
 	}
 	vec2 f = fract(cell) * size;
-	float d = min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
+	float chip = texture(noise_tex, p * 0.31 + 0.11).r;
+	float d = (chip - 0.5) * 0.05 + min(min(f.x, size.x - f.x), min(f.y, size.y - f.y));
 	vec2 fwv = fwidth(p);
 	float fw = max(fwv.x, fwv.y);
 	float grout = 1.0 - smoothstep(0.018, 0.03 + fw * 1.5, d);
@@ -74,6 +76,10 @@ void fragment() {
 	float shown = is_floor ? mix(0.35, 1.0, smoothstep(0.4, 0.6, broad)) : smoothstep(0.52, 0.62, broad);
 	vec3 col = tint * mix(1.0, mix(0.9, 1.07, slab), shown) * (0.94 + 0.1 * smoothstep(0.45, 0.52, n));
 	col *= 1.0 - 0.1 * bevel * shown;
+	// Quota: spigoli stondati, ogni lastra appena storta a modo suo, la faccia mossa dagli anni.
+	vec2 lean = vec2(slab, hash(floor(cell) + 9.1)) - 0.5;
+	vec2 s = (rim(f + (chip - 0.5) * 0.04, size, 0.1, 0.03) + lean * 0.05 * smoothstep(0.0, 0.05, d)) * shown;
+	float h = n * 0.05 + chip * 0.008;
 	col = mix(col, col * vec3(0.52, 0.55, 0.64), grout * shown);
 
 	// Patina della zona: parte dalle fughe e dal piede dei muri.
@@ -93,13 +99,24 @@ void fragment() {
 		vec3 turf = meadow_color(COLOR.rgb * COLOR.rgb * 1.25, wpos.xz, noise_tex);
 		col *= 1.0 - 0.25 * smoothstep(0.24, 0.42, w);
 		col = mix(col, turf, smoothstep(0.42, 0.48, w));
+		s *= 1.0 - smoothstep(0.4, 0.5, w);
+		h *= 1.0 - smoothstep(0.3, 0.5, w);
 		col *= mix(vec3(1.0), vec3(0.4, 0.46, 0.62), touch.r);
 	}
 	if (UV2.x > 0.0) {
 		vec2 e = min(UV, UV2 - UV);
 		float worn = 1.0 - smoothstep(0.015, 0.05 + fw, min(e.x, e.y) + 0.05 * n - 0.02);
 		col = mix(col, tint * 1.5, worn * 0.55);
+		vec2 es = rim(UV, UV2, 0.1, 0.05);
+		s += is_floor || an.x > an.z ? es.yx : es;
 	}
+	if (!is_floor && wpos.y > -0.05) {
+		col *= corner_shade(ground_map, ground_rect, wpos, wnrm);
+	}
+	vec3 flat_n = NORMAL;
+	float sharp = 1.0 - smoothstep(0.03, 0.07, fw);   // da lontano il disegno si spiana
+	NORMAL = tilted(relief(flat_n, VERTEX, h * sharp), wnrm, s * sharp, VIEW_MATRIX);
+	col *= relief_light(flat_n, NORMAL, VIEW_MATRIX);
 	ALBEDO = col;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.25;

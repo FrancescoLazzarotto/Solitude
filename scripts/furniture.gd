@@ -62,6 +62,7 @@ static func _meshes(key: String, items: Array) -> Array:
 	if MeshBake.has(a) and MeshBake.has(a + "/luci"):
 		return [MeshBake.take(a), MeshBake.take(a + "/luci")]
 	var solid := MeshKit.new()
+	solid.matters = true
 	var glow := MeshKit.new()
 	for it: Dictionary in items:
 		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(it.get("yaw", 0.0)))), Vector3(float(it["pos"][0]), float(it["pos"][1]), float(it["pos"][2])))
@@ -93,7 +94,9 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 			_crate(s, Vector3(0.36, 0, 0.04), 0.6, rng)
 			_crate(s, Vector3(-0.02, 0.62, -0.02), 0.52, rng)
 		"table", "desk":
+			s.planks = true
 			s.box(Vector3(1.42, 0.08, 0.68), 0.03, Vector3(0, 0.74, 0), WOOD)
+			s.planks = false
 			for x: float in [-0.6, 0.6]:
 				for z: float in [-0.24, 0.24]:
 					s.box(Vector3(0.09, 0.7, 0.09), 0.02, Vector3(x, 0.35, z), DARK)
@@ -106,11 +109,14 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 				s.frustum(0.03, 0.03, 0.14, 6, Vector3(-0.58, 0.78, 0.18), Color(0.9, 0.86, 0.75))
 				g.frustum(0.03, 0.0, 0.1, 5, Vector3(-0.58, 0.92, 0.18), Color(1.0, 0.8, 0.45))
 		"bench":
-			s.box(Vector3(1.42, 0.08, 0.42), 0.03, Vector3(0, 0.44, 0), WOOD)
+			for z: float in [-0.14, 0.0, 0.14]:   # tre assi, ognuna con la sua tinta
+				s.box(Vector3(1.42 + rng.randf_range(-0.04, 0.04), 0.07, 0.13), 0.025, Vector3(0, 0.45, z), WOOD.lightened(rng.randf_range(0.0, 0.1)))
 			for x: float in [-0.52, 0.52]:
 				s.box(Vector3(0.12, 0.42, 0.36), 0.03, Vector3(x, 0.21, 0), STONE)
 		"stall":
+			s.planks = true
 			s.box(Vector3(1.9, 0.85, 0.7), 0.04, Vector3(0, 0.42, 0.1), WOOD)
+			s.planks = false
 			s.box(Vector3(1.98, 0.07, 0.86), 0.02, Vector3(0, 0.88, 0.1), DARK)
 			for x: float in [-0.92, 0.92]:
 				s.box(Vector3(0.08, 2.0, 0.08), 0.02, Vector3(x, 1.0, -0.4), DARK)
@@ -135,22 +141,33 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 			var body := PLASTER if kind == "statue" else PLASTER.darkened(0.12)
 			var y := 0.34
 			s.box(Vector3(0.72, 0.34, 0.72), 0.06, Vector3(0, 0.17, 0), STONE if kind == "statue" else WOOD)
-			s.frustum(0.2, 0.31, 0.22, 9, Vector3(0, y, 0), body)
-			s.frustum(0.31, 0.23, 0.32, 9, Vector3(0, y + 0.22, 0), body)
-			if kind == "statue":
-				s.frustum(0.15, 0.25, 0.13, 9, Vector3(0, y + 0.56, 0), body)
-				s.frustum(0.25, 0.11, 0.19, 9, Vector3(0, y + 0.69, 0), body)
-				s.box(Vector3(0.32, 0.07, 0.06), 0.02, Vector3(0, y + 0.71, 0.21), body.darkened(0.45))
+			if kind == "mold":
+				s.lathe(PackedVector2Array([Vector2(0.0, y), Vector2(0.24, y + 0.02), Vector2(0.31, y + 0.2), Vector2(0.27, y + 0.42), Vector2(0.17, y + 0.56), Vector2(0.0, y + 0.6)]), 16, Vector3.ZERO, body.darkened(0.12), body)
+			if kind == "statue":   # il robot, di gesso: testa a uovo, visiera, braccia lungo i fianchi, i segni del tempo
+				s.box(Vector3(0.6, 0.08, 0.6), 0.03, Vector3(0, 0.36, 0), STONE.lightened(0.12))
+				s.lathe(PackedVector2Array([Vector2(0.0, 0.5), Vector2(0.22, 0.52), Vector2(0.265, 0.6), Vector2(0.27, 0.72), Vector2(0.21, 0.88), Vector2(0.0, 0.95)]), 16, Vector3.ZERO, body.darkened(0.14), body)
+				s.lathe(PackedVector2Array([Vector2(0.0, 0.86), Vector2(0.17, 0.87), Vector2(0.27, 0.95), Vector2(0.3, 1.07), Vector2(0.27, 1.2), Vector2(0.17, 1.29), Vector2(0.0, 1.32)]), 18, Vector3.ZERO, body.darkened(0.08), body.lightened(0.1))
+				s.box(Vector3(0.4, 0.17, 0.1), 0.045, Vector3(0, 1.06, 0.245), body.darkened(0.42))
 				for sx: float in [-1.0, 1.0]:
-					s.frustum(0.1, 0.07, 0.13, 6, Vector3(0.32 * sx, y + 0.4, 0), body.darkened(0.08))
-				if rng.randf() < 0.6:   # la crepa sulla spalla
-					s.box(Vector3(0.03, 0.34, 0.03), 0.0, Vector3(0.2, y + 0.4, 0.2), body.darkened(0.6), Basis(Vector3.BACK, 0.5))
+					s.box(Vector3(0.07, 0.08, 0.04), 0.02, Vector3(0.09 * sx, 1.07, 0.3), body.lightened(0.05))
+					s.blob(0.105, Vector3(0.3 * sx, 0.75, 0.0), body.darkened(0.1), body, 1.1, 0.0, 0, 10)
+					s.blob(0.085, Vector3(0.32 * sx, 0.6, 0.05), body.darkened(0.16), body.darkened(0.04), 1.15, 0.0, 0, 10)
+					s.box(Vector3(0.19, 0.13, 0.28), 0.05, Vector3(0.125 * sx, 0.46, 0.03), body.darkened(0.1))
+				s.frustum(0.035, 0.03, 0.14, 7, Vector3(0, 1.3, 0), body)
+				s.blob(0.05, Vector3(0, 1.46, 0), body, body.lightened(0.1), 1.0, 0.0, 0, 9)
+				if rng.randf() < 0.6:   # la crepa sulla spalla, e i cocci
+					for i in range(3):
+						s.box(Vector3(0.022, 0.13, 0.03), 0.006, Vector3(0.12 + 0.045 * (i % 2), 0.86 - 0.1 * i, 0.225 + 0.012 * i), body.darkened(0.6), Basis(Vector3.BACK, 0.5 - 0.9 * (i % 2)))
+					for i in range(3):
+						s.boulder(rng.randf_range(0.04, 0.075), Vector3(rng.randf_range(-0.28, 0.28), 0.4, 0.27), body.darkened(0.08), rng.randi())
 			else:
 				for sx: float in [-1.0, 1.0]:
 					s.box(Vector3(0.1, 0.95, 0.66), 0.03, Vector3(0.33 * sx, 0.8, 0), DARK)
 					s.box(Vector3(0.14, 0.08, 0.7), 0.02, Vector3(0.33 * sx, 1.05, 0), IRON)
 		"shelf":
+			s.planks = true
 			s.box(Vector3(1.94, 1.78, 0.1), 0.02, Vector3(0, 0.89, -0.18), DARK)
+			s.planks = false
 			for x: float in [-0.94, 0.94]:
 				s.box(Vector3(0.08, 1.8, 0.44), 0.02, Vector3(x, 0.9, 0), WOOD)
 			for row in range(4):
@@ -191,7 +208,9 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 				if i % 3 == 0:
 					s.frustum(0.06, 0.03, 0.06, 5, p + Vector3(0, 0.34, 0), c)
 		"cart":
+			s.planks = true
 			s.box(Vector3(1.3, 0.1, 0.8), 0.02, Vector3(0, 0.46, 0), WOOD)
+			s.planks = false
 			for z: float in [-0.38, 0.38]:
 				s.box(Vector3(1.3, 0.24, 0.06), 0.02, Vector3(0, 0.62, z), WOOD.lightened(0.08))
 				s.frustum(0.32, 0.32, 0.07, 10, Vector3(-0.2, 0.32, z * 1.12 - 0.035), DARK, Basis(Vector3.RIGHT, PI * 0.5))
@@ -218,9 +237,11 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 			for p: Vector3 in [Vector3(-0.2, 0, 0.1), Vector3(0.22, 0, 0.05), Vector3(0, 0, -0.22), Vector3(0.02, 0.34, 0.0)]:
 				_sack(s, p, rng)
 		"rug":
+			s.matters = false
 			s.box(Vector3(w, 0.02, d), 0.0, Vector3(0, 0.012, 0), c)
 			for k: float in [0.92, 0.72]:
 				s.box(Vector3(w * k, 0.004, d - w * (1.0 - k)), 0.0, Vector3(0, 0.024 + (1.0 - k) * 0.02, 0), c.lightened(0.25) if k > 0.8 else c.darkened(0.15))
+			s.matters = true
 		"banner":   # appeso al muro, a 3.6 m
 			s.box(Vector3(1.1, 0.07, 0.07), 0.02, Vector3(0, 3.7, 0.08), DARK)
 			s.box(Vector3(0.92, 1.9, 0.03), 0.0, Vector3(0, 2.72, 0.07), c)
@@ -271,17 +292,15 @@ static func _draw(kind: String, s: RefCounted, g: RefCounted, it: Dictionary, rn
 				var skirt := PackedVector2Array([Vector2(r * 0.55, 0.1), Vector2(r * 0.97, -0.03), Vector2(r, 0.05), Vector2(r * 0.6, hh * 0.42), Vector2(r * 0.16, hh), Vector2(0.0, hh * 1.04)])
 				s.lathe(skirt, 11, Vector3(0, (0.42 + 0.4 * i) * tall_k, 0), deep.lightened(0.02 * i), Color(0.28, 0.5, 0.3).lightened(0.05 * i), Basis(Vector3.UP, i * 0.9), 0.07, i + rng.randi() % 50)
 		"rock":   # un masso con due compagni piu' piccoli
-			for q: Array in [[Vector3.ZERO, 0.62, 0.85], [Vector3(0.45, 0, 0.3), 0.3, 0.4], [Vector3(-0.42, 0, 0.34), 0.24, 0.3]]:
-				s.frustum(q[1], float(q[1]) * 0.72, float(q[2]) * 0.62, 7, q[0], STONE.darkened(0.12), Basis(Vector3.UP, rng.randf() * TAU))
-				s.frustum(float(q[1]) * 0.72, float(q[1]) * 0.3, float(q[2]) * 0.38, 7, q[0] + Vector3(0, float(q[2]) * 0.62, 0), STONE.lightened(0.05), Basis(Vector3.UP, rng.randf() * TAU))
+			for q: Array in [[Vector3.ZERO, 0.68, 0.95], [Vector3(0.47, 0, 0.3), 0.34, 0.9], [Vector3(-0.44, 0, 0.34), 0.27, 0.8]]:
+				s.boulder(q[1], q[0], STONE.lightened(rng.randf_range(0.0, 0.08)), rng.randi(), q[2], 0.85)
 		"reef":   # scogli che spuntano dall'acqua (base sotto il pelo del mare)
 			for i in range(3):
 				var a := TAU * i / 3.0 + rng.randf()
 				var r := rng.randf_range(0.45, 0.8) * (1.25 if i == 0 else 0.7)
 				var q := Vector3(sin(a), 0, cos(a)) * (0.0 if i == 0 else 0.85)
 				var up := rng.randf_range(0.5, 0.85) * r
-				s.frustum(r * 1.15, r * 0.8, 0.75, 7, q, STONE.darkened(0.35), Basis(Vector3.UP, a))
-				s.frustum(r * 0.8, r * 0.22, up, 7, q + Vector3(0, 0.75, 0), STONE.darkened(0.08), Basis(Vector3.UP, a))
+				s.boulder(r * 1.2, q, STONE.darkened(0.2), rng.randi(), (0.75 + up) / (r * 1.75), 0.5, Color(0.3, 0.4, 0.3))
 		"boat":   # una barca a remi: fianchi aperti, panche, prua
 			for sx: float in [-1.0, 1.0]:
 				for i in range(2):
@@ -414,17 +433,28 @@ static func _house(s: RefCounted, g: RefCounted, w: float, h: float, d: float, c
 	var half := d * 0.5 + e
 	var slope := atan2(rise, half)
 	var run := Vector2(half, rise).length()
+	s.matters = false
 	for side: float in [-1.0, 1.0]:   # corsi di tegole accavallati, ognuno di una tinta appena diversa
 		for i in range(4):
 			var t := (i + 0.5) / 4.0
 			var tone := roof.lightened(rng.randf_range(0.0, 0.09)) if side > 0.0 else roof.darkened(rng.randf_range(0.06, 0.16))
-			s.box(Vector3(w + e * 2.0 + 0.06, 0.08, run / 4.0 + 0.07), 0.025, Vector3(0, ry + rise * t + 0.05, side * half * (1.0 - t)), tone, Basis(Vector3.RIGHT, side * (slope + 0.07)))
+			var wide := w + e * 2.0 + 0.06
+			var count := maxi(4, roundi(wide / 0.34))
+			var tw := wide / count
+			for j in range(count + i % 2):   # tegole tonde, sfalsate di mezza a ogni corso
+				var x0 := maxf(-wide * 0.5, -wide * 0.5 + tw * (j - 0.5 * (i % 2)))
+				var x1 := minf(wide * 0.5, -wide * 0.5 + tw * (j + 1 - 0.5 * (i % 2)))
+				s.box(Vector3(x1 - x0 - 0.012, 0.085, run / 4.0 + 0.08), 0.034, Vector3((x0 + x1) * 0.5, ry + rise * t + 0.05, side * half * (1.0 - t)),
+					tone.lightened(rng.randf_range(0.0, 0.07)) if rng.randf() < 0.6 else tone.darkened(rng.randf_range(0.0, 0.08)), Basis(Vector3.RIGHT, side * (slope + 0.07 + rng.randf_range(-0.02, 0.02))))
+	s.matters = true
 	s.box(Vector3(w + e * 2.0, 0.14, 0.2), 0.05, Vector3(0, ry + rise + 0.07, 0), DARK)
 	s.box(Vector3(0.36, 0.8, 0.36), 0.04, Vector3(w * 0.28, ry + rise * 0.8, -d * 0.14), STONE)
 	# Porta e finestre: davanti e sul fianco che la camera vede.
 	var door := -w * 0.5 + 0.62 if rng.randf() < 0.5 else w * 0.5 - 0.62
 	s.box(Vector3(0.74, 1.36, 0.1), 0.03, Vector3(door, 0.7, d * 0.5 - 0.03), DARK)
-	s.box(Vector3(0.6, 1.24, 0.1), 0.02, Vector3(door, 0.64, d * 0.5), WOOD.lerp(c, 0.25))
+	s.planks = true
+	s.box(Vector3(0.6, 1.24, 0.1), 0.02, Vector3(door, 0.64, d * 0.5), WOOD.lerp(c, 0.1))
+	s.planks = false
 	s.frustum(0.03, 0.03, 0.06, 5, Vector3(door + 0.2, 0.62, d * 0.5 + 0.04), BRASS, Basis(Vector3.RIGHT, PI * 0.5))
 	var win := func(x: float, y: float) -> void:
 		s.box(Vector3(0.56, 0.6, 0.08), 0.02, Vector3(x, y, d * 0.5 - 0.02), DARK)
@@ -443,26 +473,39 @@ static func _house(s: RefCounted, g: RefCounted, w: float, h: float, d: float, c
 
 static func _barrel(s: RefCounted, p: Vector3, rng: RandomNumberGenerator) -> void:
 	var c := WOOD.lightened(rng.randf_range(0.0, 0.12))
-	s.frustum(0.19, 0.25, 0.34, 9, p, c)
-	s.frustum(0.25, 0.19, 0.34, 9, p + Vector3(0, 0.34, 0), c)
-	for y: float in [0.12, 0.52]:
-		s.frustum(0.242, 0.242, 0.05, 9, p + Vector3(0, y, 0), IRON)
+	s.stave = 0.13
+	s.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.19, 0.0), Vector2(0.205, 0.03), Vector2(0.245, 0.2), Vector2(0.256, 0.35), Vector2(0.245, 0.5), Vector2(0.208, 0.67), Vector2(0.2, 0.7), Vector2(0.178, 0.7), Vector2(0.172, 0.645)]), 14, p, c.darkened(0.12), c.lightened(0.04), Basis(Vector3.UP, rng.randf() * TAU))
+	s.stave = 0.0
+	s.frustum(0.175, 0.175, 0.02, 14, p + Vector3(0, 0.63, 0), c.darkened(0.22))
+	s.blob(0.03, p + Vector3(0.05, 0.655, 0.02), DARK, DARK, 0.6, 0.0, 0, 7)
+	for q: Vector2 in [Vector2(0.11, 0.232), Vector2(0.26, 0.256), Vector2(0.45, 0.255), Vector2(0.59, 0.232)]:
+		s.lathe(PackedVector2Array([Vector2(q.y - 0.02, q.x - 0.026), Vector2(q.y + 0.008, q.x - 0.024), Vector2(q.y + 0.008, q.x + 0.024), Vector2(q.y - 0.02, q.x + 0.026)]), 16, p, IRON, IRON.lightened(0.1))
 
 
 static func _crate(s: RefCounted, p: Vector3, a: float, rng: RandomNumberGenerator) -> void:
 	var b := Basis(Vector3.UP, rng.randf_range(-0.12, 0.12))
-	s.box(Vector3(a * 0.94, a * 0.94, a * 0.94), 0.01, p + Vector3(0, a * 0.5, 0), WOOD.lightened(0.12), b)
-	for y: float in [0.05, 0.95]:
+	var c := WOOD.lightened(rng.randf_range(0.06, 0.16))
+	s.planks = true
+	s.box(Vector3(a * 0.92, a * 0.92, a * 0.92), 0.01, p + Vector3(0, a * 0.5, 0), c, b)
+	s.planks = false
+	var rim := DARK.lerp(WOOD, 0.45)
+	for y: float in [0.06, 0.94]:   # il telaio sporge: cornici, montanti e una traversa storta per faccia
 		for k: float in [-1.0, 1.0]:
-			s.box(Vector3(a, a * 0.1, a * 0.06), 0.01, p + b * Vector3(0, 0, k * a * 0.48) + Vector3(0, a * y, 0), DARK, b)
-			s.box(Vector3(a * 0.06, a * 0.1, a), 0.01, p + b * Vector3(k * a * 0.48, 0, 0) + Vector3(0, a * y, 0), DARK, b)
+			s.box(Vector3(a, a * 0.12, a * 0.1), a * 0.03, p + b * Vector3(0, a * y, k * a * 0.455), rim, b)
+			s.box(Vector3(a * 0.1, a * 0.118, a * 0.86), a * 0.03, p + b * Vector3(k * a * 0.455, a * y, 0), rim, b)
+	for kx: float in [-1.0, 1.0]:
+		for kz: float in [-1.0, 1.0]:
+			s.box(Vector3(a * 0.13, a * 0.8, a * 0.13), a * 0.03, p + b * Vector3(kx * a * 0.44, a * 0.5, kz * a * 0.44), rim.lightened(0.05), b)
+	var turn := 1.0 if rng.randf() < 0.5 else -1.0
+	s.box(Vector3(a * 0.95, a * 0.1, a * 0.04), a * 0.014, p + b * Vector3(0, a * 0.5, a * 0.475), rim.lightened(0.08), b * Basis(Vector3.BACK, 0.72 * turn))
+	s.box(Vector3(a * 0.04, a * 0.1, a * 0.95), a * 0.014, p + b * Vector3(a * 0.475, a * 0.5, 0), rim.lightened(0.08), b * Basis(Vector3.RIGHT, 0.72 * turn))
 
 
 static func _sack(s: RefCounted, p: Vector3, rng: RandomNumberGenerator) -> void:
-	var c := Color(0.62, 0.52, 0.36).lightened(rng.randf_range(-0.05, 0.12))
-	s.frustum(0.2, 0.22, 0.2, 7, p, c)
-	s.frustum(0.22, 0.07, 0.16, 7, p + Vector3(0, 0.2, 0), c)
-	s.frustum(0.05, 0.1, 0.08, 6, p + Vector3(0, 0.35, 0), c.darkened(0.1))
+	var c := Color(0.62, 0.52, 0.36).lightened(rng.randf_range(0.0, 0.12))
+	var lean := Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12))
+	s.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.225, 0.07), Vector2(0.22, 0.2), Vector2(0.14, 0.31), Vector2(0.055, 0.355), Vector2(0.06, 0.375), Vector2(0.1, 0.43), Vector2(0.0, 0.41)]), 13, p, c.darkened(0.22), c, lean, 0.05, rng.randi() % 90)
+	s.lathe(PackedVector2Array([Vector2(0.05, 0.345), Vector2(0.072, 0.355), Vector2(0.072, 0.37), Vector2(0.05, 0.38)]), 9, p, DARK, DARK, lean)
 
 
 ## Ruota dentata rivolta verso +z.
