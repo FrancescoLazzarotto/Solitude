@@ -15,7 +15,7 @@ FADE = 0.35   # dissolvenza incrociata tra un'inquadratura e l'altra
 CUTS = [
     ("cortile", 0.2, 3.8, "wake"), ("ponte", 0.2, 4.0, "draw"), ("archivio", 0.6, 3.6, "fight"), ("serra", 0.0, 3.0, None),
     ("osservatorio", 0.6, 3.0, "world"), ("cisterna", 0.4, 2.7, "world"), ("piazza", 0.2, 3.0, None), ("acqua", 0.2, 3.2, "rooms"),
-    ("luce", 0.2, 3.0, "rooms"), ("margine", 0.1, 3.2, None), ("porto", 0.2, 3.8, "sea"), ("mulino", 0.2, 2.8, "sea"), ("saline", 0.3, 2.6, None),
+    ("luce", 0.2, 3.0, "rooms"), ("margine", 0.1, 3.2, None), ("porto", 0.2, 3.8, "sea"), ("mulino", 0.2, 2.8, "sea"), ("saline", 0.3, 2.6, None), ("barile", 0.2, 2.5, None),
     ("custode", 1.0, 3.6, "twelve"), ("cervo", 2.6, 3.0, "twelve"), ("faro", 0.6, 2.4, None), ("capitano", 2.6, 2.6, None),
     ("zero", 2.4, 2.2, None), ("regina", 2.6, 2.6, None), ("bianco", 2.4, 4.2, "blank"), ("titolo", 0.0, 6.0, "title"),
 ]

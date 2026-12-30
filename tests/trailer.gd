@@ -118,11 +118,23 @@ func _initialize() -> void:
 		"porto": [Vector3(0.0, 0.05, 155.0), ["atlas"], func() -> void: await walk([Vector3(0, 0, 164.5), Vector3(2.6, 0, 167), Vector3(3.2, 0, 173)], 5.0)],
 		"mulino": [Vector3(18.0, 0.05, 172.5), [], func() -> void: await walk([Vector3(20.5, 0, 176.5), Vector3(22, 0, 179)], 3.5)],
 		"saline": [Vector3(-17.0, 0.05, 188.0), [], func() -> void: await walk([Vector3(-18, 0, 192), Vector3(-20, 0, 194)], 3.5)],
-		"barile": [Vector3(-19.9, 0.05, 210.0), [], func() -> void:
-			var crabs := main.enemies.filter(func(e: Node3D) -> bool: return e.alive and e.kind == "crab" and e.global_position.distance_to(Vector3(-21, 0, 210)) < 7.0)
-			await walk([Vector3(-20.1, 0, 210)], 0.9)   # si gira verso il barile mentre i granchi si aprono
-			bot.tap("attack")
-			await fight(crabs, 4.0)],
+		"barile": [Vector3(-18.0, 0.05, 210.0), [], func() -> void:
+			var crabs: Array = main.enemies.filter(func(e: Node3D) -> bool: return e.alive and e.kind == "crab" and e.global_position.distance_to(Vector3(-21, 0, 210)) < 7.0)
+			for i in range(crabs.size()):
+				crabs[i].global_position = Vector3(-24.3, 0.05, 209.4 + 1.5 * i)
+			for e: Node3D in crabs:
+				e.set_physics_process(true)
+				e.unfold()
+			await walk([Vector3(-19.8, 0, 210)], 0.95)
+			bot.steer(Vector3(-1, 0, 0))
+			await step()
+			Input.action_press("attack")
+			await step()
+			await step()
+			bot.release_all()
+			Input.action_release("attack")
+			await walk([], 0.8)
+			await fight(crabs, 3.0)],
 	}
 	for b: Array in [["custode", "warden", Vector3(2, 0.05, -29.5)], ["faro", "beacon", Vector3(20.6, 0.05, 61.5)], ["zero", "zero", Vector3(21.5, 0.05, 68.5)], ["cervo", "stag", Vector3(-20, 0.05, 149.5)],
 			["regina", "queen", Vector3(-20, 0.05, 226.2)], ["capitano", "captain", Vector3(20, 0.05, 219.0)], ["bianco", "blank", Vector3(0, 0.05, 204.5)]]:
@@ -132,7 +144,7 @@ func _initialize() -> void:
 			continue
 		var s: Array = shots[id]
 		grant(s[1])
-		calm(id not in ["archivio", "custode", "faro", "zero", "cervo", "regina", "capitano", "bianco", "barile"])
+		calm(id not in ["archivio", "custode", "faro", "zero", "cervo", "regina", "capitano", "bianco"])
 		put(s[0])
 		for g: String in ["projectiles", "shockwaves", "bombs", "spikes"]:
 			for n: Node in get_nodes_in_group(g):
